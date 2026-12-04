@@ -85,7 +85,6 @@ body::after {
 nav {
   display: flex; align-items: center; justify-content: space-between;
   padding: 22px 0 0;
-  animation: rise .6s var(--ease-out) both;
 }
 .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
 .brand img { width: 26px; height: 26px; border-radius: 8px; }
@@ -99,7 +98,6 @@ nav a.gh:hover { color: var(--text); background: rgba(255,255,255,.04); border-c
 
 /* ── Hero ── */
 header { padding: 56px 0 0; text-align: center; }
-.icon-wrap { position: relative; display: inline-block; animation: rise .7s var(--ease-out) .05s both; }
 .icon-wrap::before {
   content: ""; position: absolute; inset: -26px; border-radius: 50%;
   background: radial-gradient(circle, rgba(255,198,26,.16), transparent 68%);
@@ -119,25 +117,21 @@ h1 {
   font-weight: 800; letter-spacing: -.045em;
   background: linear-gradient(178deg, #fffdf5 8%, var(--gold-hi) 42%, var(--gold) 68%, var(--gold-deep) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: rise .8s var(--ease-out) .1s both;
 }
 .sub {
   margin: 14px auto 0; max-width: 24em;
   font-size: clamp(15px, 3.4vw, 18px); color: var(--muted);
-  animation: rise .8s var(--ease-out) .16s both;
 }
 .sub b { color: var(--text); font-weight: 600; }
 .meta {
   margin: 20px 0 0; font-size: 13px; color: var(--muted-dim);
   font-variant-numeric: tabular-nums;
-  animation: rise .8s var(--ease-out) .22s both;
 }
 .meta span + span::before { content: "·"; margin: 0 9px; opacity: .55; }
 
 /* ── CTA ── */
 .cta {
   display: grid; gap: 10px; max-width: 400px; margin: 34px auto 0;
-  animation: rise .8s var(--ease-out) .28s both;
 }
 .btn {
   position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -169,7 +163,6 @@ h1 {
 /* Star 引流 */
 .star-row {
   display: flex; align-items: center; justify-content: center; gap: 12px;
-  margin: 24px auto 0; animation: rise .8s var(--ease-out) .34s both;
 }
 .star {
   position: relative; display: inline-flex; align-items: center; gap: 10px;
@@ -277,12 +270,25 @@ footer a:hover { color: var(--gold); }
 .copy { margin-top: 18px; font-size: 12px; color: #4b4a46; }
 
 /* ── 动画 ── */
-@keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
+/* ── 动画：默认可见，@starting-style 做渐进增强 ── */
+nav, .icon-wrap, h1, .sub, .meta, .cta, .hint, .star-row {
+  transition: opacity .7s var(--ease-out), transform .7s var(--ease-out);
 }
-.reveal { opacity: 0; transform: translateY(16px); }
-.reveal.in { opacity: 1; transform: none; transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+h1 { transition-delay: .05s; }
+.sub { transition-delay: .1s; }
+.meta { transition-delay: .14s; }
+.cta { transition-delay: .18s; }
+.hint { transition-delay: .22s; }
+.star-row { transition-delay: .26s; }
+
+@starting-style {
+  nav { opacity: 0; transform: translateY(-8px); }
+  .icon-wrap { opacity: 0; transform: translateY(12px) scale(.96); }
+  h1, .sub, .meta, .cta, .hint, .star-row { opacity: 0; transform: translateY(14px); }
+}
+
+.reveal { transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+.js .reveal:not(.in) { opacity: 0; transform: translateY(16px); }
 
 @media (max-width: 560px) {
   header { padding-top: 40px; }
@@ -431,17 +437,17 @@ footer a:hover { color: var(--gold); }
     el.textContent = "★"; el.classList.remove("loading");
   }
 
-  /* 2. 滚动入场：只做一次，进视口就解除 */
+  /* 2. 滚动入场：进视口解除；JS 不可用或超时则全部直接可见 */
   var items = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && !reduce) {
+    document.documentElement.classList.add("js");
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
       });
-    }, { rootMargin: "0px 0px -12% 0px", threshold: 0.05 });
+    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 });
     items.forEach(function (n) { io.observe(n); });
-  } else {
-    items.forEach(function (n) { n.classList.add("in"); });
+    setTimeout(function () { items.forEach(function (n) { n.classList.add("in"); }); }, 2500);
   }
 
   /* 3. 光标光斑：仅精确指针设备，lerp 跟随 */
