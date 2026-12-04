@@ -70,19 +70,12 @@ class ImportHubActivity : ComponentActivity() {
             Toast.makeText(this, "「${school.n}」还没有教务地址，用下面「通用导入」自己填一个", Toast.LENGTH_LONG).show()
             return
         }
-        when (school.n) {
-            "天津工业大学", "梧州学院", "梧州职业学院" -> {
-                startActivity(
-                    Intent(this, QiangzhiImportActivity::class.java)
-                        .putExtra(QiangzhiImportActivity.EXTRA_BASE_URL, domain)
-                )
-            }
-            else -> Toast.makeText(
-                this,
-                "「${school.n}」已选好，但这所学校的导入规则还没适配，暂时只能看界面",
-                Toast.LENGTH_LONG,
-            ).show()
-        }
+        // 有教务域名就进去试：强智 / 正方的表格解析已经共用一套，
+        // 剩下的系统页面结构不同，抓不到会在导入页给出明确提示。
+        startActivity(
+            Intent(this, QiangzhiImportActivity::class.java)
+                .putExtra(QiangzhiImportActivity.EXTRA_BASE_URL, domain)
+        )
     }
 }
 

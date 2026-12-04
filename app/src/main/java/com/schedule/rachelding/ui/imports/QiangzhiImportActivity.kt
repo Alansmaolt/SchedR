@@ -20,7 +20,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.schedule.rachelding.data.TermSpec
 import com.schedule.rachelding.data.local.ScheduleCache
 import com.schedule.rachelding.data.model.CachedSchedule
-import com.schedule.rachelding.data.qiangzhi.QiangzhiParser
+import com.schedule.rachelding.data.imports.ImportSystem
+import com.schedule.rachelding.data.imports.ScheduleTableParser
 import java.util.Calendar
 
 /**
@@ -98,7 +99,8 @@ private fun ImportScreen(
     }
 
     fun handle(html: String, from: String) {
-        val outcome = QiangzhiParser.parse(html)
+        val sys = ImportSystem.detect(from)
+        val outcome = ScheduleTableParser.parse(html, sys)
         if (!outcome.ok) {
             state = state.copy(grabbing = false, status = outcome.warn)
             return
