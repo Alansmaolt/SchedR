@@ -165,16 +165,15 @@ h1 {
   border: 1px solid var(--line-hi);
 }
 .btn-ghost:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.24); }
-.btn small { font-size: 11.5px; font-weight: 500; opacity: .62; margin-left: 2px; }
 
 /* Star 引流 */
 .star-row {
   display: flex; align-items: center; justify-content: center; gap: 12px;
-  margin: 22px auto 0; animation: rise .8s var(--ease-out) .34s both;
+  margin: 24px auto 0; animation: rise .8s var(--ease-out) .34s both;
 }
 .star {
   position: relative; display: inline-flex; align-items: center; gap: 9px;
-  padding: 10px 16px 10px 13px; border-radius: 12px;
+  padding: 11px 16px 11px 14px; border-radius: 13px;
   background: rgba(255,255,255,.03); border: 1px solid var(--line-hi);
   color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600;
   transition: border-color .22s var(--ease-out), background .22s var(--ease-out), transform .14s var(--ease-out);
@@ -182,9 +181,14 @@ h1 {
 }
 .star:hover { border-color: rgba(255,198,26,.55); background: rgba(255,198,26,.07); }
 .star:active { transform: scale(.97); }
-.star svg { transition: transform .4s var(--ease-spring), fill .2s var(--ease-out); fill: transparent; stroke: var(--gold); }
+.star:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.star svg { transition: transform .4s var(--ease-spring), fill .2s var(--ease-out); fill: transparent; stroke: var(--gold); flex: none; }
 .star:hover svg { transform: rotate(-14deg) scale(1.15); fill: rgba(255,198,26,.25); }
-.star .count { font-variant-numeric: tabular-nums; color: var(--gold); }
+.star .count {
+  font-variant-numeric: tabular-nums; color: var(--gold);
+  padding-left: 9px; margin-left: 1px; border-left: 1px solid rgba(255,255,255,.13);
+  min-width: 1.4em; text-align: right;
+}
 .star .count.loading { color: var(--muted-dim); }
 .star::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
@@ -322,25 +326,26 @@ footer a:hover { color: var(--gold); }
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3.5v11.5m0 0 4.2-4.2M12 15l-4.2-4.2M4.5 17.5v1.8a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.8"/>
         </svg>
-        下载 APK<small>国内加速</small>
+        下载 APK
       </a>
       <a class="btn btn-ghost" href="https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
-        GitHub 直连<small>备用线路</small>
+        GitHub 直连
       </a>
     </div>
-    <p class="hint">两条线路同一个包，装不上就换另一条</p>
+    <p class="hint">国内加速 / 海外直连，两条线路同一个包</p>
 
     <div class="star-row">
       <a class="star" href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener" aria-label="在 GitHub 上点 Star">
         <svg width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3.2l2.65 5.7 6.15.83-4.53 4.3 1.15 6.17L12 17.3l-5.42 2.9 1.15-6.17-4.53-4.3 6.15-.83z"/>
         </svg>
-        点个 Star<span class="count loading" id="starcount">···</span>
+        <span>点个 Star</span>
+        <span class="count loading" id="starcount">···</span>
       </a>
     </div>
   </header>
 
-  <section class="reveal">
+  <section class="reveal" id="ui">
     <div class="sec-head"><h2>界面</h2><span>左右滑动</span></div>
     <div class="shots">
       <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy" width="212" height="579">
@@ -355,7 +360,7 @@ footer a:hover { color: var(--gold); }
     </div>
   </section>
 
-  <section class="reveal">
+  <section class="reveal" id="features">
     <div class="sec-head"><h2>功能</h2><span>全部离线优先</span></div>
     <div class="grid">
       <div class="item">
@@ -385,7 +390,7 @@ footer a:hover { color: var(--gold); }
     </div>
   </section>
 
-  <section class="reveal">
+  <section class="reveal" id="install">
     <div class="sec-head"><h2>安装</h2><span>约 1 分钟</span></div>
     <ol class="steps">
       <li>点上面的按钮下载 APK 安装包</li>
