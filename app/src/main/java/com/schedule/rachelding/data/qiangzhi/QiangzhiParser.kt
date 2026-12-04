@@ -86,6 +86,7 @@ object QiangzhiParser {
             if (head.contains("节次") || head.contains("星期")) continue
             val headText = plain(head)
             val periodRange = parsePeriod(headText) ?: continue
+            val (periodStart, periodEnd) = periodRange
 
             for (day in 1..7) {
                 val cell = cells.getOrNull(day) ?: continue
@@ -94,7 +95,7 @@ object QiangzhiParser {
                 if (cell.ownerRow != r || cell.ownerCol != day) continue
 
                 for (chunk in splitChunks(cell.inner)) {
-                    val block = toBlock(chunk, day, periodRange.first, periodRange.last) ?: continue
+                    val block = toBlock(chunk, day, periodStart, periodEnd) ?: continue
                     val key = "${block.name}|${block.dayOfWeek}|${block.startPeriod}|${block.endPeriod}|${block.weeksText}"
                     if (seen.add(key)) courses.add(block)
                 }
