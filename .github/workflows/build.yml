@@ -118,11 +118,13 @@ jobs:
           fi
 
       - name: 发布 Release
-        # 每次 main 构建成功后打一个 v<versionName> 的 Release，把 APK 作为附件。
-        # 仓库公开之后，App 里把「更新源」填成
+        # 默认不自动发：push 只构建出 artifact（14 天），不往 Releases 里堆版本。
+        # 需要发版时到 Actions 页面点一次 Run workflow（workflow_dispatch），
+        # 这一条才会把 v<versionName> 的 Release 和 APK 附件建出来。
+        # 发版后 App 里把「更新源」填成
         #   https://api.github.com/repos/<owner>/<repo>/releases/latest
         # 就能直接检测更新（私有仓库匿名读不到，所以现在只能手动填别的清单地址）。
-        if: github.event_name == 'push' && env.SIGNED == 'yes'
+        if: github.event_name == 'workflow_dispatch' && env.SIGNED == 'yes'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
