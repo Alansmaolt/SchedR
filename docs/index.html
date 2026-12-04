@@ -287,8 +287,7 @@ h1 { transition-delay: .05s; }
   h1, .sub, .meta, .cta, .hint, .star-row { opacity: 0; transform: translateY(14px); }
 }
 
-.reveal { transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
-.js .reveal:not(.in) { opacity: 0; transform: translateY(16px); }
+/* 滚动区不做隐藏：任何时刻都可见，避免 IO 失效导致空白 */
 
 @media (max-width: 560px) {
   header { padding-top: 40px; }
@@ -437,18 +436,6 @@ h1 { transition-delay: .05s; }
     el.textContent = "★"; el.classList.remove("loading");
   }
 
-  /* 2. 滚动入场：进视口解除；JS 不可用或超时则全部直接可见 */
-  var items = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window && !reduce) {
-    document.documentElement.classList.add("js");
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      });
-    }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 });
-    items.forEach(function (n) { io.observe(n); });
-    setTimeout(function () { items.forEach(function (n) { n.classList.add("in"); }); }, 2500);
-  }
 
   /* 3. 光标光斑：仅精确指针设备，lerp 跟随 */
   var glow = document.getElementById("glow");
