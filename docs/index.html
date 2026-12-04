@@ -38,7 +38,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; overflow-x: clip; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
@@ -49,25 +49,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* 噪点 + 顶部光晕 */
-body::before {
-  content: "";
-  position: fixed; inset: 0;
-  background:
-    radial-gradient(760px 420px at 50% -14%, rgba(255, 198, 26, .11), transparent 60%),
-    radial-gradient(560px 320px at 86% 4%, rgba(255, 140, 26, .05), transparent 58%);
-  pointer-events: none;
-  z-index: 0;
-}
-body::after {
-  content: "";
-  position: fixed; inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
-  opacity: .035;
-  pointer-events: none;
-  z-index: 1;
-  mix-blend-mode: overlay;
-}
+/* 顶部光晕：用 header 自身多层背景，不用 fixed 伪元素（滚动更稳） */
 
 .glow-cursor {
   position: fixed; width: 520px; height: 520px; border-radius: 50%;
@@ -96,7 +78,13 @@ nav a.gh {
 nav a.gh:hover { color: var(--text); background: rgba(255,255,255,.04); border-color: var(--line); }
 
 /* ── Hero ── */
-header { padding: 56px 0 0; text-align: center; }
+header {
+  padding: 56px 0 0; text-align: center;
+  background:
+    radial-gradient(680px 400px at 50% -6%, rgba(255, 198, 26, .13), transparent 64%),
+    radial-gradient(520px 300px at 84% 2%, rgba(255, 140, 26, .06), transparent 62%);
+  background-repeat: no-repeat;
+}
 .icon-wrap { position: relative; display: block; width: 96px; margin: 0 auto; }
 .icon-wrap::before {
   content: ""; position: absolute; inset: -22px; border-radius: 50%;
@@ -210,7 +198,8 @@ h2 {
 }
 .shots::-webkit-scrollbar { display: none; }
 .shots img {
-  flex: none; width: 212px; border-radius: 18px; scroll-snap-align: center;
+  flex: none; width: 172px; height: auto; border-radius: 16px;
+  scroll-snap-align: center;
   border: 1px solid var(--line-hi); background: var(--card);
   box-shadow: 0 16px 40px -22px rgba(0,0,0,.9);
   transition: transform .35s var(--ease-out), border-color .35s var(--ease-out);
@@ -353,15 +342,17 @@ h1 { transition-delay: .05s; }
   <section class="reveal" id="ui">
     <div class="sec-head"><h2>界面</h2><span>左右滑动</span></div>
     <div class="shots">
-      <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy" width="212" height="579">
-      <img src="./screenshots/02-seat.jpg" alt="座位预约" loading="lazy" width="212" height="474">
-      <img src="./screenshots/03-power.jpg" alt="宿舍电费" loading="lazy" width="212" height="474">
-      <img src="./screenshots/04-water.jpg" alt="饮水" loading="lazy" width="212" height="474">
-      <img src="./screenshots/05-shower.jpg" alt="洗浴" loading="lazy" width="212" height="474">
-      <img src="./screenshots/06-dryer.jpg" alt="吹风" loading="lazy" width="212" height="474">
-      <img src="./screenshots/07-washer-store.jpg" alt="洗衣房" loading="lazy" width="212" height="474">
-      <img src="./screenshots/08-washer-order.jpg" alt="洗衣订单" loading="lazy" width="212" height="474">
-      <img src="./screenshots/09-washer-list.jpg" alt="洗衣列表" loading="lazy" width="212" height="474">
+      <img src="./screenshots/10-seat-booking.jpg" alt="座位预约" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/11-holiday.jpg" alt="校历与假期" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/02-seat.jpg" alt="场馆楼层" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/03-power.jpg" alt="宿舍电费" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/04-water.jpg" alt="饮水" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/05-shower.jpg" alt="洗浴" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/06-dryer.jpg" alt="吹风" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/07-washer-store.jpg" alt="洗衣房" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/08-washer-order.jpg" alt="洗衣订单" loading="lazy" width="720" height="1560">
+      <img src="./screenshots/09-washer-list.jpg" alt="洗衣列表" loading="lazy" width="720" height="1560">
     </div>
   </section>
 
