@@ -147,10 +147,6 @@ fun LoginScreen(viewModel: MainViewModel) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { viewModel.reopenWelcome() }, enabled = !state.loginBusy,
-                modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("欢迎与初次设置", fontSize = 12.sp, color = InkMid)
-            }
         }
     }
 }
