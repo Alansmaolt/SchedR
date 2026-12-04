@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SchedR · 下载</title>
+<meta name="description" content="SchedR 校园助手：课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定。无广告、无信息流，本地优先。">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="SchedR · 下载">
+<meta property="og:description" content="课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定。">
+<meta property="og:type" content="website">
+<link rel="icon" href="./icon.png">
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --text: #16161a;
+    --muted: #6b6b73;
+    --line: rgba(0, 0, 0, .08);
+    --accent: #2563eb;
+    --accent-ink: #ffffff;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.18);
+    --radius: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0b0c;
+      --card: #161618;
+      --text: #f2f2f4;
+      --muted: #9a9aa2;
+      --line: rgba(255, 255, 255, .1);
+      --accent: #4f8cff;
+      --accent-ink: #08111f;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.8);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+          "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px 72px; }
+
+  /* ── 头部 ── */
+  header { padding: 64px 0 40px; text-align: center; }
+  .icon {
+    width: 96px; height: 96px; border-radius: 22%;
+    box-shadow: var(--shadow);
+    display: block; margin: 0 auto 20px;
+  }
+  h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
+  .tagline { margin: 0 auto; max-width: 30em; color: var(--muted); font-size: 17px; }
+  .meta {
+    margin: 18px 0 0; font-size: 13px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .meta span + span::before { content: "·"; margin: 0 8px; opacity: .5; }
+
+  /* ── 下载 ── */
+  .actions { display: grid; gap: 10px; margin: 28px 0 12px; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 54px; padding: 0 20px; border-radius: 14px;
+    font-size: 16px; font-weight: 600; text-decoration: none;
+    transition: transform .18s cubic-bezier(.2,.7,.3,1), box-shadow .18s, background .18s, border-color .18s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.985); }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow); }
+  .btn-primary:hover { box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 32px -16px rgba(37,99,235,.7); }
+  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .btn small { display: block; font-size: 12px; font-weight: 500; opacity: .75; margin-top: 1px; }
+  .btn .stack { text-align: left; }
+  .btn svg { flex: none; opacity: .9; }
+  .hint { text-align: center; font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+
+  /* ── 区块 ── */
+  section { margin-top: 56px; }
+  h2 {
+    font-size: 13px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--muted);
+    margin: 0 0 16px; padding-left: 2px;
+  }
+
+  /* ── 截图 ── */
+  .shots {
+    display: flex; gap: 14px; overflow-x: auto; padding: 4px 20px 20px;
+    margin: 0 -20px; scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .shots::-webkit-scrollbar { display: none; }
+  .shots img {
+    flex: none; width: 218px; border-radius: 16px; scroll-snap-align: center;
+    border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card);
+  }
+
+  /* ── 功能 ── */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .item {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 16px 15px;
+  }
+  .item .k {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 650; font-size: 15px; margin-bottom: 4px;
+  }
+  .item .k i {
+    display: grid; place-items: center; width: 26px; height: 26px;
+    border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent);
+    font-style: normal; font-size: 14px;
+  }
+  .item p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+
+  /* ── 安装 ── */
+  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+  ol.steps li {
+    counter-increment: s; position: relative; padding-left: 42px;
+    font-size: 14.5px; color: var(--muted);
+  }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--card); border: 1px solid var(--line);
+    color: var(--text); font-size: 12.5px; font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  ol.steps b { color: var(--text); font-weight: 600; }
+
+  /* ── 页脚 ── */
+  footer {
+    margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line);
+    font-size: 13px; color: var(--muted); line-height: 1.7;
+  }
+  footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+  footer a:hover { border-color: var(--accent); color: var(--accent); }
+  .src { display: flex; gap: 18px; margin-top: 10px; }
+
+  @media (max-width: 460px) {
+    header { padding-top: 48px; }
+    h1 { font-size: 28px; }
+    .grid { grid-template-columns: 1fr; }
+    .shots img { width: 190px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <img class="icon" src="./icon.png" alt="SchedR 图标" width="96" height="96">
+    <h1>SchedR</h1>
+    <p class="tagline">课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定</p>
+    <p class="meta">
+      <span>当前版本 v2.1.64</span><span>约 30.5 MB</span><span>Android 8.0 及以上</span>
+    </p>
+  </header>
+
+  <div class="actions">
+    <a class="btn btn-primary" href="https://gh-proxy.com/https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <span class="stack">下载 APK<small>国内加速 · 推荐</small></span>
+    </a>
+    <a class="btn btn-ghost" href="https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
+      <span class="stack">GitHub 直连<small>海外节点 · 备用线路</small></span>
+    </a>
+  </div>
+  <p class="hint">两条线路同一个包，装不上就换另一条；Gitee 备份见页脚</p>
+
+  <section>
+    <h2>界面</h2>
+    <div class="shots">
+      <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy">
+      <img src="./screenshots/02-seat.jpg" alt="座位预约" loading="lazy">
+      <img src="./screenshots/03-power.jpg" alt="宿舍电费" loading="lazy">
+      <img src="./screenshots/04-water.jpg" alt="饮水" loading="lazy">
+      <img src="./screenshots/05-shower.jpg" alt="洗浴" loading="lazy">
+      <img src="./screenshots/06-dryer.jpg" alt="吹风" loading="lazy">
+      <img src="./screenshots/07-washer-store.jpg" alt="洗衣房" loading="lazy">
+      <img src="./screenshots/08-washer-order.jpg" alt="洗衣订单" loading="lazy">
+      <img src="./screenshots/09-washer-list.jpg" alt="洗衣列表" loading="lazy">
+    </div>
+  </section>
+
+  <section>
+    <h2>功能一览</h2>
+    <div class="grid">
+      <div class="item">
+        <div class="k"><i>📅</i>课表同步</div>
+        <p>直连教务导入课表，节次自动对齐，上课提醒不迟到</p>
+      </div>
+      <div class="item">
+        <div class="k"><i>📊</i>成绩查询</div>
+        <p>按学期看成绩、均分、绩点与总学分，考试安排一起看</p>
+      </div>
+      <div class="item">
+        <div class="k"><i>🎫</i>座位预约</div>
+        <p>场馆、楼层、座位图全流程，扫码签到与离座，收藏可拖动排序</p>
+      </div>
+      <div class="item">
+        <div class="k"><i>🧺</i>洗衣饮水</div>
+        <p>扫码启动洗衣机与饮水机，洗完提醒、盯店空位，筒自洁与按时长烘干</p>
+      </div>
+      <div class="item">
+        <div class="k"><i>⚡</i>宿舍电费</div>
+        <p>余额随时查，趋势曲线看用量，低余额自动提醒</p>
+      </div>
+      <div class="item">
+        <div class="k"><i>🧩</i>桌面小组件</div>
+        <p>2×2 与 4×2 两种尺寸，正在上什么、下一节在哪一眼看到</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>安装方法</h2>
+    <ol class="steps">
+      <li>点上面的按钮下载 APK 安装包</li>
+      <li>打开下载好的文件，系统提示时允许<b>「安装未知应用」</b></li>
+      <li>点安装，完成后打开 SchedR，按引导登录教务即可</li>
+    </ol>
+  </section>
+
+  <footer>
+    <p>本应用为学生自制，与学校官方无关。不联网广告、没有信息流、不做开屏，数据留在本机。</p>
+    <div class="src">
+      <a href="https://github.com/Alansmaolt/SchedR">源码 · GitHub</a>
+      <a href="https://gitee.com/A3238267611/SchedR">源码 · Gitee</a>
+      <a href="https://gitee.com/A3238267611/SchedR/releases">Gitee 下载</a>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>
