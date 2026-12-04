@@ -98,13 +98,14 @@ nav a.gh:hover { color: var(--text); background: rgba(255,255,255,.04); border-c
 
 /* ── Hero ── */
 header { padding: 56px 0 0; text-align: center; }
+.icon-wrap { position: relative; display: block; width: 96px; margin: 0 auto; }
 .icon-wrap::before {
-  content: ""; position: absolute; inset: -26px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,198,26,.16), transparent 68%);
+  content: ""; position: absolute; inset: -22px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,198,26,.20), transparent 66%);
   filter: blur(12px); z-index: -1;
 }
 .icon {
-  width: 112px; height: 112px; border-radius: 26%;
+  width: 96px; height: 96px; border-radius: 26%;
   display: block;
   box-shadow: 0 18px 46px -18px rgba(255,198,26,.55), 0 2px 8px rgba(0,0,0,.5);
   transition: transform .45s var(--ease-spring), box-shadow .45s var(--ease-out);
@@ -115,7 +116,7 @@ header { padding: 56px 0 0; text-align: center; }
 h1 {
   margin: 26px 0 0; font-size: clamp(46px, 11vw, 76px); line-height: 1.02;
   font-weight: 800; letter-spacing: -.045em;
-  background: linear-gradient(178deg, #fffdf5 8%, var(--gold-hi) 42%, var(--gold) 68%, var(--gold-deep) 100%);
+  background: linear-gradient(180deg, #fffef9 6%, #ffe27a 38%, var(--gold) 70%, #ffb300 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .sub {
@@ -168,7 +169,7 @@ h1 {
   position: relative; display: inline-flex; align-items: center; gap: 10px;
   padding: 12px 18px 12px 15px; border-radius: 13px;
   background: rgba(255,198,26,.05); border: 1px solid rgba(255,198,26,.22);
-  color: var(--text); text-decoration: none; font-size: 14.5px; font-weight: 600;
+  color: var(--text); text-decoration: none; font-size: 14.5px; font-weight: 600; letter-spacing: 0;
   transition: border-color .22s var(--ease-out), background .22s var(--ease-out), transform .14s var(--ease-out), box-shadow .22s var(--ease-out);
   overflow: hidden;
 }
@@ -321,7 +322,7 @@ h1 { transition-delay: .05s; }
 
   <header>
     <div class="icon-wrap">
-      <img class="icon" src="./icon.png" alt="SchedR 图标" width="112" height="112">
+      <img class="icon" src="./icon.png" alt="SchedR 图标" width="96" height="96">
     </div>
     <h1>SchedR</h1>
     <p class="sub">课表 · 成绩 · 座位预约 · <b>洗衣饮水</b> · 宿舍电费<br>一个 App 全部搞定</p>
