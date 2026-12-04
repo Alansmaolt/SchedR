@@ -163,7 +163,6 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var remember by rememberSaveable { mutableStateOf(true) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
     var baseUrl by rememberSaveable { mutableStateOf(state.settings.baseUrl) }
     /** 学校选择弹窗开关 */
     var showSchoolPicker by remember { mutableStateOf(false) }
@@ -183,8 +182,8 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
     ) {
         FieldLabel("学校")
         SchoolField(
-            title = currentSchool?.name ?: "自定义服务器",
-            tag = currentSchool?.short ?: "自定义",
+            title = currentSchool?.name ?: SCHOOL_PRESETS.first().name,
+            tag = currentSchool?.short ?: SCHOOL_PRESETS.first().short,
             onClick = { showSchoolPicker = true },
         )
 
@@ -239,33 +238,6 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             Text("记住密码，下次导入免输入", fontSize = 13.sp, color = InkMid)
         }
 
-        TextButton(onClick = { advanced = !advanced }) {
-            Text(
-                if (advanced) "收起服务器设置" else "服务器设置",
-                fontSize = 12.sp,
-                color = InkGray,
-            )
-        }
-        AnimatedVisibility(visible = advanced) {
-            Column {
-                OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it },
-                    label = { Text("教务系统地址", fontSize = 12.sp, color = InkMid) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xl),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = focusColors(),
-                )
-                Text(
-                    "选学校会自动填好地址。其它学校在这里改，登录成功后保存。",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = InkGray,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
 
         if (state.captchaRequired) {
             Spacer(Modifier.height(14.dp))
@@ -443,18 +415,6 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                         },
                     )
                 }
-
-                // 自定义：不改地址，只把服务器设置展开
-                SchoolOptionRow(
-                    name = "自定义服务器",
-                    note = "其它学校的教务地址，展开服务器设置填写",
-                    selected = currentSchool == null,
-                    index = SCHOOL_PRESETS.size,
-                    onClick = {
-                        advanced = true
-                        showSchoolPicker = false
-                    },
-                )
 
                 Spacer(Modifier.height(4.dp))
                 TextButton(
