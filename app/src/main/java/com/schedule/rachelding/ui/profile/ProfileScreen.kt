@@ -151,7 +151,18 @@ fun ProfileScreen(
                         Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = 13.sp)
                     }
                     SettingsSection {
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
                         SettingsItem("个人信息", Icons.Outlined.Person, divider = true) { go(ProfilePage.PERSONAL_INFO) }
+                        SettingsItem(
+                            "从教务导入课表",
+                            Icons.Outlined.CloudDownload,
+                            "选学校，登录后自动抓课表",
+                            divider = true,
+                        ) {
+                            ctx.startActivity(
+                                android.content.Intent(ctx, com.schedule.rachelding.ui.imports.ImportHubActivity::class.java)
+                            )
+                        }
                         SettingsItem("教务系统账户", Icons.Outlined.School) { go(ProfilePage.TEACHING_ACCOUNT) }
                     }
                     SettingsSection(danger = true) {

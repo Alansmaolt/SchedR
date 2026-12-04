@@ -249,6 +249,28 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Timetable" />
 
+        <!-- 教务导入中心：选学校 → 导入方式 → WebView 抓取 -->
+        <activity
+            android:name=".ui.imports.ImportHubActivity"
+            android:exported="false"
+            android:label="教务系统导入"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Timetable" />
+
+        <!--
+            强智教务（jsxsd）课表导入：
+            WebView 里让用户自己登录，再一键抓「学期理论课表」解析入库。
+            不内置账号密码——各校登录页字段、RSA 公钥、验证码都不一样。
+        -->
+        <activity
+            android:name=".ui.imports.QiangzhiImportActivity"
+            android:exported="false"
+            android:label="从教务导入课表"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Timetable" />
+
         <!--
             全 App 唯一扫码页（座位签到 / U净 设备码共用）。
             自绘界面 + CameraX + ML Kit，锁竖屏；样式只在 ui/scan 里改一处。
