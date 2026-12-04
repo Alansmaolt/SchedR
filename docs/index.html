@@ -55,8 +55,8 @@ body::before {
   content: "";
   position: fixed; inset: 0;
   background:
-    radial-gradient(900px 520px at 50% -8%, rgba(255, 198, 26, .16), transparent 62%),
-    radial-gradient(700px 400px at 88% 8%, rgba(255, 140, 26, .07), transparent 60%);
+    radial-gradient(760px 420px at 50% -14%, rgba(255, 198, 26, .11), transparent 60%),
+    radial-gradient(560px 320px at 86% 4%, rgba(255, 140, 26, .05), transparent 58%);
   pointer-events: none;
   z-index: 0;
 }
@@ -101,9 +101,9 @@ nav a.gh:hover { color: var(--text); background: rgba(255,255,255,.04); border-c
 header { padding: 56px 0 0; text-align: center; }
 .icon-wrap { position: relative; display: inline-block; animation: rise .7s var(--ease-out) .05s both; }
 .icon-wrap::before {
-  content: ""; position: absolute; inset: -34px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,198,26,.22), transparent 70%);
-  filter: blur(14px); z-index: -1;
+  content: ""; position: absolute; inset: -26px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,198,26,.16), transparent 68%);
+  filter: blur(12px); z-index: -1;
 }
 .icon {
   width: 112px; height: 112px; border-radius: 26%;
@@ -172,14 +172,14 @@ h1 {
   margin: 24px auto 0; animation: rise .8s var(--ease-out) .34s both;
 }
 .star {
-  position: relative; display: inline-flex; align-items: center; gap: 9px;
-  padding: 11px 16px 11px 14px; border-radius: 13px;
-  background: rgba(255,255,255,.03); border: 1px solid var(--line-hi);
-  color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600;
-  transition: border-color .22s var(--ease-out), background .22s var(--ease-out), transform .14s var(--ease-out);
+  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 18px 12px 15px; border-radius: 13px;
+  background: rgba(255,198,26,.05); border: 1px solid rgba(255,198,26,.22);
+  color: var(--text); text-decoration: none; font-size: 14.5px; font-weight: 600;
+  transition: border-color .22s var(--ease-out), background .22s var(--ease-out), transform .14s var(--ease-out), box-shadow .22s var(--ease-out);
   overflow: hidden;
 }
-.star:hover { border-color: rgba(255,198,26,.55); background: rgba(255,198,26,.07); }
+.star:hover { border-color: rgba(255,198,26,.6); background: rgba(255,198,26,.1); box-shadow: 0 10px 30px -14px rgba(255,198,26,.6); }
 .star:active { transform: scale(.97); }
 .star:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .star svg { transition: transform .4s var(--ease-spring), fill .2s var(--ease-out); fill: transparent; stroke: var(--gold); flex: none; }
