@@ -3,229 +3,390 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SchedR · 下载</title>
-<meta name="description" content="SchedR 校园助手：课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定。无广告、无信息流，本地优先。">
-<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
-<meta property="og:title" content="SchedR · 下载">
+<title>SchedR · 校园助手</title>
+<meta name="description" content="课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定。无广告、无信息流，本地优先。">
+<meta name="theme-color" content="#08080a">
+<meta property="og:title" content="SchedR · 校园助手">
 <meta property="og:description" content="课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定。">
+<meta property="og:image" content="./icon.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="./icon.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <style>
-  :root {
-    --bg: #f7f7f8;
-    --card: #ffffff;
-    --text: #16161a;
-    --muted: #6b6b73;
-    --line: rgba(0, 0, 0, .08);
-    --accent: #2563eb;
-    --accent-ink: #ffffff;
-    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.18);
-    --radius: 18px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0b0b0c;
-      --card: #161618;
-      --text: #f2f2f4;
-      --muted: #9a9aa2;
-      --line: rgba(255, 255, 255, .1);
-      --accent: #4f8cff;
-      --accent-ink: #08111f;
-      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px -16px rgba(0,0,0,.8);
-    }
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
-          "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px 72px; }
+:root {
+  --bg: #08080a;
+  --bg-soft: #0d0d10;
+  --card: #121216;
+  --card-hi: #17171c;
+  --line: rgba(255, 255, 255, .07);
+  --line-hi: rgba(255, 255, 255, .14);
+  --text: #f5f3ee;
+  --muted: #8e8b84;
+  --muted-dim: #66645f;
+  --gold: #ffc61a;
+  --gold-hi: #ffd75e;
+  --gold-deep: #e09b00;
+  --gold-ink: #1a1200;
 
-  /* ── 头部 ── */
-  header { padding: 64px 0 40px; text-align: center; }
-  .icon {
-    width: 96px; height: 96px; border-radius: 22%;
-    box-shadow: var(--shadow);
-    display: block; margin: 0 auto 20px;
-  }
-  h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; letter-spacing: -.02em; font-weight: 700; }
-  .tagline { margin: 0 auto; max-width: 30em; color: var(--muted); font-size: 17px; }
-  .meta {
-    margin: 18px 0 0; font-size: 13px; color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .meta span + span::before { content: "·"; margin: 0 8px; opacity: .5; }
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
 
-  /* ── 下载 ── */
-  .actions { display: grid; gap: 10px; margin: 28px 0 12px; }
-  .btn {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    min-height: 54px; padding: 0 20px; border-radius: 14px;
-    font-size: 16px; font-weight: 600; text-decoration: none;
-    transition: transform .18s cubic-bezier(.2,.7,.3,1), box-shadow .18s, background .18s, border-color .18s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .btn:active { transform: scale(.985); }
-  .btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow); }
-  .btn-primary:hover { box-shadow: 0 2px 4px rgba(0,0,0,.06), 0 16px 32px -16px rgba(37,99,235,.7); }
-  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
-  .btn-ghost:hover { border-color: var(--accent); }
-  .btn small { display: block; font-size: 12px; font-weight: 500; opacity: .75; margin-top: 1px; }
-  .btn .stack { text-align: left; }
-  .btn svg { flex: none; opacity: .9; }
-  .hint { text-align: center; font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+  --r-card: 20px;
+  --r-btn: 14px;
+  --wrap: 760px;
+}
 
-  /* ── 区块 ── */
-  section { margin-top: 56px; }
-  h2 {
-    font-size: 13px; font-weight: 600; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--muted);
-    margin: 0 0 16px; padding-left: 2px;
-  }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+        "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
 
-  /* ── 截图 ── */
-  .shots {
-    display: flex; gap: 14px; overflow-x: auto; padding: 4px 20px 20px;
-    margin: 0 -20px; scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .shots::-webkit-scrollbar { display: none; }
-  .shots img {
-    flex: none; width: 218px; border-radius: 16px; scroll-snap-align: center;
-    border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--card);
-  }
+/* 噪点 + 顶部光晕 */
+body::before {
+  content: "";
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(900px 520px at 50% -8%, rgba(255, 198, 26, .16), transparent 62%),
+    radial-gradient(700px 400px at 88% 8%, rgba(255, 140, 26, .07), transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+body::after {
+  content: "";
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: .035;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: overlay;
+}
 
-  /* ── 功能 ── */
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .item {
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 16px 16px 15px;
-  }
-  .item .k {
-    display: flex; align-items: center; gap: 8px;
-    font-weight: 650; font-size: 15px; margin-bottom: 4px;
-  }
-  .item .k i {
-    display: grid; place-items: center; width: 26px; height: 26px;
-    border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent);
-    font-style: normal; font-size: 14px;
-  }
-  .item p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.glow-cursor {
+  position: fixed; width: 520px; height: 520px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 198, 26, .10), transparent 68%);
+  pointer-events: none; z-index: 1;
+  transform: translate(-50%, -50%);
+  opacity: 0; transition: opacity .5s var(--ease-out);
+  will-change: transform;
+}
 
-  /* ── 安装 ── */
-  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
-  ol.steps li {
-    counter-increment: s; position: relative; padding-left: 42px;
-    font-size: 14.5px; color: var(--muted);
-  }
-  ol.steps li::before {
-    content: counter(s); position: absolute; left: 0; top: 1px;
-    width: 26px; height: 26px; border-radius: 50%;
-    display: grid; place-items: center;
-    background: var(--card); border: 1px solid var(--line);
-    color: var(--text); font-size: 12.5px; font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-  ol.steps b { color: var(--text); font-weight: 600; }
+.wrap { position: relative; z-index: 2; max-width: var(--wrap); margin: 0 auto; padding: 0 22px 88px; }
 
-  /* ── 页脚 ── */
-  footer {
-    margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line);
-    font-size: 13px; color: var(--muted); line-height: 1.7;
-  }
-  footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
-  footer a:hover { border-color: var(--accent); color: var(--accent); }
-  .src { display: flex; gap: 18px; margin-top: 10px; }
+/* ── 顶栏 ── */
+nav {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 0 0;
+  animation: rise .6s var(--ease-out) both;
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
+.brand img { width: 26px; height: 26px; border-radius: 8px; }
+nav a.gh {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13.5px; color: var(--muted); text-decoration: none;
+  padding: 7px 12px; border-radius: 10px; border: 1px solid transparent;
+  transition: color .2s var(--ease-out), background .2s var(--ease-out), border-color .2s var(--ease-out);
+}
+nav a.gh:hover { color: var(--text); background: rgba(255,255,255,.04); border-color: var(--line); }
 
-  @media (max-width: 460px) {
-    header { padding-top: 48px; }
-    h1 { font-size: 28px; }
-    .grid { grid-template-columns: 1fr; }
-    .shots img { width: 190px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; animation: none !important; }
-  }
+/* ── Hero ── */
+header { padding: 56px 0 0; text-align: center; }
+.icon-wrap { position: relative; display: inline-block; animation: rise .7s var(--ease-out) .05s both; }
+.icon-wrap::before {
+  content: ""; position: absolute; inset: -34px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,198,26,.22), transparent 70%);
+  filter: blur(14px); z-index: -1;
+}
+.icon {
+  width: 112px; height: 112px; border-radius: 26%;
+  display: block;
+  box-shadow: 0 18px 46px -18px rgba(255,198,26,.55), 0 2px 8px rgba(0,0,0,.5);
+  transition: transform .45s var(--ease-spring), box-shadow .45s var(--ease-out);
+  will-change: transform;
+}
+.icon-wrap:hover .icon { transform: rotate(-4deg) scale(1.04); box-shadow: 0 24px 60px -20px rgba(255,198,26,.7); }
+
+h1 {
+  margin: 26px 0 0; font-size: clamp(46px, 11vw, 76px); line-height: 1.02;
+  font-weight: 800; letter-spacing: -.045em;
+  background: linear-gradient(178deg, #fffdf5 8%, var(--gold-hi) 42%, var(--gold) 68%, var(--gold-deep) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: rise .8s var(--ease-out) .1s both;
+}
+.sub {
+  margin: 14px auto 0; max-width: 24em;
+  font-size: clamp(15px, 3.4vw, 18px); color: var(--muted);
+  animation: rise .8s var(--ease-out) .16s both;
+}
+.sub b { color: var(--text); font-weight: 600; }
+.meta {
+  margin: 20px 0 0; font-size: 13px; color: var(--muted-dim);
+  font-variant-numeric: tabular-nums;
+  animation: rise .8s var(--ease-out) .22s both;
+}
+.meta span + span::before { content: "·"; margin: 0 9px; opacity: .55; }
+
+/* ── CTA ── */
+.cta {
+  display: grid; gap: 10px; max-width: 400px; margin: 34px auto 0;
+  animation: rise .8s var(--ease-out) .28s both;
+}
+.btn {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 56px; padding: 0 22px; border-radius: var(--r-btn);
+  font-size: 16px; font-weight: 650; text-decoration: none; letter-spacing: -.01em;
+  transition: transform .14s var(--ease-out), box-shadow .22s var(--ease-out),
+              background .22s var(--ease-out), border-color .22s var(--ease-out), color .22s var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.btn:active { transform: scale(.972); }
+.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.btn-primary {
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, #f5b300);
+  box-shadow: 0 1px 0 rgba(255,255,255,.45) inset, 0 10px 34px -12px rgba(255,198,26,.75);
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 18px 46px -14px rgba(255,198,26,.9);
+}
+.btn-primary:active { transform: translateY(0) scale(.972); }
+.btn-ghost {
+  color: var(--text); background: rgba(255,255,255,.035);
+  border: 1px solid var(--line-hi);
+}
+.btn-ghost:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.24); }
+.btn small { font-size: 11.5px; font-weight: 500; opacity: .62; margin-left: 2px; }
+
+/* Star 引流 */
+.star-row {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  margin: 22px auto 0; animation: rise .8s var(--ease-out) .34s both;
+}
+.star {
+  position: relative; display: inline-flex; align-items: center; gap: 9px;
+  padding: 10px 16px 10px 13px; border-radius: 12px;
+  background: rgba(255,255,255,.03); border: 1px solid var(--line-hi);
+  color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600;
+  transition: border-color .22s var(--ease-out), background .22s var(--ease-out), transform .14s var(--ease-out);
+  overflow: hidden;
+}
+.star:hover { border-color: rgba(255,198,26,.55); background: rgba(255,198,26,.07); }
+.star:active { transform: scale(.97); }
+.star svg { transition: transform .4s var(--ease-spring), fill .2s var(--ease-out); fill: transparent; stroke: var(--gold); }
+.star:hover svg { transform: rotate(-14deg) scale(1.15); fill: rgba(255,198,26,.25); }
+.star .count { font-variant-numeric: tabular-nums; color: var(--gold); }
+.star .count.loading { color: var(--muted-dim); }
+.star::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(circle at 50% 50%, rgba(255,198,26,.35), transparent 60%);
+  opacity: 0; transition: opacity .3s var(--ease-out); pointer-events: none;
+}
+.star:hover::after { opacity: 1; }
+
+.hint { text-align: center; font-size: 12.5px; color: var(--muted-dim); margin: 14px 0 0; }
+
+/* ── 区块 ── */
+section { margin-top: 76px; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+h2 {
+  margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted-dim);
+}
+.sec-head span { font-size: 12.5px; color: var(--muted-dim); }
+
+/* ── 截图 ── */
+.shots {
+  display: flex; gap: 14px; overflow-x: auto; padding: 6px 22px 22px; margin: 0 -22px;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+}
+.shots::-webkit-scrollbar { display: none; }
+.shots img {
+  flex: none; width: 212px; border-radius: 18px; scroll-snap-align: center;
+  border: 1px solid var(--line-hi); background: var(--card);
+  box-shadow: 0 16px 40px -22px rgba(0,0,0,.9);
+  transition: transform .35s var(--ease-out), border-color .35s var(--ease-out);
+}
+.shots img:hover { transform: translateY(-4px) scale(1.015); border-color: rgba(255,198,26,.35); }
+
+/* ── 功能 ── */
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.item {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, var(--card-hi), var(--card));
+  border: 1px solid var(--line); border-radius: var(--r-card);
+  padding: 18px 17px 16px;
+  transition: transform .3s var(--ease-out), border-color .3s var(--ease-out), box-shadow .3s var(--ease-out);
+}
+.item::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(320px 140px at 12% 0%, rgba(255,198,26,.10), transparent 70%);
+  opacity: 0; transition: opacity .35s var(--ease-out); pointer-events: none;
+}
+.item:hover { transform: translateY(-3px); border-color: rgba(255,198,26,.28); box-shadow: 0 18px 40px -26px rgba(255,198,26,.5); }
+.item:hover::after { opacity: 1; }
+.item .k { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
+.item .k i {
+  display: grid; place-items: center; width: 30px; height: 30px; flex: none;
+  border-radius: 9px; background: rgba(255,198,26,.10); border: 1px solid rgba(255,198,26,.16);
+  color: var(--gold);
+}
+.item .k svg { width: 16px; height: 16px; }
+.item p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+
+/* ── 安装 ── */
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; counter-reset: s; }
+ol.steps li {
+  counter-increment: s; position: relative; padding: 13px 0 13px 46px;
+  font-size: 14.5px; color: var(--muted); border-top: 1px solid var(--line);
+}
+ol.steps li:first-child { border-top: 0; }
+ol.steps li::before {
+  content: counter(s); position: absolute; left: 0; top: 12px;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(255,198,26,.09); border: 1px solid rgba(255,198,26,.2);
+  color: var(--gold); font-size: 12.5px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+ol.steps b { color: var(--text); font-weight: 600; }
+
+/* ── 页脚 ── */
+footer {
+  margin-top: 84px; padding-top: 26px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--muted-dim); line-height: 1.75;
+}
+footer a { color: var(--muted); text-decoration: none; transition: color .2s var(--ease-out); }
+footer a:hover { color: var(--gold); }
+.links { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; }
+.copy { margin-top: 18px; font-size: 12px; color: #4b4a46; }
+
+/* ── 动画 ── */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.reveal { opacity: 0; transform: translateY(16px); }
+.reveal.in { opacity: 1; transform: none; transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+
+@media (max-width: 560px) {
+  header { padding-top: 40px; }
+  .grid { grid-template-columns: 1fr; }
+  .shots img { width: 186px; }
+  section { margin-top: 60px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal { opacity: 1; transform: none; }
+  html { scroll-behavior: auto; }
+}
 </style>
 </head>
 <body>
+
+<div class="glow-cursor" id="glow"></div>
+
 <div class="wrap">
 
+  <nav>
+    <div class="brand"><img src="./icon.png" alt="" width="26" height="26">SchedR</div>
+    <a class="gh" href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+      </svg>
+      GitHub
+    </a>
+  </nav>
+
   <header>
-    <img class="icon" src="./icon.png" alt="SchedR 图标" width="96" height="96">
+    <div class="icon-wrap">
+      <img class="icon" src="./icon.png" alt="SchedR 图标" width="112" height="112">
+    </div>
     <h1>SchedR</h1>
-    <p class="tagline">课表 · 成绩 · 座位预约 · 洗衣饮水 · 宿舍电费，一个 App 搞定</p>
-    <p class="meta">
-      <span>当前版本 v2.1.64</span><span>约 30.5 MB</span><span>Android 8.0 及以上</span>
-    </p>
+    <p class="sub">课表 · 成绩 · 座位预约 · <b>洗衣饮水</b> · 宿舍电费<br>一个 App 全部搞定</p>
+    <p class="meta"><span>v2.1.64</span><span>约 30.5 MB</span><span>Android 8.0+</span></p>
+
+    <div class="cta">
+      <a class="btn btn-primary" href="https://gh-proxy.com/https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3.5v11.5m0 0 4.2-4.2M12 15l-4.2-4.2M4.5 17.5v1.8a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.8"/>
+        </svg>
+        下载 APK<small>国内加速</small>
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
+        GitHub 直连<small>备用线路</small>
+      </a>
+    </div>
+    <p class="hint">两条线路同一个包，装不上就换另一条</p>
+
+    <div class="star-row">
+      <a class="star" href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener" aria-label="在 GitHub 上点 Star">
+        <svg width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3.2l2.65 5.7 6.15.83-4.53 4.3 1.15 6.17L12 17.3l-5.42 2.9 1.15-6.17-4.53-4.3 6.15-.83z"/>
+        </svg>
+        点个 Star<span class="count loading" id="starcount">···</span>
+      </a>
+    </div>
   </header>
 
-  <div class="actions">
-    <a class="btn btn-primary" href="https://gh-proxy.com/https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
-      </svg>
-      <span class="stack">下载 APK<small>国内加速 · 推荐</small></span>
-    </a>
-    <a class="btn btn-ghost" href="https://github.com/Alansmaolt/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk">
-      <span class="stack">GitHub 直连<small>海外节点 · 备用线路</small></span>
-    </a>
-  </div>
-  <p class="hint">两条线路同一个包，装不上就换另一条；Gitee 备份见页脚</p>
-
-  <section>
-    <h2>界面</h2>
+  <section class="reveal">
+    <div class="sec-head"><h2>界面</h2><span>左右滑动</span></div>
     <div class="shots">
-      <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy">
-      <img src="./screenshots/02-seat.jpg" alt="座位预约" loading="lazy">
-      <img src="./screenshots/03-power.jpg" alt="宿舍电费" loading="lazy">
-      <img src="./screenshots/04-water.jpg" alt="饮水" loading="lazy">
-      <img src="./screenshots/05-shower.jpg" alt="洗浴" loading="lazy">
-      <img src="./screenshots/06-dryer.jpg" alt="吹风" loading="lazy">
-      <img src="./screenshots/07-washer-store.jpg" alt="洗衣房" loading="lazy">
-      <img src="./screenshots/08-washer-order.jpg" alt="洗衣订单" loading="lazy">
-      <img src="./screenshots/09-washer-list.jpg" alt="洗衣列表" loading="lazy">
+      <img src="./screenshots/01-agenda.jpg" alt="日程" loading="lazy" width="212" height="579">
+      <img src="./screenshots/02-seat.jpg" alt="座位预约" loading="lazy" width="212" height="474">
+      <img src="./screenshots/03-power.jpg" alt="宿舍电费" loading="lazy" width="212" height="474">
+      <img src="./screenshots/04-water.jpg" alt="饮水" loading="lazy" width="212" height="474">
+      <img src="./screenshots/05-shower.jpg" alt="洗浴" loading="lazy" width="212" height="474">
+      <img src="./screenshots/06-dryer.jpg" alt="吹风" loading="lazy" width="212" height="474">
+      <img src="./screenshots/07-washer-store.jpg" alt="洗衣房" loading="lazy" width="212" height="474">
+      <img src="./screenshots/08-washer-order.jpg" alt="洗衣订单" loading="lazy" width="212" height="474">
+      <img src="./screenshots/09-washer-list.jpg" alt="洗衣列表" loading="lazy" width="212" height="474">
     </div>
   </section>
 
-  <section>
-    <h2>功能一览</h2>
+  <section class="reveal">
+    <div class="sec-head"><h2>功能</h2><span>全部离线优先</span></div>
     <div class="grid">
       <div class="item">
-        <div class="k"><i>📅</i>课表同步</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></i>课表同步</div>
         <p>直连教务导入课表，节次自动对齐，上课提醒不迟到</p>
       </div>
       <div class="item">
-        <div class="k"><i>📊</i>成绩查询</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i>成绩查询</div>
         <p>按学期看成绩、均分、绩点与总学分，考试安排一起看</p>
       </div>
       <div class="item">
-        <div class="k"><i>🎫</i>座位预约</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg></i>座位预约</div>
         <p>场馆、楼层、座位图全流程，扫码签到与离座，收藏可拖动排序</p>
       </div>
       <div class="item">
-        <div class="k"><i>🧺</i>洗衣饮水</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.6 4.2 5.5 7.2 5.5 10a5.5 5.5 0 1 1-11 0c0-2.8 1.9-5.8 5.5-10Z"/></svg></i>洗衣饮水</div>
         <p>扫码启动洗衣机与饮水机，洗完提醒、盯店空位，筒自洁与按时长烘干</p>
       </div>
       <div class="item">
-        <div class="k"><i>⚡</i>宿舍电费</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></svg></i>宿舍电费</div>
         <p>余额随时查，趋势曲线看用量，低余额自动提醒</p>
       </div>
       <div class="item">
-        <div class="k"><i>🧩</i>桌面小组件</div>
+        <div class="k"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/></svg></i>桌面小组件</div>
         <p>2×2 与 4×2 两种尺寸，正在上什么、下一节在哪一眼看到</p>
       </div>
     </div>
   </section>
 
-  <section>
-    <h2>安装方法</h2>
+  <section class="reveal">
+    <div class="sec-head"><h2>安装</h2><span>约 1 分钟</span></div>
     <ol class="steps">
       <li>点上面的按钮下载 APK 安装包</li>
       <li>打开下载好的文件，系统提示时允许<b>「安装未知应用」</b></li>
@@ -233,15 +394,69 @@
     </ol>
   </section>
 
-  <footer>
-    <p>本应用为学生自制，与学校官方无关。不联网广告、没有信息流、不做开屏，数据留在本机。</p>
-    <div class="src">
-      <a href="https://github.com/Alansmaolt/SchedR">源码 · GitHub</a>
-      <a href="https://gitee.com/A3238267611/SchedR">源码 · Gitee</a>
-      <a href="https://gitee.com/A3238267611/SchedR/releases">Gitee 下载</a>
+  <footer class="reveal">
+    <p>学生自制，与学校官方无关。没有开屏广告、没有信息流、没有第三方统计，数据留在本机。</p>
+    <div class="links">
+      <a href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener">源码 · GitHub</a>
+      <a href="https://gitee.com/A3238267611/SchedR" target="_blank" rel="noopener">源码 · Gitee</a>
+      <a href="https://gitee.com/A3238267611/SchedR/releases" target="_blank" rel="noopener">Gitee 下载</a>
     </div>
+    <p class="copy">MIT License · SchedR v2.1.64</p>
   </footer>
 
 </div>
+
+<script>
+(function () {
+  "use strict";
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* 1. Star 数：失败就保持 ··· */
+  var el = document.getElementById("starcount");
+  if (el && !reduce) {
+    fetch("https://api.github.com/repos/Alansmaolt/SchedR", { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (d) {
+        var n = d.stargazers_count;
+        el.textContent = n > 999 ? (n / 1000).toFixed(1).replace(".0", "") + "k" : n;
+        el.classList.remove("loading");
+      })
+      .catch(function () { el.textContent = "★"; el.classList.remove("loading"); });
+  } else if (el) {
+    el.textContent = "★"; el.classList.remove("loading");
+  }
+
+  /* 2. 滚动入场：只做一次，进视口就解除 */
+  var items = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduce) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { rootMargin: "0px 0px -12% 0px", threshold: 0.05 });
+    items.forEach(function (n) { io.observe(n); });
+  } else {
+    items.forEach(function (n) { n.classList.add("in"); });
+  }
+
+  /* 3. 光标光斑：仅精确指针设备，lerp 跟随 */
+  var glow = document.getElementById("glow");
+  var fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  if (glow && fine && !reduce) {
+    var tx = innerWidth / 2, ty = innerHeight * 0.3, cx = tx, cy = ty, raf = 0, on = false;
+    addEventListener("pointermove", function (e) {
+      tx = e.clientX; ty = e.clientY;
+      if (!on) { on = true; glow.style.opacity = "1"; tick(); }
+    }, { passive: true });
+    addEventListener("pointerleave", function () { on = false; glow.style.opacity = "0"; });
+    function tick() {
+      cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
+      glow.style.transform = "translate(" + cx + "px," + cy + "px) translate(-50%,-50%)";
+      if (on) raf = requestAnimationFrame(tick);
+      else cancelAnimationFrame(raf);
+    }
+  }
+})();
+</script>
 </body>
 </html>
