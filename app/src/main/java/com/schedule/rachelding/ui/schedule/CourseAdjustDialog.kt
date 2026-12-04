@@ -1,0 +1,360 @@
+package com.schedule.rachelding.ui.schedule
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.data.model.CourseAdjustment
+import com.schedule.rachelding.data.model.CourseBlock
+import com.schedule.rachelding.ui.theme.InkDark
+import com.schedule.rachelding.ui.theme.InkGray
+import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.theme.SheetColor
+import com.schedule.rachelding.ui.common.AppAlertDialog
+
+/**
+ * 调课 / 停课弹窗。
+ *
+ * 解决的问题：教务系统只下发「常规课表」，临时调课、老师请假停课都不会同步。
+ * 之前只能靠自己记住，或者去排课页把整门课删掉重排（会影响所有周）。
+ *
+ * 这里做的是一次性调整：只影响选定的那一周。
+ */
+@Composable
+fun CourseAdjustDialog(
+    course: CourseBlock,
+    /** 当前周次，作为默认值 */
+    currentWeek: Int,
+    /** 这门课已存在的调整，用于展示并可撤销 */
+    existing: List<CourseAdjustment>,
+    onDismiss: () -> Unit,
+    onSave: (CourseAdjustment) -> Unit,
+    onRemove: (CourseAdjustment) -> Unit,
+) {
+    var week by remember { mutableStateOf(currentWeek.toString()) }
+    var isMove by remember { mutableStateOf(false) }
+    var targetDay by remember { mutableStateOf(course.dayOfWeek.toString()) }
+    var targetStart by remember { mutableStateOf(course.startPeriod.toString()) }
+    var targetEnd by remember { mutableStateOf(course.endPeriod.toString()) }
+    var targetPlace by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    /**
+     * 本次弹窗里被撤销的规则（草稿）。
+     *
+     * ★ 为什么不立刻落盘
+     *
+     *   原来「撤销」直接调 onRemove 写文件，于是出现两种反直觉：
+     *     · 点撤销 → 列表那边已经改了，弹窗里却要等重绘才见少；
+     *     · 再点「确认停课」→ 又按表单新建一条回来，
+     *       用户看到的就是「删掉的又还原了」。
+     *
+     *   现在撤销只改这份草稿：点「确认」一并提交，点「取消」整屏丢弃，
+     *   两个按钮各管一件事，语义不再打架。
+     */
+    var removed by remember { mutableStateOf(setOf<CourseAdjustment>()) }
+    /** 草稿里仍然有效的规则（列表展示 + 「有没有改过」判定都用它） */
+    val pendingExisting = existing.filterNot { it in removed }
+
+    /** 校验表单，通过就返回要写入的那条规则；不通过返回 null 并留下 error */
+    fun build(): CourseAdjustment? {
+        val w = week.trim().toIntOrNull()
+        if (w == null || w < 1 || w > 30) {
+            error = "周次要在 1–30 之间"
+            return null
+        }
+        if (isMove) {
+            val d = targetDay.trim().toIntOrNull()
+            val s = targetStart.trim().toIntOrNull()
+            val e = targetEnd.trim().toIntOrNull()
+            if (d == null || d !in 1..7) {
+                error = "星期要在 1–7 之间"
+                return null
+            }
+            if (s == null || e == null || s < 1 || e > 14 || s > e) {
+                error = "节次要合理（1–14，起始不大于结束）"
+                return null
+            }
+            // 调到和原位完全一样且没改地点，等于没调
+            if (d == course.dayOfWeek && s == course.startPeriod &&
+                e == course.endPeriod && targetPlace.isBlank()
+            ) {
+                error = "调课后的时间和原时间一样，换个时间或地点"
+                return null
+            }
+            error = null
+            return CourseAdjustment(
+                courseKey = course.stableKey,
+                courseName = course.name,
+                week = w,
+                kind = CourseAdjustment.KIND_MOVE,
+                targetDayOfWeek = d,
+                targetStartPeriod = s,
+                targetEndPeriod = e,
+                targetPlace = targetPlace.trim(),
+                note = note.trim(),
+                createdAt = System.currentTimeMillis(),
+            )
+        }
+        error = null
+        return CourseAdjustment(
+            courseKey = course.stableKey,
+            courseName = course.name,
+            week = w,
+            kind = CourseAdjustment.KIND_SUSPEND,
+            note = note.trim(),
+            createdAt = System.currentTimeMillis(),
+        )
+    }
+
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SheetColor,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("调课 / 停课", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
+                Spacer(Modifier.width(8.dp))
+                // 把「正在改哪一周」直接写在标题上。
+                // 周次是数字输入框，容易被忽略，标题给一眼可见的确认点。
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0x1F2B6CB0))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        "第 $week 周",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF2B6CB0),
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                Modifier
+                    .heightIn(max = 470.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
+            ) {
+                Text(
+                    course.name,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkDark,
+                )
+                Text(
+                    "原时间：${DAY_NAMES[course.dayOfWeek - 1]} " +
+                        "第 ${course.startPeriod}–${course.endPeriod} 节",
+                    fontSize = 11.sp,
+                    color = InkGray,
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ToggleChip("停课", selected = !isMove) { isMove = false }
+                    ToggleChip("调到别的时间", selected = isMove) { isMove = true }
+                }
+
+                Field("周次", week, KeyboardType.Number) { week = it }
+
+                if (isMove) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Field("星期", targetDay, KeyboardType.Number) { targetDay = it }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Field("起始节", targetStart, KeyboardType.Number) { targetStart = it }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Field("结束节", targetEnd, KeyboardType.Number) { targetEnd = it }
+                        }
+                    }
+                    Field("新地点", targetPlace) { targetPlace = it }
+                    Text(
+                        "新地点留空表示仍用原地点（${course.place.ifBlank { "未填" }}）",
+                        fontSize = 10.sp,
+                        color = InkGray,
+                    )
+                }
+
+                Field("备注", note) { note = it }
+
+                if (error != null) {
+                    Text(error.orEmpty(), fontSize = 11.sp, color = Color(0xFFC53030))
+                }
+
+                // 已有规则：列出来并允许撤销
+                if (existing.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "已设的调整",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = InkMid,
+                    )
+                    existing.sortedBy { it.week }.forEach { a ->
+                        val isRemoved = a in removed
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0x11000000))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "第 ${a.week} 周 · " + if (a.isSuspend) "停课" else "调课" +
+                                        if (isRemoved) "（待撤销）" else "",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isRemoved) InkGray else InkDark,
+                                    textDecoration = if (isRemoved) TextDecoration.LineThrough else null,
+                                )
+                                if (a.isMove) {
+                                    Text(
+                                        "→ ${DAY_NAMES[a.targetDayOfWeek - 1]} " +
+                                            "第 ${a.targetStartPeriod}–${a.targetEndPeriod} 节" +
+                                            a.targetPlace.takeIf { it.isNotBlank() }
+                                                ?.let { " · $it" }.orEmpty(),
+                                        fontSize = 10.sp,
+                                        color = InkGray,
+                                    )
+                                }
+                                if (a.note.isNotBlank()) {
+                                    Text(a.note, fontSize = 10.sp, color = InkGray)
+                                }
+                            }
+                            // 撤销只改草稿：点「确认」才真正删；点「取消」整屏不动。
+                            // 已经撤销的还能再点回来，避免手滑删掉规则。
+                            Text(
+                                if (isRemoved) "恢复" else "撤销",
+                                fontSize = 11.sp,
+                                color = if (isRemoved) Color(0xFF2B6CB0) else Color(0xFFC53030),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        removed = if (isRemoved) removed - a else removed + a
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    "周次默认是课表当前显示的那一周；只影响这一周，其它周照常。" +
+                        "教务重新同步也不会覆盖。上方的撤销与新增，都在点「确认」后才生效。",
+                    fontSize = 10.sp,
+                    lineHeight = 15.sp,
+                    color = InkGray,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                // 先校验表单：校验不过就停在这里，什么都不提交
+                val candidate = build() ?: return@TextButton
+                // ① 提交撤销（先删，避免同一周「删了又新建」顺序错乱）
+                removed.forEach(onRemove)
+                // ② 只有表单真的产生了新内容才写：
+                //    值本来就等于列表里那条时再写一次毫无意义，
+                //    而且会让「只撤销、不改课」的用户被莫名加回一条。
+                val unchanged = pendingExisting.any { it.sameContent(candidate) }
+                if (unchanged) onDismiss() else onSave(candidate)
+            }) {
+                Text(
+                    // 停课、调课都叫「确认」：这一屏统一是「提交本次改动」
+                    "确认",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkDark,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", fontSize = 13.sp, color = InkMid)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ToggleChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color(0x1F2B6CB0) else Color(0x11000000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) Color(0xFF2B6CB0) else InkMid,
+        )
+    }
+}
+
+@Composable
+private fun Field(
+    label: String,
+    value: String,
+    keyboard: KeyboardType = KeyboardType.Text,
+    onChange: (String) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = InkGray, modifier = Modifier.width(56.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = InkDark,
+                unfocusedTextColor = InkDark,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+        )
+    }
+}
+
+private val DAY_NAMES = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")

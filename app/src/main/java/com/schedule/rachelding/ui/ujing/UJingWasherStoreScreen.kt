@@ -1,0 +1,506 @@
+package com.schedule.rachelding.ui.ujing
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.theme.CardWhite
+import com.schedule.rachelding.ui.theme.Hairline
+import com.schedule.rachelding.ui.theme.InkDark
+import com.schedule.rachelding.ui.theme.InkGray
+import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.theme.IsDark
+import com.schedule.rachelding.ui.theme.appBackground
+
+/**
+ * 洗衣房详情 / 预约洗衣页。
+ *
+ * 版式照官方那张「预约洗衣」页：店名 + 设备类型胶囊 + 套餐卡（含洗衣液/除菌液加购）
+ * + 温馨提示 + 底部「立即下单」。数据来自三个接口：
+ *   app/washer/store/info            店铺与设备类型、提示
+ *   app/washer/devices/program/info  套餐 + 加购（价格单位：分）
+ *   orders/create                    下单（点按钮才发）
+ */
+@Composable
+internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
+    // 系统返回键 = 退回洗衣列表
+    androidx.activity.compose.BackHandler(enabled = true) { model.closeWasherStore() }
+
+    val store = s.washerStore
+    val sel = s.washerPrograms.firstOrNull { it.id == s.washerSelProgram }
+        ?: s.washerPrograms.firstOrNull()
+    val addonSum = sel?.addons?.sumOf { a ->
+        val picked = s.washerSelAddons[a.key] ?: 0
+        a.options.firstOrNull { it.id == picked }?.priceFen ?: 0
+    } ?: 0
+    // 烘干按每 10 分钟一份 basePrice 计（官方文案「每10分钟 ¥X」）
+    val dryExtra = if (s.washerDryMinutes > 0) (s.washerDryMinutes / 10) * (sel?.basePriceFen ?: 0) else 0
+    val totalFen = (sel?.basePriceFen ?: 0) + addonSum + dryExtra
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(appBackground())
+            .statusBarsPadding(),
+    ) {
+        // ── 顶栏
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).emilTap(onTap = model::closeWasherStore),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "预约洗衣",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = InkDark,
+                modifier = Modifier.weight(1f),
+            )
+            if (s.washerBusy) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = UJingInk)
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp),
+        ) {
+            Spacer(Modifier.height(4.dp))
+            Text(store?.name.orEmpty(), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            if (!store?.campus.isNullOrBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(store.campus, fontSize = 12.sp, color = InkGray)
+            }
+
+            // ── 设备类型胶囊：波轮机 闲1/共1
+            if (!store?.deviceTags.isNullOrEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    store.deviceTags.forEach { d ->
+                        val on = d.deviceTypeId == s.washerDeviceTypeIdSel
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(if (on) UJingInk else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDEDF6)))
+                                .emilTap(enabled = !s.washerBusy, onTap = { model.selectWasherDeviceType(d.deviceTypeId) })
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                d.name,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (on) Color.White else InkDark,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "闲${d.idle}/共${d.total}",
+                                fontSize = 11.sp,
+                                color = if (on) Color.White.copy(alpha = 0.85f) else if (d.idle > 0) UJingInk else Color(0xFFD64541),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (s.washerWaitMinutes > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "现在没有空机 · 预计等 ${s.washerWaitMinutes} 分钟",
+                    fontSize = 11.sp,
+                    color = Color(0xFFD64541),
+                )
+            }
+
+            // 有在跑的订单：给一个直达入口，别让人退出去找
+            if (s.washerRunning != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(UJingInk.copy(alpha = 0.10f))
+                        .emilTap(onTap = model::openWasherOrder)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("有洗衣正在进行", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = UJingInk)
+                    Spacer(Modifier.weight(1f))
+                    Text("查看进度 ›", fontSize = 11.sp, color = UJingInk)
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (s.washerPrograms.isEmpty() && s.washerBusy) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = UJingInk)
+                }
+            }
+
+            s.washerPrograms.forEach { p ->
+                val on = p.id == (sel?.id ?: -1)
+                ProgramCard(
+                    program = p,
+                    selected = on,
+                    selectedAddons = s.washerSelAddons,
+                    busy = s.washerBusy,
+                    selfCleanAvailable = s.washerSelfCleanId > 0,
+                    selfCleanOn = s.washerSelfCleanOn,
+                    dryMinutes = s.washerDryMinutes,
+                    onSelect = { model.selectWasherProgram(p.id) },
+                    onToggleAddon = { key, optId -> model.toggleWasherAddon(key, optId) },
+                    onToggleSelfClean = { model.setWasherSelfClean(it) },
+                    onPickDry = { model.setWasherDryMinutes(it) },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+
+            // ── 温馨提示
+            val notice = store?.notice.orEmpty().ifBlank {
+                s.washerPrograms.firstOrNull()?.desc.orEmpty()
+            }
+            if (notice.isNotBlank()) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFDE8E8))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(notice, fontSize = 11.sp, color = Color(0xFFC0392B), lineHeight = 16.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            if (s.message != null) {
+                Text(s.message, fontSize = 11.sp, color = InkMid)
+                Spacer(Modifier.height(10.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        // ── 底部下单条
+        //   ★ 主界面是悬浮玻璃底栏，它画在这一页之上（无法被覆盖），
+        //     所以这里留出 96dp 空档，按钮才不会被压在底栏底下。
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(if (IsDark) Color(0xFF17181C) else CardWhite),
+        ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "合计 ￥%.2f".format(totalFen / 100.0),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = UJingInk,
+                )
+                Text(
+                    sel?.let { "${it.name} · ${it.minutes} 分钟" }.orEmpty(),
+                    fontSize = 10.sp,
+                    color = InkGray,
+                )
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (s.washerBusy || sel == null) UJingInk.copy(alpha = 0.45f) else UJingInk)
+                    .emilTap(enabled = !s.washerBusy && sel != null, onTap = { model.submitWasherStoreOrder() })
+                    .padding(horizontal = 28.dp, vertical = 13.dp),
+            ) {
+                Text(
+                    if (s.washerBusy) "提交中…" else "立即下单",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+            }
+        }
+            Spacer(Modifier.height(88.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProgramCard(
+    program: WasherProgram,
+    selected: Boolean,
+    selectedAddons: Map<String, Int>,
+    busy: Boolean,
+    selfCleanAvailable: Boolean,
+    selfCleanOn: Boolean,
+    dryMinutes: Int,
+    onSelect: () -> Unit,
+    onToggleAddon: (String, Int) -> Unit,
+    onToggleSelfClean: (Boolean) -> Unit,
+    onPickDry: (Int) -> Unit,
+) {
+    // 选中：浅紫底 + 紫描边（浅色主题下也能看清字）；
+    // 未选中：白底 + 发丝边，价格弱化。
+    val cardBg = when {
+        selected -> UJingSoft
+        IsDark -> Color.White.copy(alpha = 0.05f)
+        else -> CardWhite
+    }
+    val titleInk = InkDark
+    val subInk = InkMid
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(cardBg)
+            .border(
+                if (selected) 1.dp else 0.5.dp,
+                if (selected) UJingInk.copy(alpha = 0.55f) else Hairline,
+                RoundedCornerShape(16.dp),
+            )
+            .clickable(enabled = !busy, onClick = onSelect),
+    ) {
+        // 头：名称 + 时长 + 价格
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "${program.name}-${program.minutes}分钟",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = titleInk,
+                )
+                if (program.tags.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        program.tags.take(3).forEach { t ->
+                            Text(
+                                t,
+                                fontSize = 10.sp,
+                                color = subInk,
+                                modifier = Modifier
+                                    .border(0.5.dp, subInk.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                "￥%.2f".format(program.basePriceFen / 100.0),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) UJingInk else subInk,
+            )
+        }
+
+        // 加购：只有选中这张套餐才展开（未选中的卡不铺两行加购，省高度也更清楚）
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = androidx.compose.animation.expandVertically() +
+                androidx.compose.animation.fadeIn(
+                    androidx.compose.animation.core.tween(
+                        com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase,
+                    ),
+                ),
+            exit = androidx.compose.animation.shrinkVertically() +
+                androidx.compose.animation.fadeOut(
+                    androidx.compose.animation.core.tween(
+                        com.schedule.rachelding.ui.theme.cds.CdsMotion.durFast,
+                    ),
+                ),
+        ) {
+            Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 6.dp)) {
+                // 官方给洗衣液和除菌液返回的是同一句投放说明，逐个渲染会重复两遍，
+                // 这里先去重，最后统一显示一次
+                val tips = program.addons.map { it.tip }.filter { it.isNotBlank() }.distinct()
+                program.addons.forEach { addon ->
+                    val picked = selectedAddons[addon.key] ?: 0
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(addon.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = titleInk)
+                        if (addon.tags.isNotEmpty()) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                addon.tags.joinToString(" · "),
+                                fontSize = 9.sp,
+                                color = subInk.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        addon.options.forEach { opt ->
+                            val on = picked == opt.id
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (on) UJingInk else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color.White))
+                                    .border(
+                                        0.5.dp,
+                                        if (on) UJingInk else Hairline,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable(enabled = !busy) { onToggleAddon(addon.key, opt.id) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, if (on) Color.White else InkGray, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (on) {
+                                        Box(
+                                            Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    opt.name,
+                                    fontSize = 11.sp,
+                                    color = if (on) Color.White else titleInk,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "￥%.2f".format(opt.priceFen / 100.0),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (on) Color.White.copy(alpha = 0.92f) else Color(0xFFD97A16),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                tips.forEach { tip ->
+                    Text(tip, fontSize = 9.sp, color = subInk.copy(alpha = 0.8f))
+                    Spacer(Modifier.height(2.dp))
+                }
+
+                // 筒自洁：官方 feature.selfCleanId，属于下单参数而不是加购项
+                if (selfCleanAvailable) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("筒自洁", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = titleInk)
+                        Spacer(Modifier.width(6.dp))
+                        Text("先洗机器再洗衣", fontSize = 9.sp, color = subInk)
+                        Spacer(Modifier.weight(1f))
+                        // 圆形勾选：空圈 → 选中填紫 + 白勾
+                        Box(
+                            Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(if (selfCleanOn) UJingInk else Color.Transparent)
+                                .border(
+                                    if (selfCleanOn) 0.dp else 1.dp,
+                                    if (selfCleanOn) UJingInk else InkGray.copy(alpha = 0.6f),
+                                    CircleShape,
+                                )
+                                .clickable(enabled = !busy) { onToggleSelfClean(!selfCleanOn) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selfCleanOn) {
+                                // 手绘对勾，不依赖具体图标包里的 Check
+                                androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(w * 0.18f, h * 0.52f)
+                                        lineTo(w * 0.42f, h * 0.76f)
+                                        lineTo(w * 0.84f, h * 0.26f)
+                                    }
+                                    drawPath(
+                                        path = path,
+                                        color = Color.White,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                            width = w * 0.16f,
+                                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 烘干机：按每 10 分钟一份计费
+                if (program.dryOptions.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("烘干时长（每 10 分钟 ￥%.2f）".format(program.basePriceFen / 100.0), fontSize = 11.sp, color = titleInk)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf(0) + program.dryOptions).forEach { m ->
+                            val on = dryMinutes == m
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (on) UJingInk else Color.White)
+                                    .border(0.5.dp, if (on) UJingInk else Hairline, RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !busy) { onPickDry(m) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            ) {
+                                Text(
+                                    if (m == 0) "不烘干" else "$m 分钟",
+                                    fontSize = 11.sp,
+                                    color = if (on) Color.White else titleInk,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

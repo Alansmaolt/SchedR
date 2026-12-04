@@ -1,0 +1,143 @@
+name: Build APK
+
+# 手动触发 + 推送到 main 自动触发
+# 手机端点一次 Run workflow，约 3 分钟后在 Actions 页面下载 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+# 连续 push 时把排队的旧 run 掐掉：不然两个构建抢同一个缓存目录，
+# 后面那个既慢又可能读到半截产物
+concurrency:
+  group: build-apk-${{ github.ref }}
+  # ★ 不要设 true：GitHub 的 push 事件有时会延迟好几分钟才到，
+  #   设成 true 时那个迟到的 run 会把正在跑的构建直接取消
+  #   （踩过两次：dispatch 刚跑 5 分钟就被迟到的 push 事件 cancel）。
+  #   这里改成排队，宁可多等一轮，也不要把已经跑了半截的构建掐掉。
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 40
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # 不再用 android-actions/setup-android：
+      # 它内部会跑 `sdkmanager tools`，而新版 cmdline-tools 已经删掉了
+      # `tools` 这个包 → 必然报 "Failed to find package 'tools'" 并以 1 退出。
+      # ubuntu-latest runner 本来就预装了完整 Android SDK，
+      # 直接指过去即可，省一步也省一分钟。
+      - name: 定位 Android SDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "使用 SDK: $SDK"
+          ls "$SDK" || true
+          echo "--- build-tools ---"
+          ls "$SDK/build-tools" 2>/dev/null || echo "无"
+          echo "--- platforms ---"
+          ls "$SDK/platforms" 2>/dev/null || echo "无"
+
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          # 只 hash 真正影响依赖解析的文件。以前用的是 **/*.gradle*，
+          # 连 gradle.properties 都算进去——改一次版本号就让整个缓存失效。
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # Chaquopy 每轮都要把 CPython 3.12 运行时解包并按 ABI 组装进 APK，
+      # 产物落在 app/build/python，不在 ~/.gradle/caches 里，上面那条缓存吃不到。
+      # 这一步能把 Python 层从「每次重建 2~4 分钟」压到「命中后几十秒」。
+      - name: 缓存 Chaquopy Python 层
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/build/python
+            app/build/intermediates/chaquopy
+          key: chaquopy-${{ runner.os }}-py312-${{ hashFiles('app/build.gradle.kts', 'app/src/main/python/**', 'vendor/**') }}
+          restore-keys: chaquopy-${{ runner.os }}-py312-
+
+      - name: 生成 local.properties
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: 还原签名密钥
+        # 密钥不进仓库（.gitignore 已排除 *.jks / keystore.properties），
+        # 从 Secrets 还原。没配时跳过，产物退化为 unsigned。
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PROPS: ${{ secrets.KEYSTORE_PROPS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            # 没配签名密钥（比如别人 fork 之后）：不产出装不上的未签名 release，
+            # 改成编 debug 包，至少能装上试。
+            echo "::warning::未配置 KEYSTORE_B64，本次改编 debug 包"
+            echo "SIGNED=no" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > release.jks
+          printf '%s\n' "$KEYSTORE_PROPS" > keystore.properties
+          echo "签名密钥已还原 ($(stat -c%s release.jks) 字节)"
+          echo "SIGNED=yes" >> "$GITHUB_ENV"
+
+      - name: 读取版本号
+        run: echo "APP_VERSION=$(grep -m1 '^appVersionName=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+
+      - name: 编译 release
+        # 提速的几处（都是针对这台 4 vCPU 的 runner）：
+        #   --max-workers=4  gradle.properties 为了手机不烫手把 worker 压到 2，
+        #                    CI 上没必要跟着保守，放回 4 让 R8/dex/Kotlin 并行起来
+        #   -x lintVitalRelease  release 打包会顺带跑 lintVital，
+        #                    这一步纯报错检查，不进 APK，skip 掉省一分钟
+        #   --build-cache    命中上一轮 ~/.gradle/caches 里的构建缓存就直接跳过任务
+        run: |
+          chmod +x gradlew
+          if [ "$SIGNED" = "yes" ]; then
+            ./gradlew assembleRelease --no-daemon --build-cache \
+              --max-workers=4 -x lintVitalRelease --stacktrace
+          else
+            # fork 场景：仓库里没有密钥库，release 会是一包装不上的未签名包，
+            # 所以这里改出 debug（自带调试签名，能直接安装试用）。
+            ./gradlew assembleDebug --no-daemon --build-cache --max-workers=4
+          fi
+
+      - name: 发布 Release
+        # 每次 main 构建成功后打一个 v<versionName> 的 Release，把 APK 作为附件。
+        # 仓库公开之后，App 里把「更新源」填成
+        #   https://api.github.com/repos/<owner>/<repo>/releases/latest
+        # 就能直接检测更新（私有仓库匿名读不到，所以现在只能手动填别的清单地址）。
+        if: github.event_name == 'push' && env.SIGNED == 'yes'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: SchedR v${{ env.APP_VERSION }}
+          body: 自动构建自 ${{ github.sha }}
+          files: app/build/outputs/apk/release/*.apk
+          make_latest: true
+          fail_on_unmatched_files: false
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchedR-${{ env.SIGNED == 'yes' && 'release' || 'debug' }}
+          path: app/build/outputs/apk/*/*.apk
+          retention-days: 14
+          if-no-files-found: error
+          # APK 里已经是压缩过的 dex/资源，再压一遍只花时间不长个儿
+          compression-level: 0

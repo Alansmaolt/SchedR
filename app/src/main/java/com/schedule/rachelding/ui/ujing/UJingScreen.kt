@@ -1,0 +1,629 @@
+package com.schedule.rachelding.ui.ujing
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalLaundryService
+import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Shower
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.schedule.rachelding.ui.theme.BrandGreen
+import com.schedule.rachelding.ui.theme.BrandGreenSoft
+import com.schedule.rachelding.ui.theme.CardWhite
+import com.schedule.rachelding.ui.theme.Hairline
+import com.schedule.rachelding.ui.theme.InkDark
+import com.schedule.rachelding.ui.theme.InkGray
+import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.theme.IsDark
+import com.schedule.rachelding.ui.theme.appBackground
+
+/** U净 业务主色（取自官方 App 图标 #4643CE，按 Tgu 明暗基调调整饱和度） */
+internal val UJingInk: Color get() = if (IsDark) Color(0xFF9E9CF0) else Color(0xFF4643CE)
+internal val UJingSoft: Color get() = if (IsDark) Color(0xFF26254A) else Color(0xFFE9E8FB)
+
+@Composable
+fun UJingScreen(model: UJingViewModel) {
+    val s by model.state.collectAsStateWithLifecycle()
+
+    // ── 扫码：全 App 统一的 ui/scan（CameraX + ML Kit，自绘取景框）
+    // 饮水/吹风/洗衣共用同一个启动器，由 state.scanFor 决定结果分发给谁。
+    val scanner = androidx.activity.compose.rememberLauncherForActivityResult(
+        com.schedule.rachelding.ui.scan.ScanContract()
+    ) { raw ->
+        if (raw != null) model.onScanResult(raw) else model.consumeScan()
+    }
+
+    // scanFor 从 null → 非 null 时触发一次扫码。
+    // 相机权限由扫码页自己申请（内部有「去授权」按钮），这里不再重复弹一次。
+    androidx.compose.runtime.LaunchedEffect(s.scanFor) {
+        if (s.scanFor == null) return@LaunchedEffect
+        scanner.launch(
+            com.schedule.rachelding.ui.scan.ScanContract.Request(
+                title = "扫设备码",
+                hint = "对准设备的二维码",
+                subHint = "饮水 / 吹风 / 洗衣 通用",
+            )
+        )
+    }
+
+    // 全屏子页与主页用 when 分支，不再用「早退」。
+    // 早退的后果是：末尾那几个 Dialog（登录 / 充值 / 档位）根本没被组合，
+    // 在订单页点「充值」什么都不出现，退回去才看见 —— 就是这个 bug。
+    // 现在它们都挂在这层 Box 之外，任何子页都能被盖住。
+    Box(Modifier.fillMaxSize()) {
+        when {
+            s.ordersOpen -> UJingOrdersScreen(s, model)
+            s.washerOrderOpen -> UJingWasherOrderScreen(s, model)
+            s.washerStoreOpen -> UJingWasherStoreScreen(s, model)
+            else -> Column(
+        Modifier
+            .fillMaxSize()
+            .background(appBackground())
+            .statusBarsPadding(),
+    ) {
+        // ── 标题行：U净 + 右上角登录/账户
+        UJingHeader(
+            s,
+            onLogin = model::openLogin,
+            onLogout = model::logout,
+            onRecharge = model::openRecharge,
+            onRefreshBalance = { model.refreshBalance(showSpinner = true) },
+        )
+        // ── 四栏菜单
+        UJingTabs(s.tab, model::selectTab)
+        // ── 内容
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.height(14.dp))
+            when (s.tab) {
+                UJingTab.Water -> UJingWaterSection(s, model)
+                UJingTab.Shower -> UJingShowerSection(s, model)
+                UJingTab.Dryer -> UJingDryerSection(s, model)
+                UJingTab.Washer -> UJingWasherSection(s, model)
+            }
+            Spacer(Modifier.height(120.dp))
+                }
+            }
+        }
+    }
+
+    if (s.loginDialog) {
+        UJingLoginDialog(s, model)
+    }
+
+    // 充值（店铺小票）
+    if (s.rechargeDialog) {
+        UJingRechargeDialog(s, model)
+    }
+
+    // 吹风机档位选择
+    if (s.dryerModelsFor.isNotBlank()) {
+        DryerModelPicker(s.dryers.firstOrNull { it.subDeviceId == s.dryerModelsFor }, s, model)
+    }
+}
+
+@Composable
+private fun UJingHeader(
+    s: UJingUiState,
+    onLogin: () -> Unit,
+    onLogout: () -> Unit,
+    onRecharge: () -> Unit,
+    onRefreshBalance: () -> Unit,
+) {
+    var showAccount by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 与「日程」「我的」保持 28sp 一致
+        Text("U净", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = InkDark)
+        Spacer(Modifier.weight(1f))
+
+        if (!s.loggedIn) {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(BrandGreen)
+                    .clickable(onClick = onLogin)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.AccountCircle, null,
+                    tint = Color.White, modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text("登录", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+            }
+        } else {
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(CardWhite)
+                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                    .clickable { showAccount = !showAccount }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        s.nick.ifBlank { s.mobile },
+                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "余额 --",
+                            fontSize = 11.sp, color = UJingInk, fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        // 充：只做一个小角标，不抢余额的视线
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .border(0.7.dp, UJingInk.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                                .clickable(onClick = onRecharge)
+                                .padding(horizontal = 3.dp, vertical = 0.dp),
+                        ) {
+                            Text(
+                                "充",
+                                fontSize = 9.sp,
+                                lineHeight = 10.sp,
+                                color = UJingInk.copy(alpha = 0.85f),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(UJingSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        (s.nick.ifBlank { s.mobile }).take(1).uppercase(),
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = UJingInk,
+                    )
+                }
+            }
+        }
+    }
+
+    // 轻量的账户抽屉：只放信息与退出，不做成新页面
+    if (showAccount && s.loggedIn) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(CardWhite)
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("账户信息", fontSize = 12.sp, color = InkGray, fontWeight = FontWeight.Medium)
+            AccountLine("手机号", s.mobile)
+            AccountLine("昵称", s.nick.ifBlank { "—" })
+            AccountLine("学校", s.college.ifBlank { "—" })
+            // 余额行带刷新按钮：充值到账有延迟，手动刷一下比等更直观
+            AccountLine(
+                label = "余额",
+                value = if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "—",
+                action = {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(enabled = !s.balanceRefreshing) {
+                                onRefreshBalance()
+                            }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (s.balanceRefreshing) {
+                            CircularProgressIndicator(
+                                Modifier.size(10.dp),
+                                strokeWidth = 1.5.dp,
+                                color = UJingInk,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = "刷新余额",
+                                tint = UJingInk,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(3.dp))
+                        Text("刷新", fontSize = 10.sp, color = UJingInk)
+                    }
+                },
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { showAccount = false; onLogout() }
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text("退出登录", fontSize = 13.sp, color = Color(0xFFD64541), fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountLine(
+    label: String,
+    value: String,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, color = InkMid, modifier = Modifier.width(64.dp))
+        Text(
+            value, fontSize = 12.sp, color = InkDark, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
+    // 震动与学习页保持同一实现：
+    //   KEYBOARD_TAP + FLAG_IGNORE_GLOBAL_SETTING。
+    // 不用 Compose 的 HapticFeedbackType.LongPress —— 部分 ROM 会把它归类成
+    // 长按预览而静默忽略；TextHandleMove 在华为/荣耀上被当成光标移动也不响。
+    // 只有在真正切换栏目时才震，点当前项不震，避免「点了没变化还响」的错觉。
+    val view = androidx.compose.ui.platform.LocalView.current
+    val haptic = {
+        view.performHapticFeedback(
+            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
+            android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+        )
+    }
+
+    // 固定四栏等分，不滚动。
+    // 四栏总宽 = 屏宽 - 两侧 16dp 边距，单栏 = 总宽 / 4；
+    // 字号 13sp、图标 15dp，中文两字在 4 栏下最宽也不会截断。
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEFEFF4))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        UJingTab.entries.forEach { tab ->
+            val selected = tab == current
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) UJingInk else Color.Transparent)
+                    .clickable {
+                        if (tab != current) haptic()
+                        onSelect(tab)
+                    }
+                    .padding(vertical = 9.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    when (tab) {
+                        UJingTab.Water -> Icons.Outlined.WaterDrop
+                        UJingTab.Shower -> Icons.Outlined.Shower
+                        UJingTab.Dryer -> Icons.Outlined.Air
+                        UJingTab.Washer -> Icons.Outlined.LocalLaundryService
+                    },
+                    null,
+                    tint = if (selected) Color.White else InkMid,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    tab.label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) Color.White else InkDark,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 小尺寸扫码入口：标题行右侧的胶囊，只占一个字高。
+ * 饮水与吹风用这个，避免扫码按钮喧宾夺主。
+ */
+@Composable
+internal fun UJingScanChip(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(UJingSoft)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.QrCodeScanner, null,
+            tint = UJingInk, modifier = Modifier.size(13.dp),
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = UJingInk)
+    }
+}
+
+/**
+ * 标准尺寸扫码按钮。
+ * 洗衣的主操作就是扫码，所以用这个而不是小胶囊。
+ */
+@Composable
+internal fun UJingOldStyleScanButton(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(UJingSoft)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.QrCodeScanner, null,
+            tint = UJingInk, modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = UJingInk)
+    }
+}
+
+@Composable
+internal fun UJingCard(content: @Composable ColumnScopeAlias.() -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(CardWhite)
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        content = content,
+    )
+}
+
+/** Column 作用域的别名，避免与 material 的 ColumnScope 冲突 */
+internal typealias ColumnScopeAlias = androidx.compose.foundation.layout.ColumnScope
+
+/**
+ * 「我的订单」入口条。
+ *
+ * 四个业务页底部各放一条，点开进入统一的订单页（对应业务默认选中）。
+ * 用右箭头 + 轻底色，和主操作按钮区分开，避免抢走「启动取水」这类按钮的注意力。
+ */
+@Composable
+internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Receipt,
+            null,
+            tint = UJingInk,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            when (tab) {
+                UJingTab.Water -> "饮水订单记录"
+                UJingTab.Shower -> "洗浴订单记录"
+                UJingTab.Dryer -> "吹风机订单记录"
+                UJingTab.Washer -> "洗衣订单记录"
+            },
+            fontSize = 12.sp,
+            color = InkDark,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.weight(1f))
+        Text("查看全部", fontSize = 10.sp, color = InkGray)
+        Spacer(Modifier.width(2.dp))
+        Icon(
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            null,
+            tint = InkGray,
+            modifier = Modifier.size(14.dp),
+        )
+    }
+}
+
+@Composable
+internal fun UJingHint(text: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(BrandGreenSoft.copy(alpha = if (IsDark) 0.5f else 0.6f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Outlined.Info, null,
+            tint = InkMid, modifier = Modifier.size(14.dp).padding(top = 1.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 11.sp, lineHeight = 16.sp, color = InkMid)
+    }
+}
+
+@Composable
+internal fun UJingPrimaryButton(
+    text: String,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    color: Color = UJingInk,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (enabled && !busy) color else InkGray.copy(alpha = 0.25f))
+            .clickable(enabled = enabled && !busy, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (busy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp), strokeWidth = 2.dp,
+                color = if (enabled) Color.White else InkMid,
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = if (enabled && !busy) Color.White else InkMid,
+        )
+    }
+}
+
+@Composable
+internal fun UJingSecondaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(CardWhite)
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, fontSize = 13.sp, color = if (enabled) InkDark else InkGray, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+internal fun UJingMessage(text: String?) {
+    if (text.isNullOrBlank()) return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(CardWhite)
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 12.sp, color = InkDark)
+    }
+}
+
+@Composable
+internal fun UJingStatChip(label: String, value: String, color: Color = InkDark) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(label, fontSize = 10.sp, color = InkGray)
+    }
+}
+
+@Composable
+internal fun UJingSectionTitle(text: String) {
+    Text(
+        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkMid,
+        modifier = Modifier.padding(bottom = 8.dp),
+    )
+}
+
+@Composable
+internal fun UJingDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+}
+
+@Composable
+internal fun UJingNeedLogin(onLogin: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(40.dp))
+        Text("登录后即可使用", fontSize = 13.sp, color = InkMid)
+        Spacer(Modifier.height(6.dp))
+        Text("U净 是校园共享设备平台，需用手机号登录", fontSize = 11.sp, color = InkGray)
+        Spacer(Modifier.height(18.dp))
+        Box(Modifier.width(160.dp)) {
+            UJingPrimaryButton("立即登录", onClick = onLogin)
+        }
+        Spacer(Modifier.height(40.dp))
+    }
+}

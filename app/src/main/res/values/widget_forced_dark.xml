@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小组件「强制明暗」专用配色。
+     来源：从 values(-night)/m3_colors.xml 固化，供 WidgetAppearanceApplier 在
+     系统处于某一模式时强制渲染成另一模式，避免"白卡 + 深色胶囊"这类混搭。 -->
+<resources>
+    <color name="wd_w_blue">#7DA9F5</color>
+    <color name="wd_w_blue_badge">#1D3050</color>
+    <color name="wd_w_blue_num">#A8C7FA</color>
+    <color name="wd_w_blue_soft">#141F30</color>
+    <color name="wd_w_card">#1D1C1F</color>
+    <color name="wd_w_check_gray">#8A8F99</color>
+    <color name="wd_w_divider">#2C2D31</color>
+    <color name="wd_w_dot0">#5BC878</color>
+    <color name="wd_w_dot1">#7DA9F5</color>
+    <color name="wd_w_dot2">#FFB74D</color>
+    <color name="wd_w_dot3">#B39DDB</color>
+    <color name="wd_w_gray">#9AA0A6</color>
+    <color name="wd_w_gray_badge">#2E3136</color>
+    <color name="wd_w_gray_soft">#232528</color>
+    <color name="wd_w_green">#5BC878</color>
+    <color name="wd_w_green_badge">#1C3A26</color>
+    <color name="wd_w_green_soft">#16281C</color>
+    <color name="wd_w_orange">#FFA940</color>
+    <color name="wd_w_orange_badge">#4A3208</color>
+    <color name="wd_w_orange_soft">#2B1F0B</color>
+    <color name="wd_w_purple">#A99BE8</color>
+    <color name="wd_w_purple_badge">#322E4E</color>
+    <color name="wd_w_purple_soft">#211E33</color>
+    <color name="wd_w_red">#F28079</color>
+    <color name="wd_w_red_badge">#4A211E</color>
+    <color name="wd_w_red_soft">#2B1514</color>
+    <color name="wd_w_text">#E6E1E5</color>
+    <color name="wd_w_text2">#C5C7CD</color>
+    <color name="wd_w_text3">#8A8F99</color>
+    <color name="wd_w_weather">#55B1F3</color>
+</resources>

@@ -1,0 +1,117 @@
+package com.schedule.rachelding.ui.theme.cds
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * CDS 几何令牌。
+ *
+ * ── rem-scale 0.941 的作用 ────────────────────────────────────────
+ * 原版所有几何量都乘 --cds-rem-scale（16/17 ≈ 0.941），
+ * 让 UI 比标准 16px 基准略紧一点。这里的数值已经是乘过的结果，
+ * 不再引用 scale，避免每次读令牌都要算一次。
+ *
+ * ── 圆角矩阵（原版 1.3.1 节实测值）──────────────────────────────
+ *  2  px 微型角标 / 聚焦内衬
+ *  4  px 快捷键徽章 / 复选框
+ *  6  px 极小按钮（XS 26px）
+ *  8  px 标准按钮 / 输入框 / 菜单项
+ *  10 px 子面板卡片 / 附件条目
+ *  12 px 代码块 / 抽屉面板
+ *  16 px 模态框 / 设置卡片
+ *  18 px 用户消息气泡
+ *  20 px 聊天输入框外框
+ *  999px 分段滑块 / 状态点
+ *
+ * ── 同心圆角（原版的关键公式）──────────────────────────────────
+ * 卡片外圈 = 内圈 radius + .25rem * scale，
+ * 这样内外曲率在任意缩放下保持同心，不会出现「外直角内圆角」的割裂。
+ */
+object CdsRadius {
+    val xs = 2.dp
+    val sm = 4.dp
+    val md = 6.dp
+    val lg = 8.dp
+    val panel = 10.dp
+    val xl = 12.dp
+    val xxl = 16.dp
+    val bubble = 18.dp
+    val composer = 20.dp
+    val pill = 999.dp
+
+    /** 卡片自适应同心圆角：外层比内层大 4px（约 .25rem × 0.941） */
+    fun card(inner: Dp = md): Dp = inner + 4.dp
+
+    // 常用 Shape 快捷方式
+    val shapeXs = RoundedCornerShape(xs)
+    val shapeSm = RoundedCornerShape(sm)
+    val shapeMd = RoundedCornerShape(md)
+    val shapeLg = RoundedCornerShape(lg)
+    val shapePanel = RoundedCornerShape(panel)
+    val shapeXl = RoundedCornerShape(xl)
+    val shapeXxl = RoundedCornerShape(xxl)
+    val shapeBubble = RoundedCornerShape(bubble)
+    val shapeComposer = RoundedCornerShape(composer)
+    val shapePill = RoundedCornerShape(pill)
+}
+
+/** 控件高度阶梯 */
+object CdsSize {
+    /** 标准控件 30px（原版 calc(2rem * scale)） */
+    val control: Dp = 30.dp
+    /** 嵌套控件 20.7px */
+    val controlNested: Dp = 21.dp
+    /** 图标 18.8px */
+    val icon = 19.dp
+    val iconSm = 16.dp
+    val iconLg = 24.dp
+
+    /** 按钮四级尺寸 */
+    val btnXs = 26.dp
+    val btnSm = 30.dp
+    val btnMd = 34.dp
+    val btnLg = 40.dp
+}
+
+/**
+ * 字号令牌。
+ *
+ * ★ prose（正文阅读区）是唯一不参与光学缩放的档位：
+ *   固定 16sp / 24sp 行高，其余 UI 文字都随 scale 收紧。
+ *   这是「阅读稳定、控件紧凑」的分界，不要统一改。
+ */
+object CdsType {
+    val body = 13.sp          // 0.875rem × 0.941
+    val bodySm = 12.sp
+    val caption = 11.sp
+    val label = 12.sp
+    val title = 15.sp
+    val titleLg = 17.sp
+
+    /** 正文阅读区：不缩放 */
+    val prose = 16.sp
+    val proseLeading = 24.sp
+}
+
+/** 间距：原版用 4 的倍数，这里给出常用档 */
+object CdsSpace {
+    val xxs = 2.dp
+    val xs = 4.dp
+    val sm = 6.dp
+    val md = 8.dp
+    val lg = 12.dp
+    val xl = 16.dp
+    val xxl = 24.dp
+    val huge = 32.dp
+}
+
+/** Z 轴层级 */
+object CdsZ {
+    const val coachmark = 35f
+    const val modal = 40f
+    const val popover = 50f
+    const val tooltip = 50f
+    const val toast = 60f
+}

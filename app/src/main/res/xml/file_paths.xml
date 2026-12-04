@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  分享图片用的 FileProvider 路径声明。
+
+  微信只接受真实文件（经 FileProvider 授权的 content://），
+  这里把 cacheDir/share 与 cacheDir 都开出来：
+    - share/    ：WorkImageShare 落盘的临时分享图
+    - cacheDir  ：兜底（WebView 截图等）
+-->
+<paths>
+    <cache-path name="share" path="share/" />
+    <cache-path name="cache_root" path="." />
+    <!-- 备份包分享：files/backups/*.zip 要经 FileProvider 授权给微信/QQ/网盘 -->
+    <files-path name="backups" path="backups/" />
+</paths>
