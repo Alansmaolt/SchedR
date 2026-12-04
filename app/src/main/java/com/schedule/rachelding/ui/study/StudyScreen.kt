@@ -261,22 +261,33 @@ fun StudyScreen(
     ) {
         Spacer(Modifier.height(12.dp))
 
-        SchoolHeader(
-            school = school,
-            badge = badgeBitmap,
-            defaultBadge = defaultBadgeRes,
-            onPickBadge = {
-                badgePicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
-            },
-            onResetBadge = {
-                // 长按复原：删掉自定义图，回落到当前学校的内置校徽
-                runCatching { badgeFile.delete() }
-                badgeTick++
-            },
-            onPickSchool = { showSchoolPicker = true },
-        )
+        // 顶部校徽 + 校名只对已适配的学校显示：
+        // 天津工业大学（URP）与梧州学院/梧州职业学院（青果 wzzy）。
+        // 其它学校虽然能在导入中心选中，但这里不冒充，只留下面的成绩/考试空界面。
+        val supportedStudySchool = school != null && (
+            school.baseUrl.contains("222.217.195.24") ||
+                school.baseUrl.contains("wzzy", ignoreCase = true) ||
+                school.baseUrl.contains("tiangong", ignoreCase = true) ||
+                school.baseUrl.contains("gxuwz", ignoreCase = true)
+            )
+        if (supportedStudySchool) {
+            SchoolHeader(
+                school = school,
+                badge = badgeBitmap,
+                defaultBadge = defaultBadgeRes,
+                onPickBadge = {
+                    badgePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onResetBadge = {
+                    // 长按复原：删掉自定义图，回落到当前学校的内置校徽
+                    runCatching { badgeFile.delete() }
+                    badgeTick++
+                },
+                onPickSchool = { showSchoolPicker = true },
+            )
+        }
 
         Spacer(Modifier.height(18.dp))
 
