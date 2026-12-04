@@ -122,8 +122,11 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                     else if (current == WelcomeStep.READY) mainModel.finishWelcome()
                     else go(current.ordinal + 1)
                 },
-                skip = if (current == WelcomeStep.TEACHING && !main.loggedIn && !busy)
-                    ({ go(current.ordinal + 1) }) else null,
+                // 跳过：任何一步都能一步到位直接进主界面。
+                // 以前只在「教务登录」且没登录时才给，导致第一次装完必须
+                // 一路点到底；现在偏好、教务、学习通都可以不填就跳过。
+                skip = if (current != WelcomeStep.READY && !busy)
+                    ({ mainModel.finishWelcome() }) else null,
                 error = main.welcomeError,
                 servicePage = isService,
             ) {
