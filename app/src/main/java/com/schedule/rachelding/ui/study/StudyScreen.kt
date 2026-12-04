@@ -211,7 +211,7 @@ fun StudyScreen(
     var showStudyCredDialog by remember { mutableStateOf(false) }
     var showSchoolPicker by remember { mutableStateOf(false) }
 
-    // 内置校徽按学校走：两所学校各有一张，自定义服务器回落到天津那张
+    // 内置校徽按学校走：两所学校各有一张，未识别学校回落到天津那张
     val defaultBadgeRes = if (school?.baseUrl?.contains("222.217.195.24") == true ||
         school?.baseUrl?.contains("wzzy", ignoreCase = true) == true
     ) R.drawable.wzzy_badge else R.mipmap.tgu_badge

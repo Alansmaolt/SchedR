@@ -871,7 +871,7 @@ private fun SegChip(text: String, selected: Boolean, onClick: () -> Unit) {
 private fun schoolNameOf(baseUrl: String): String =
     SCHOOL_PRESETS.firstOrNull {
         it.baseUrl.trimEnd('/').equals(baseUrl.trimEnd('/'), ignoreCase = true)
-    }?.name ?: "自定义服务器"
+    }?.name ?: "未知学校"
 
 @Composable
 private fun AddFriendDialog(
