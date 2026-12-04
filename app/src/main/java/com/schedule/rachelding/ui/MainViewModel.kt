@@ -35,6 +35,8 @@ import java.time.LocalDate
 data class MainUiState(
     val bootstrapped: Boolean = false,
     val loggedIn: Boolean = false,
+    /** 登录页点了「跳过登录」：允许未登录进主界面看界面，课表等数据保持本地缓存 */
+    val guestMode: Boolean = false,
     val selectedTab: Int = 0,
     /**
      * 常用应用的「外部改动」信号。
@@ -604,6 +606,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 首次获取失败后跳过（使用本地缓存/空数据进入应用） */
     fun skipFirstFetch() = _state.update { it.copy(firstFetchActive = false, firstFetchFailed = false) }
+
+    /** 登录页「跳过登录」：先看界面，之后随时可以回来登录 */
+    fun enterGuestMode() = _state.update { it.copy(guestMode = true) }
+
+    /** 从主界面回到登录页（例如在设置里点「登录教务」） */
+    fun leaveGuestMode() = _state.update { it.copy(guestMode = false) }
 
     /**
      * 进度页失败后「返回登录页」。

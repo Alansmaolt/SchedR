@@ -182,7 +182,7 @@ private fun AppRoot(viewModel: MainViewModel) {
             skipLabel = if (state.loggedIn) "跳过进入" else "返回登录",
         )
 
-        !state.loggedIn -> LoginScreen(viewModel)
+        !state.loggedIn && !state.guestMode -> LoginScreen(viewModel)
 
         else -> MainScaffold(viewModel)
     }

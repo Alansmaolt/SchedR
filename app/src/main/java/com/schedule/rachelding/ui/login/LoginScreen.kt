@@ -138,7 +138,19 @@ fun LoginScreen(viewModel: MainViewModel) {
 
             TeachingLoginForm(viewModel)
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                TextButton(onClick = { viewModel.reopenWelcome() }, enabled = !state.loginBusy) {
+                    Text("欢迎与初次设置", fontSize = 12.sp, color = InkMid)
+                }
+                TextButton(onClick = { viewModel.enterGuestMode() }, enabled = !state.loginBusy) {
+                    Text("跳过登录", fontSize = 12.sp, color = InkGray)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 "账号密码仅保存在本机（系统级加密存储），\n课表数据直连学校教务系统获取",
                 fontSize = 11.sp,
