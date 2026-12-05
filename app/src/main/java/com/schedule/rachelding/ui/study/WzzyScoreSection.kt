@@ -289,22 +289,22 @@ fun WzzyScoreSection(
         // 保活只服务「查成绩」：考试页不轮询成绩，整块不显示。
         if (!exam) {
             // ── 后台保持登录（复刻天津那张卡：齿轮 + 标题 + 说明 + 开关）
+            // 尺寸严格对齐天津：齿轮 32dp、外层不再加 vertical padding、
+            // 底色用同一支浅蓝。之前 48dp 的齿轮把整行撑高了一截，看着就"大一圈"。
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(vertical = CdsSpace.xs)
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    // 底色与天津成绩页同一支：之前用黑色 6%，在白卡上是灰扑扑一片，看着比天津宽
-                .background(
-                    if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.10f)
-                    else CdsPalette.studyScoreSectionBgBlue
-                )
+                    .background(
+                        if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.10f)
+                        else CdsPalette.studyScoreSectionBgBlue
+                    )
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier
-                        .size(48.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(50))
                         .emilTap(onTap = { showKeepAlivePage = true }),
                     contentAlignment = Alignment.Center,
