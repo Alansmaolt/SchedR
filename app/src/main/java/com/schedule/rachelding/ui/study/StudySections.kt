@@ -353,13 +353,16 @@ internal fun ScoreSection(
                 }
             }
 
-            if (fetchedAt > 0L) {
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text(
-                    "更新于 ${formatTime(fetchedAt)}",
-                    fontSize = CdsType.caption,
-                    color = InkGray,
-                )
+            // 固定高度占位：切学校时数据会清空，这行若整体消失，
+            // 下面的「后台保持登录」会往上跳一格
+            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+                if (fetchedAt > 0L) {
+                    Text(
+                        "更新于 ${formatTime(fetchedAt)}",
+                        fontSize = CdsType.caption,
+                        color = InkGray,
+                    )
+                }
             }
 
             Spacer(Modifier.height(CdsSpace.md))
@@ -607,9 +610,11 @@ internal fun ExamSection(
                 }
             }
 
-            if (fetchedAt > 0L) {
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text("更新于 ${formatTime(fetchedAt)}", fontSize = CdsType.caption, color = InkGray)
+            // 同成绩页：固定 20dp 占位，切学校时这一行不会消失导致下面往上跳
+            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+                if (fetchedAt > 0L) {
+                    Text("更新于 ${formatTime(fetchedAt)}", fontSize = CdsType.caption, color = InkGray)
+                }
             }
 
             Spacer(Modifier.height(CdsSpace.md))
