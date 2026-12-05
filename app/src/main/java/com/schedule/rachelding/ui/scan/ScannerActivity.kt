@@ -50,10 +50,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.FlashOff
+import androidx.compose.material.icons.rounded.FlashOn
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -372,7 +372,7 @@ private fun ScannerScreen(
                         .emilTap(onTap = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.ArrowBack, "返回", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Rounded.ArrowBack, "返回", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(CdsSpace.md))
                 Text(title, fontSize = CdsType.titleLg, fontWeight = FontWeight.SemiBold, color = Color.White)
@@ -477,9 +477,9 @@ private fun ScanRoundButton(label: String, enabled: Boolean = true, onClick: () 
         ) {
             Icon(
                 when (label) {
-                    "相册" -> Icons.Outlined.PhotoLibrary
-                    "关灯" -> Icons.Outlined.FlashOn
-                    else -> Icons.Outlined.FlashOff
+                    "相册" -> Icons.Rounded.PhotoLibrary
+                    "关灯" -> Icons.Rounded.FlashOn
+                    else -> Icons.Rounded.FlashOff
                 },
                 label,
                 tint = Color.White.copy(alpha = if (enabled) 0.95f else 0.35f),

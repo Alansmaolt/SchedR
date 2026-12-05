@@ -16,7 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -56,10 +56,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,7 +200,7 @@ internal fun StickyNoteWall(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Filled.Add,
+                    Icons.Rounded.Add,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
@@ -552,7 +552,7 @@ private fun NoteScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RoundIconButton(
-                        icon = Icons.Outlined.ArrowBack,
+                        icon = Icons.Rounded.ArrowBack,
                         label = "返回",
                         onClick = {
                             haptic()
@@ -591,7 +591,7 @@ private fun NoteScreen(
                     } else {
                         // 阅读态：删除（编辑按钮按主人要求去掉了）
                         RoundIconButton(
-                            icon = Icons.Outlined.DeleteOutline,
+                            icon = Icons.Rounded.DeleteOutline,
                             label = "删除",
                             onClick = {
                                 haptic()
@@ -750,7 +750,7 @@ private fun NoteScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Outlined.Close,
+                                                Icons.Rounded.Close,
                                                 contentDescription = "移除图片",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(14.dp),
@@ -1144,7 +1144,7 @@ private fun NoteFab(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.Outlined.Image,
+            Icons.Rounded.Image,
             contentDescription = "相册",
             tint = InkDark,
             modifier = Modifier.size(24.dp),
@@ -1241,7 +1241,7 @@ private fun NoteImageThumb(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Close,
+                    Icons.Rounded.Close,
                     contentDescription = "移除图片",
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),

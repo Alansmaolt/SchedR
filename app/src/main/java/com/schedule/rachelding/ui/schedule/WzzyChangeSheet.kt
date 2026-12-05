@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -159,7 +159,7 @@ fun WzzyChangeSheet(
                     .clip(RoundedCornerShape(CdsRadius.panel))
                     .liquidPress(pressedScale = 0.985f) { onRefresh() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(17.dp)) }
+            ) { Icon(Icons.Rounded.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(17.dp)) }
         }
 
         if (sorted.isEmpty()) {

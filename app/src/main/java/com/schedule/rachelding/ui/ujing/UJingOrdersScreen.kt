@@ -22,11 +22,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Air
-import androidx.compose.material.icons.outlined.LocalLaundryService
-import androidx.compose.material.icons.outlined.Shower
-import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.LocalLaundryService
+import androidx.compose.material.icons.rounded.Shower
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -90,7 +90,7 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "返回",
                     tint = InkDark,
                     modifier = Modifier.size(22.dp),
@@ -184,10 +184,10 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             ) {
                 Icon(
                     when (tab) {
-                        UJingTab.Water -> Icons.Outlined.WaterDrop
-                        UJingTab.Shower -> Icons.Outlined.Shower
-                        UJingTab.Dryer -> Icons.Outlined.Air
-                        UJingTab.Washer -> Icons.Outlined.LocalLaundryService
+                        UJingTab.Water -> Icons.Rounded.WaterDrop
+                        UJingTab.Shower -> Icons.Rounded.Shower
+                        UJingTab.Dryer -> Icons.Rounded.Air
+                        UJingTab.Washer -> Icons.Rounded.LocalLaundryService
                     },
                     null,
                     tint = if (on) Color.White else InkMid,
@@ -227,10 +227,10 @@ private fun OrderRow(order: UJingOrder) {
         ) {
             Icon(
                 when (order.kind) {
-                    UJingTab.Water -> Icons.Outlined.WaterDrop
-                    UJingTab.Shower -> Icons.Outlined.Shower
-                    UJingTab.Dryer -> Icons.Outlined.Air
-                    UJingTab.Washer -> Icons.Outlined.LocalLaundryService
+                    UJingTab.Water -> Icons.Rounded.WaterDrop
+                    UJingTab.Shower -> Icons.Rounded.Shower
+                    UJingTab.Dryer -> Icons.Rounded.Air
+                    UJingTab.Washer -> Icons.Rounded.LocalLaundryService
                 },
                 null,
                 tint = UJingInk,

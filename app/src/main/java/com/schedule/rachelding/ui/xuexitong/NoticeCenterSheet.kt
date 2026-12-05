@@ -34,9 +34,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +71,7 @@ import com.schedule.rachelding.data.xuexitong.TaskStatus
 import com.schedule.rachelding.data.xuexitong.XuexitongNotice
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
 
 private enum class NoticeFilter(val label: String) {
     ALL("全部"),
@@ -288,7 +289,7 @@ fun NoticeCenterSheet(
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))
                     Icon(
-                        Icons.Outlined.Refresh,
+                        Icons.Rounded.Refresh,
                         "刷新通知",
                         tint = NoticeMeta,
                         modifier = Modifier.size(13.dp),
@@ -311,7 +312,7 @@ fun NoticeCenterSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    Icons.Rounded.Search,
                     null,
                     tint = NoticeFaint,
                     modifier = Modifier.size(16.dp),
@@ -334,7 +335,7 @@ fun NoticeCenterSheet(
                 }
                 if (query.isNotEmpty()) {
                     Icon(
-                        Icons.Outlined.Close,
+                        Icons.Rounded.Close,
                         "清空搜索",
                         tint = NoticeFaint,
                         modifier = Modifier
@@ -639,13 +640,11 @@ private fun ConnectState(onConnect: () -> Unit) {
 @Composable
 private fun EmptyState(text: String, hint: String?) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, color = NoticeSub, fontSize = CdsType.body, lineHeight = 20.sp)
-            if (!hint.isNullOrBlank()) {
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text(hint, color = NoticeMeta, fontSize = CdsType.caption, lineHeight = 16.sp)
-            }
-        }
+        CdsEmptyState(
+            title = text,
+            subtitle = hint?.takeIf { it.isNotBlank() },
+            accent = NoticeInk,
+        )
     }
 }
 

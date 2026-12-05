@@ -29,12 +29,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,7 +78,7 @@ import com.schedule.rachelding.data.local.AppSettings
 import com.schedule.rachelding.data.local.SCHOOL_PRESETS
 import com.schedule.rachelding.data.local.SchoolPreset
 import androidx.compose.animation.core.Animatable
-import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.LaunchedEffect
@@ -244,13 +244,13 @@ fun StudyScreen(
     }
 
     val menus = buildList {
-        add(StudyMenu("成绩", Icons.Outlined.EmojiEvents))
-        add(StudyMenu("考试", Icons.Outlined.School))
+        add(StudyMenu("成绩", Icons.Rounded.EmojiEvents))
+        add(StudyMenu("考试", Icons.Rounded.School))
         // 六级用自定义 CET 图标（试卷 + 折角），比通用「翻译」更贴题
         add(StudyMenu("六级", null, customIcon = R.drawable.ic_cet))
-        add(StudyMenu("考研", Icons.Outlined.TrendingUp))
+        add(StudyMenu("考研", Icons.Rounded.TrendingUp))
         // 回家：家长接送日历。默认隐藏，开发者模式里打开才追加到最后
-        if (showHome) add(StudyMenu("回家", Icons.Outlined.Home))
+        if (showHome) add(StudyMenu("回家", Icons.Rounded.Home))
     }
 
     // 结构：固定头部（校徽 + 菜单栏）+ 可滚动内容。
@@ -545,7 +545,7 @@ private fun UnsupportedSection(title: String, schoolName: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
-            Icons.Outlined.Info,
+            Icons.Rounded.Info,
             contentDescription = null,
             tint = InkGray,
             modifier = Modifier.size(26.dp),
@@ -872,7 +872,7 @@ private fun SchoolPickerDialog(
                     }
                     if (picked) {
                         Icon(
-                            Icons.Outlined.Check,
+                            Icons.Rounded.Check,
                             contentDescription = "当前学校",
                             tint = BrandGreen,
                             modifier = Modifier.size(18.dp),

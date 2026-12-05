@@ -24,17 +24,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.DirectionsWalk
-import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.EventSeat
-import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.NightsStay
-import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.EventSeat
+import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -441,7 +441,7 @@ private fun SemesterCard(
 ) {
     val perLesson = if (b.totalLessons > 0) tuition.toDouble() / b.totalLessons else 0.0
     val consumed = perLesson * b.doneLessons
-    StatCard(Icons.Outlined.TrendingUp, "学期进度追踪", INDIGO) {
+    StatCard(Icons.Rounded.TrendingUp, "学期进度追踪", INDIGO) {
         Spacer(Modifier.height(CdsSpace.xs))
 
         // 进度条：与「课程类型画像 · 专业课 vs 水课」同款——双极渐变条 + 白描边滑块
@@ -517,7 +517,7 @@ private fun TuitionCard(
     val todayValue = todayLessons * perLesson
     val maxValue = (daily.maxOrNull() ?: 0) * perLesson
 
-    StatCard(Icons.Outlined.AccountBalanceWallet, "学费换算", AMBER) {
+    StatCard(Icons.Rounded.AccountBalanceWallet, "学费换算", AMBER) {
         Spacer(Modifier.height(CdsSpace.hairline))
 
         // 每节课价值（大数字，金额固定琥珀）
@@ -592,7 +592,7 @@ private fun TuitionCard(
         val burn = animateFraction(progress.percent / 100f)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Outlined.LocalFireDepartment,
+                Icons.Rounded.LocalFireDepartment,
                 contentDescription = null,
                 Modifier.size(14.dp),
                 tint = AMBER,
@@ -631,7 +631,7 @@ private fun TuitionCard(
 @Composable
 private fun PeriodProfileCard(b: StatsCalculator.Bundle) {
     val total = b.morningLessons + b.afternoonLessons + b.eveningLessons
-    StatCard(Icons.Outlined.WbTwilight, "时段分布画像", INDIGO) {
+    StatCard(Icons.Rounded.WbTwilight, "时段分布画像", INDIGO) {
         // 趣味标签（评价胶囊）
         Row(verticalAlignment = Alignment.CenterVertically) {
             EvalTag("早八受害者指数 ${b.earlyPercent}%", b.earlyLevel, degreeColor(b.earlyPercent))
@@ -725,7 +725,7 @@ private fun TypeCard(
     onEdit: () -> Unit,
 ) {
     StatCard(
-        Icons.Outlined.MenuBook,
+        Icons.Rounded.MenuBook,
         "课程类型画像",
         INDIGO,
         trailing = {
@@ -864,7 +864,7 @@ private fun TypePie(
 /** 周度密度卡：柱状图 + 死亡/快乐日 + 单双周对比 + 课间换算 */
 @Composable
 private fun WeekDensityCard(b: StatsCalculator.Bundle) {
-    StatCard(Icons.Outlined.Equalizer, "周度密度", INDIGO) {
+    StatCard(Icons.Rounded.Equalizer, "周度密度", INDIGO) {
         Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             b.deathDay?.let { SoftPill("死亡星期${DAY_NAMES[it]}", RED_SOFT, RED_DEEP) }
             b.happyDay?.let { SoftPill("快乐星期${DAY_NAMES[it]}", GREEN_SOFT, GREEN_DEEP) }
@@ -987,7 +987,7 @@ private fun nightTone(level: Int): Color = when (level) {
 @Composable
 private fun HealthIndexCard(h: StatsCalculator.HealthIndex) {
     val color = healthColor(h.score)
-    StatCard(Icons.Outlined.Eco, "作息健康指数", GREEN) {
+    StatCard(Icons.Rounded.Eco, "作息健康指数", GREEN) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScoreRing(h.score, color, "健康分")
             Spacer(Modifier.width(CdsSpace.lg))
@@ -1097,7 +1097,7 @@ private fun AdviceBlock(text: String) {
 @Composable
 private fun PrisonIndexCard(p: StatsCalculator.PrisonIndex) {
     val color = degreeColor(p.score)
-    StatCard(Icons.Outlined.EventSeat, "课程坐牢指数", RED) {
+    StatCard(Icons.Rounded.EventSeat, "课程坐牢指数", RED) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 "${p.score}",
@@ -1195,9 +1195,9 @@ private fun fmtClock(min: Int): String = "%02d:%02d".format(min / 60, min % 60)
 
 /** 推荐用途胶囊配色 + 图标：午休=琥珀+月亮 / 自习=靛蓝+书本 / 外出=紫+脚步 */
 private fun tagStyle(tag: String): Triple<Color, Color, androidx.compose.ui.graphics.vector.ImageVector> = when {
-    "午休" in tag -> Triple(AMBER_SOFT, AMBER_DEEP, Icons.Outlined.NightsStay)
-    "自习" in tag -> Triple(INDIGO_SOFT, INDIGO_DEEP, Icons.Outlined.MenuBook)
-    else -> Triple(PURPLE_SOFT, PURPLE_DEEP, Icons.Outlined.DirectionsWalk)
+    "午休" in tag -> Triple(AMBER_SOFT, AMBER_DEEP, Icons.Rounded.NightsStay)
+    "自习" in tag -> Triple(INDIGO_SOFT, INDIGO_DEEP, Icons.Rounded.MenuBook)
+    else -> Triple(PURPLE_SOFT, PURPLE_DEEP, Icons.Rounded.DirectionsWalk)
 }
 
 /**
@@ -1212,7 +1212,7 @@ private fun FreeTimeCard(
     onAdd: () -> Unit,
     onRemove: (Long) -> Unit,
 ) {
-    StatCard(Icons.Outlined.HourglassEmpty, "空闲时间块分析", GREEN) {
+    StatCard(Icons.Rounded.HourglassEmpty, "空闲时间块分析", GREEN) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "本周空闲 ${fmtDur(analysis.totalFreeMinutes)} · 日均 ${fmtDur(analysis.avgFreeMinutes)}",

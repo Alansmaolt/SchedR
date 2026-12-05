@@ -157,17 +157,17 @@ private fun macaronLight(h: Float) = CoursePalette(
     // 底色从 L=0.90 降到 0.86：课程卡在课表里占屏幅最大，
     // 原来的 0.90 接近纯白，整屏看过去「白花花一片」。
     // 降到 0.86 既保留马卡龙的轻盈，又不至于抢戏。
-    container = Color.hsl(h, 0.64f, 0.86f),
-    title = Color.hsl(h, 0.54f, 0.34f),
-    body = Color.hsl(h, 0.48f, 0.40f),
-    dot = Color.hsl(h, 0.54f, 0.34f),
+    container = Color.hsl(h, 0.80f, 0.87f),
+    title = Color.hsl(h, 0.70f, 0.36f),
+    body = Color.hsl(h, 0.62f, 0.42f),
+    dot = Color.hsl(h, 0.70f, 0.36f),
 )
 
 private fun macaronDark(h: Float) = CoursePalette(
-    container = Color.hsl(h, 0.42f, 0.22f),
-    title = Color.hsl(h, 0.62f, 0.76f),
-    body = Color.hsl(h, 0.48f, 0.62f),
-    dot = Color.hsl(h, 0.62f, 0.70f),
+    container = Color.hsl(h, 0.52f, 0.24f),
+    title = Color.hsl(h, 0.72f, 0.78f),
+    body = Color.hsl(h, 0.58f, 0.66f),
+    dot = Color.hsl(h, 0.72f, 0.72f),
 )
 
 private fun macaron(h: Float) = if (themeDark) macaronDark(h) else macaronLight(h)

@@ -23,9 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -265,7 +265,7 @@ internal fun KaoyanPlanPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Filled.Add,
+                        Icons.Rounded.Add,
                         contentDescription = null,
                         tint = BrandGreen,
                         modifier = Modifier.size(14.dp),
@@ -335,7 +335,7 @@ private fun PlanTaskRow(
         ) {
             if (task.done) {
                 Icon(
-                    Icons.Outlined.Check,
+                    Icons.Rounded.Check,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(12.dp),
@@ -362,7 +362,7 @@ private fun PlanTaskRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.DeleteOutline,
+                Icons.Rounded.DeleteOutline,
                 contentDescription = "删除",
                 tint = InkGray.copy(alpha = 0.6f),
                 modifier = Modifier.size(14.dp),

@@ -30,15 +30,15 @@ import androidx.compose.ui.unit.sp
  * 这样内外曲率在任意缩放下保持同心，不会出现「外直角内圆角」的割裂。
  */
 object CdsRadius {
-    val xs = 2.dp
-    val sm = 4.dp
-    val md = 6.dp
-    val lg = 8.dp
-    val panel = 10.dp
-    val xl = 12.dp
-    val xxl = 16.dp
-    val bubble = 18.dp
-    val composer = 20.dp
+    val xs = 4.dp
+    val sm = 6.dp
+    val md = 10.dp
+    val lg = 14.dp
+    val panel = 16.dp
+    val xl = 20.dp
+    val xxl = 24.dp
+    val bubble = 26.dp
+    val composer = 28.dp
     val pill = 999.dp
 
     /** 卡片自适应同心圆角：外层比内层大 4px（约 .25rem × 0.941） */
@@ -60,19 +60,19 @@ object CdsRadius {
 /** 控件高度阶梯 */
 object CdsSize {
     /** 标准控件 30px（原版 calc(2rem * scale)） */
-    val control: Dp = 30.dp
+    val control: Dp = 34.dp
     /** 嵌套控件 20.7px */
-    val controlNested: Dp = 21.dp
+    val controlNested: Dp = 24.dp
     /** 图标 18.8px */
-    val icon = 19.dp
-    val iconSm = 16.dp
-    val iconLg = 24.dp
+    val icon = 20.dp
+    val iconSm = 18.dp
+    val iconLg = 26.dp
 
     /** 按钮四级尺寸 */
-    val btnXs = 26.dp
-    val btnSm = 30.dp
-    val btnMd = 34.dp
-    val btnLg = 40.dp
+    val btnXs = 28.dp
+    val btnSm = 32.dp
+    val btnMd = 36.dp
+    val btnLg = 44.dp
 }
 
 /**
@@ -83,17 +83,17 @@ object CdsSize {
  *   这是「阅读稳定、控件紧凑」的分界，不要统一改。
  */
 object CdsType {
-    val body = 13.sp          // 0.875rem × 0.941
-    val bodySm = 12.sp
-    val caption = 11.sp
-    val label = 12.sp
-    val title = 15.sp
-    val titleLg = 17.sp
+    val body = 14.sp          // 0.875rem × 0.941
+    val bodySm = 13.sp
+    val caption = 12.sp
+    val label = 13.sp
+    val title = 16.sp
+    val titleLg = 19.sp
 
     /** 页面级大标题（首页品牌行、详情页标题） */
-    val display = 22.sp
+    val display = 24.sp
     /** 大号数字（余额、金额、倒计时），配 tnum 等宽数字 */
-    val numLg = 26.sp
+    val numLg = 30.sp
     /** 页面唯一的主数字（电费余额），全 App 只允许一处用这个尺寸 */
     val numXl = 62.sp
 
@@ -129,21 +129,21 @@ object CdsSpace {
  */
 object CdsLayout {
     /** 屏幕左右安全边距：所有页面统一 16dp，内容列左缘因此对齐 */
-    val gutter = 16.dp
+    val gutter = 18.dp
     /** 卡片内边距（常规） */
-    val cardPadding = 16.dp
+    val cardPadding = 18.dp
     /** 卡片内边距（强调卡 / 详情卡） */
-    val cardPaddingLg = 20.dp
+    val cardPaddingLg = 24.dp
     /** 区块之间的纵向间隔 */
-    val sectionGap = 24.dp
+    val sectionGap = 28.dp
     /** 同一区块内相邻条目间隔 */
-    val itemGap = 12.dp
+    val itemGap = 14.dp
     /** 列表行最小高度 */
-    val rowMinHeight = 56.dp
+    val rowMinHeight = 60.dp
     /** 触控目标最小尺寸（Android 48dp，WCAG 2.5.8） */
     val touchMin = 48.dp
     /** 纯展示的小标签高度（不可点） */
-    val tagHeight = 24.dp
+    val tagHeight = 28.dp
 }
 
 /** Z 轴层级 */
