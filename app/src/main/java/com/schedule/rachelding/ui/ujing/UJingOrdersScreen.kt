@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,13 +79,13 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                .padding(start = CdsSpace.md, end = CdsSpace.lg, top = CdsSpace.sm, bottom = CdsSpace.hairline),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
                     .clickable { model.closeOrders() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -93,8 +96,8 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
                     modifier = Modifier.size(22.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
-            Text("我的订单", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.xs))
+            Text("我的订单", fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
             Spacer(Modifier.weight(1f))
             Text(
                 when (s.ordersTab) {
@@ -103,7 +106,7 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
                     UJingTab.Dryer -> "吹风"
                     UJingTab.Washer -> "洗衣"
                 } + "记录",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
         }
@@ -123,10 +126,10 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
                     "刷新",
                 ) { model.loadOrders(s.ordersTab) }
                 else -> LazyColumn(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxSize().padding(horizontal = CdsSpace.lg),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 ) {
-                    item { Spacer(Modifier.height(4.dp)) }
+                    item { Spacer(Modifier.height(CdsSpace.xs)) }
                     items(s.orders, key = { o -> o.kind.name + o.orderId + o.timeText }) { order ->
                         OrderRow(order)
                     }
@@ -156,18 +159,18 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEFEFF4))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(CdsSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
     ) {
         UJingTab.entries.forEach { tab ->
             val on = tab == current
             Row(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (on) UJingFill else Color.Transparent)
                     .clickable {
                         if (!on) {
@@ -175,7 +178,7 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                             onSelect(tab)
                         }
                     }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = CdsSpace.sm),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -190,10 +193,10 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                     tint = if (on) Color.White else InkMid,
                     modifier = Modifier.size(13.dp),
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     tab.label,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (on) Color.White else InkDark,
                     maxLines = 1,
@@ -208,17 +211,17 @@ private fun OrderRow(order: UJingOrder) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 左侧业务图标
         Box(
             Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(UJingSoft),
             contentAlignment = Alignment.Center,
         ) {
@@ -234,29 +237,29 @@ private fun OrderRow(order: UJingOrder) {
                 modifier = Modifier.size(17.dp),
             )
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(CdsSpace.md))
 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     order.whereText.ifBlank { order.orderId },
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                     maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(order.timeText, fontSize = 11.sp, color = InkGray)
+                Text(order.timeText, fontSize = CdsType.caption, color = InkGray)
                 // 洗浴额外给出用水量与时长
                 if (order.waterMl > 0) {
-                    Text(" · ", fontSize = 11.sp, color = InkGray)
-                    Text(UJingTime.volume(order.waterMl), fontSize = 11.sp, color = InkMid)
+                    Text(" · ", fontSize = CdsType.caption, color = InkGray)
+                    Text(UJingTime.volume(order.waterMl), fontSize = CdsType.caption, color = InkMid)
                 }
                 if (order.durationText.isNotBlank()) {
-                    Text(" · ", fontSize = 11.sp, color = InkGray)
-                    Text(order.durationText, fontSize = 11.sp, color = InkMid)
+                    Text(" · ", fontSize = CdsType.caption, color = InkGray)
+                    Text(order.durationText, fontSize = CdsType.caption, color = InkMid)
                 }
             }
         }
@@ -265,14 +268,14 @@ private fun OrderRow(order: UJingOrder) {
             if (order.amountText.isNotBlank()) {
                 Text(
                     order.amountText,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Bold,
                     color = UJingInk,
                 )
             }
             if (order.statusText.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(order.statusText, fontSize = 10.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.hairline))
+                Text(order.statusText, fontSize = CdsType.caption, color = InkGray)
             }
         }
     }
@@ -286,8 +289,8 @@ private fun LoadingBox(text: String) {
         verticalArrangement = Arrangement.Center,
     ) {
         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = UJingInk)
-        Spacer(Modifier.height(10.dp))
-        Text(text, fontSize = 12.sp, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.sm))
+        Text(text, fontSize = CdsType.bodySm, color = InkGray)
     }
 }
 
@@ -300,20 +303,20 @@ private fun EmptyBox(text: String?, actionText: String, onAction: () -> Unit) {
     ) {
         Text(
             text ?: "暂无记录",
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = InkGray,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(horizontal = 40.dp),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         Box(
             Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(UJingSoft)
                 .clickable(onClick = onAction)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         ) {
-            Text(actionText, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = UJingInk)
+            Text(actionText, fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium, color = UJingInk)
         }
     }
 }

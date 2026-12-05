@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -134,9 +137,9 @@ fun UJingScreen(model: UJingViewModel) {
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = CdsSpace.lg),
         ) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             when (s.tab) {
                 UJingTab.Water -> UJingWaterSection(s, model)
                 UJingTab.Shower -> UJingShowerSection(s, model)
@@ -176,62 +179,62 @@ private fun UJingHeader(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.md, bottom = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 与「日程」「我的」保持 28sp 一致
-        Text("U净", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = InkDark)
+        Text("U净", fontSize = CdsType.numLg, fontWeight = FontWeight.Bold, color = InkDark)
         Spacer(Modifier.weight(1f))
 
         if (!s.loggedIn) {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(CdsRadius.composer))
                     .background(BrandGreen)
                     .clickable(onClick = onLogin)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Outlined.AccountCircle, null,
                     tint = Color.White, modifier = Modifier.size(16.dp),
                 )
-                Spacer(Modifier.width(5.dp))
-                Text("登录", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                Spacer(Modifier.width(CdsSpace.xs))
+                Text("登录", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = Color.White)
             }
         } else {
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(CdsRadius.composer))
                     .background(CardWhite)
-                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                     .clickable { showAccount = !showAccount }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         s.nick.ifBlank { s.mobile },
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark,
+                        fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "余额 --",
-                            fontSize = 11.sp, color = UJingInk, fontWeight = FontWeight.Medium,
+                            fontSize = CdsType.caption, color = UJingInk, fontWeight = FontWeight.Medium,
                         )
-                        Spacer(Modifier.width(3.dp))
+                        Spacer(Modifier.width(CdsSpace.hairline))
                         // 充：只做一个小角标，不抢余额的视线
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .border(0.7.dp, UJingInk.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(CdsRadius.sm))
+                                .border(0.7.dp, UJingInk.copy(alpha = 0.55f), RoundedCornerShape(CdsRadius.sm))
                                 .clickable(onClick = onRecharge)
-                                .padding(horizontal = 3.dp, vertical = 0.dp),
+                                .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                         ) {
                             Text(
                                 "充",
-                                fontSize = 9.sp,
+                                fontSize = CdsType.caption,
                                 lineHeight = 10.sp,
                                 color = UJingInk.copy(alpha = 0.85f),
                                 fontWeight = FontWeight.Medium,
@@ -239,14 +242,14 @@ private fun UJingHeader(
                         }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier.size(30.dp).clip(CircleShape).background(UJingSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         (s.nick.ifBlank { s.mobile }).take(1).uppercase(),
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = UJingInk,
+                        fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = UJingInk,
                     )
                 }
             }
@@ -258,14 +261,14 @@ private fun UJingHeader(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
+                .clip(RoundedCornerShape(CdsRadius.xxl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(16.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+                .padding(CdsSpace.md),
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
-            Text("账户信息", fontSize = 12.sp, color = InkGray, fontWeight = FontWeight.Medium)
+            Text("账户信息", fontSize = CdsType.bodySm, color = InkGray, fontWeight = FontWeight.Medium)
             AccountLine("手机号", s.mobile)
             AccountLine("昵称", s.nick.ifBlank { "—" })
             AccountLine("学校", s.college.ifBlank { "—" })
@@ -276,11 +279,11 @@ private fun UJingHeader(
                 action = {
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(CdsRadius.md))
                             .clickable(enabled = !s.balanceRefreshing) {
                                 onRefreshBalance()
                             }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (s.balanceRefreshing) {
@@ -297,20 +300,20 @@ private fun UJingHeader(
                                 modifier = Modifier.size(13.dp),
                             )
                         }
-                        Spacer(Modifier.width(3.dp))
-                        Text("刷新", fontSize = 10.sp, color = UJingInk)
+                        Spacer(Modifier.width(CdsSpace.hairline))
+                        Text("刷新", fontSize = CdsType.caption, color = UJingInk)
                     }
                 },
             )
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .clickable { showAccount = false; onLogout() }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = CdsSpace.sm),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Text("退出登录", fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Medium)
+                Text("退出登录", fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -323,9 +326,9 @@ private fun AccountLine(
     action: (@Composable () -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.sp, color = InkMid, modifier = Modifier.width(64.dp))
+        Text(label, fontSize = CdsType.bodySm, color = InkMid, modifier = Modifier.width(64.dp))
         Text(
-            value, fontSize = 12.sp, color = InkDark, maxLines = 1,
+            value, fontSize = CdsType.bodySm, color = InkDark, maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -354,24 +357,24 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEFEFF4))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(CdsSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
     ) {
         UJingTab.entries.forEach { tab ->
             val selected = tab == current
             Row(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (selected) UJingFill else Color.Transparent)
                     .clickable {
                         if (tab != current) haptic()
                         onSelect(tab)
                     }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = CdsSpace.sm),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -386,10 +389,10 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                     tint = if (selected) Color.White else InkMid,
                     modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     tab.label,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (selected) Color.White else InkDark,
                     maxLines = 1,
@@ -407,18 +410,18 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
 internal fun UJingScanChip(text: String, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(UJingSoft)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Outlined.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(13.dp),
         )
-        Spacer(Modifier.width(3.dp))
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = UJingInk)
+        Spacer(Modifier.width(CdsSpace.hairline))
+        Text(text, fontSize = CdsType.caption, fontWeight = FontWeight.Medium, color = UJingInk)
     }
 }
 
@@ -432,7 +435,7 @@ internal fun UJingOldStyleScanButton(text: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(UJingSoft)
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.Center,
@@ -442,8 +445,8 @@ internal fun UJingOldStyleScanButton(text: String, onClick: () -> Unit) {
             Icons.Outlined.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(7.dp))
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = UJingInk)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(text, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = UJingInk)
     }
 }
 
@@ -452,10 +455,10 @@ internal fun UJingCard(content: @Composable ColumnScopeAlias.() -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(CdsSpace.lg),
         content = content,
     )
 }
@@ -474,10 +477,10 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -486,7 +489,7 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
             tint = UJingInk,
             modifier = Modifier.size(15.dp),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Text(
             when (tab) {
                 UJingTab.Water -> "饮水订单记录"
@@ -494,13 +497,13 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
                 UJingTab.Dryer -> "吹风机订单记录"
                 UJingTab.Washer -> "洗衣订单记录"
             },
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = InkDark,
             fontWeight = FontWeight.Medium,
         )
         Spacer(Modifier.weight(1f))
-        Text("查看全部", fontSize = 10.sp, color = InkGray)
-        Spacer(Modifier.width(2.dp))
+        Text("查看全部", fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.width(CdsSpace.hairline))
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             null,
@@ -515,17 +518,17 @@ internal fun UJingHint(text: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(BrandGreenSoft.copy(alpha = if (IsDark) 0.5f else 0.6f))
-            .padding(12.dp),
+            .padding(CdsSpace.md),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
             Icons.Outlined.Info, null,
-            tint = InkMid, modifier = Modifier.size(14.dp).padding(top = 1.dp),
+            tint = InkMid, modifier = Modifier.size(14.dp).padding(top = CdsSpace.hairline),
         )
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 11.sp, lineHeight = 16.sp, color = InkMid)
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text(text, fontSize = CdsType.caption, lineHeight = 16.sp, color = InkMid)
     }
 }
 
@@ -541,7 +544,7 @@ internal fun UJingPrimaryButton(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (enabled && !busy) color else InkGray.copy(alpha = 0.25f))
             .clickable(enabled = enabled && !busy, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
@@ -552,10 +555,10 @@ internal fun UJingPrimaryButton(
                 modifier = Modifier.size(16.dp), strokeWidth = 2.dp,
                 color = if (enabled) Color.White else InkMid,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
         }
         Text(
-            text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            text, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold,
             color = if (enabled && !busy) Color.White else InkMid,
         )
     }
@@ -567,14 +570,14 @@ internal fun UJingSecondaryButton(text: String, enabled: Boolean = true, onClick
         Modifier
             .fillMaxWidth()
             .heightIn(min = 42.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .clickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 13.sp, color = if (enabled) InkDark else InkGray, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = CdsType.body, color = if (enabled) InkDark else InkGray, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -584,15 +587,15 @@ internal fun UJingMessage(text: String?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(12.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(text, fontSize = 12.sp, color = InkDark)
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text(text, fontSize = CdsType.bodySm, color = InkDark)
     }
 }
 
@@ -600,21 +603,21 @@ internal fun UJingMessage(text: String?) {
 internal fun UJingStatChip(label: String, value: String, color: Color = InkDark) {
     Column(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(label, fontSize = 10.sp, color = InkGray)
+        Text(value, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = color)
+        Text(label, fontSize = CdsType.caption, color = InkGray)
     }
 }
 
 @Composable
 internal fun UJingSectionTitle(text: String) {
     Text(
-        text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkMid,
-        modifier = Modifier.padding(bottom = 8.dp),
+        text, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkMid,
+        modifier = Modifier.padding(bottom = CdsSpace.sm),
     )
 }
 
@@ -630,10 +633,10 @@ internal fun UJingNeedLogin(onLogin: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(40.dp))
-        Text("登录后即可使用", fontSize = 13.sp, color = InkMid)
-        Spacer(Modifier.height(6.dp))
-        Text("U净 是校园共享设备平台，需用手机号登录", fontSize = 11.sp, color = InkGray)
-        Spacer(Modifier.height(18.dp))
+        Text("登录后即可使用", fontSize = CdsType.body, color = InkMid)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text("U净 是校园共享设备平台，需用手机号登录", fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.lg))
         Box(Modifier.width(160.dp)) {
             UJingPrimaryButton("立即登录", onClick = onLogin)
         }

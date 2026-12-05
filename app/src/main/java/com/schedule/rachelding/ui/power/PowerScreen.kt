@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.power
 
 import androidx.activity.compose.BackHandler
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -411,13 +415,13 @@ fun PowerScreen(onBack: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+                .padding(start = CdsSpace.sm, end = CdsSpace.md, top = CdsSpace.xs, bottom = CdsSpace.hairline),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .liquidPress(pressedScale = 0.985f) {
                         when (step) {
                             Step.Detail, Step.Login -> onBack()
@@ -436,8 +440,8 @@ fun PowerScreen(onBack: () -> Unit) {
                 "电费",
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 8.dp),
-                fontSize = 19.sp,
+                    .padding(start = CdsSpace.sm),
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
             )
@@ -445,8 +449,8 @@ fun PowerScreen(onBack: () -> Unit) {
             if (step == Step.Detail) {
                 Box(
                     Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .liquidPress(pressedScale = 0.985f) { if (!loading) loadMeter() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -565,7 +569,7 @@ fun PowerScreen(onBack: () -> Unit) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { askRebind = false },
             title = { Text("重新配置") },
-            text = { Text("要重新配置哪一项？", fontSize = 13.sp, color = InkMid) },
+            text = { Text("要重新配置哪一项？", fontSize = CdsType.body, color = InkMid) },
             confirmButton = {
                 androidx.compose.material3.TextButton(
                     onClick = {
@@ -597,40 +601,40 @@ private fun LoginPane(
     onPassword: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
-    Column(Modifier.padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.padding(horizontal = CdsLayout.gutter)) {
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "用校园卡平台的学号密码登录，\n一次绑定，之后自动续期。",
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = InkGray,
             lineHeight = 21.sp,
         )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(CdsSpace.xl))
         OutlinedTextField(
             value = account,
             onValueChange = onAccount,
             label = { Text("学号") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(CdsRadius.xl),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         OutlinedTextField(
             value = password,
             onValueChange = onPassword,
             label = { Text("密码") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(CdsRadius.xl),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(CdsSpace.xl))
         PrimaryButton("继续", loading) { onSubmit() }
         error?.let {
-            Spacer(Modifier.height(14.dp))
-            Text(it, fontSize = 12.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, lineHeight = 18.sp)
+            Spacer(Modifier.height(CdsSpace.md))
+            Text(it, fontSize = CdsType.bodySm, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, lineHeight = 18.sp)
         }
     }
 }
@@ -649,13 +653,13 @@ private fun PickerPane(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 6.dp),
+                .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
+            Text(title, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
             if (breadcrumb.isNotBlank()) {
                 Spacer(Modifier.size(8.dp))
-                Text(breadcrumb, fontSize = 12.sp, color = InkGray, maxLines = 1)
+                Text(breadcrumb, fontSize = CdsType.bodySm, color = InkGray, maxLines = 1)
             }
         }
 
@@ -665,27 +669,27 @@ private fun PickerPane(
             }
             error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error, fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
-                    Spacer(Modifier.height(10.dp))
+                    Text(error, fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                    Spacer(Modifier.height(CdsSpace.sm))
                     Text(
                         "重试",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = BrandGreen,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .liquidPress { onRetry() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     )
                 }
             }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("没有数据", fontSize = 13.sp, color = InkGray)
+                Text("没有数据", fontSize = CdsType.body, color = InkGray)
             }
             else -> LazyColumn(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(horizontal = CdsSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.hairline),
             ) {
                 itemsIndexed(items, key = { _, n -> n.value }) { index, node ->
                     NodeRow(node = node, index = index, onClick = { onPick(node) })
@@ -716,12 +720,12 @@ private fun NodeRow(node: PowerApi.Node, index: Int, onClick: () -> Unit) {
                 alpha = appear.value
                 translationY = (1f - appear.value) * 14f
             }
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .liquidPress(pressedScale = 0.985f) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(node.name, fontSize = 15.sp, color = InkDark, modifier = Modifier.weight(1f))
+        Text(node.name, fontSize = CdsType.title, color = InkDark, modifier = Modifier.weight(1f))
         Icon(
             Icons.Outlined.ChevronRight,
             null,
@@ -791,9 +795,9 @@ private fun DetailPane(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = CdsLayout.cardPaddingLg),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         Column(
             Modifier
@@ -803,31 +807,31 @@ private fun DetailPane(
                     scaleY = appear.value
                     alpha = fade.value
                 }
-                .clip(RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .padding(horizontal = 24.dp, vertical = 26.dp),
+                .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xl),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     config.place.ifBlank { "我的宿舍" },
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     color = InkGray,
                     modifier = Modifier.weight(1f),
                 )
                 if (low) {
                     Text(
                         "余额偏低",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0x14D8402F))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(CdsRadius.lg))
+                            .background(com.schedule.rachelding.ui.theme.cds.CdsRole.danger.copy(alpha = 0.08f))
+                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                     )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -835,7 +839,7 @@ private fun DetailPane(
                     // 等宽数字，刷新时不会左右抖
                     style = androidx.compose.ui.text.TextStyle(
                         fontFeatureSettings = "tnum",
-                        fontSize = 62.sp,
+                        fontSize = CdsType.numXl,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
                         letterSpacing = (-1.5).sp,
@@ -843,32 +847,32 @@ private fun DetailPane(
                 )
                 Text(
                     "度",
-                    fontSize = 14.sp,
+                    fontSize = CdsType.body,
                     color = InkGray,
-                    modifier = Modifier.padding(start = 7.dp, bottom = 13.dp),
+                    modifier = Modifier.padding(start = CdsSpace.sm, bottom = CdsSpace.md),
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(CdsSpace.xl))
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
                     .background(Hairline),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Text(
                 meter?.deviceName?.takeIf { it.isNotBlank() }
                     ?: config.deviceName.ifBlank { "电表" },
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 color = InkMid,
             )
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 meter?.deviceCode?.takeIf { it.isNotBlank() }
                     ?: config.deviceCode.ifBlank { "—" },
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
 
@@ -883,24 +887,24 @@ private fun DetailPane(
                         ).format(Date(config.meterAt))
                         else -> "还没读到"
                     },
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     if (loading) "读取中" else "刷新",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = if (loading) InkGray else BrandGreen,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .liquidPress(enabled = !loading, pressedScale = 0.985f) { onRefresh() }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
         }
 
         // ── 照明余额曲线：30 天。跌破 10 度的段转红，往上跳的点是充值 ──
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         PowerTrendCard(
             label = "近 30 天",
             unit = "度",
@@ -914,14 +918,14 @@ private fun DetailPane(
 
         // ── 空调电费：另一套系统（hfopte 智能用电），单位是元不是度，
         //    所以不做成第二张大卡，压成一行式，层级让给上面的照明。
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         Row(
             Modifier
                 .fillMaxWidth()
                 .graphicsLayer { alpha = fade.value }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = CdsLayout.cardPaddingLg, vertical = CdsLayout.cardPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 数字这块点一下 = 刷新余额，别跟「充值」抢同一个手势
@@ -930,8 +934,8 @@ private fun DetailPane(
                     .weight(1f)
                     .liquidPress(pressedScale = 0.99f) { onRefresh() },
             ) {
-                Text("空调", fontSize = 12.sp, color = InkGray)
-                Spacer(Modifier.height(7.dp))
+                Text("空调", fontSize = CdsType.bodySm, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.sm))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         if (config.airBound) config.airMoney.ifBlank { "—" } else "未绑定",
@@ -945,37 +949,37 @@ private fun DetailPane(
                     if (config.airBound) {
                         Text(
                             "元",
-                            fontSize = 12.sp,
+                            fontSize = CdsType.bodySm,
                             color = InkGray,
-                            modifier = Modifier.padding(start = 5.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = CdsSpace.xs, bottom = CdsSpace.xs),
                         )
                     }
                 }
             }
             Text(
                 if (config.airBound) "充值" else "绑定",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = BrandGreen,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .liquidPress(pressedScale = 0.985f) {
                         if (config.airBound) onAirRecharge() else onAirBind()
                     }
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
             Icon(
                 Icons.Outlined.ChevronRight,
                 null,
                 tint = InkGray,
                 modifier = Modifier
-                    .padding(start = 2.dp)
+                    .padding(start = CdsSpace.hairline)
                     .size(16.dp),
             )
         }
 
         // 空调的曲线压在下面一层：矮一半、字号小一档，不跟照明抢视线
         if (config.airBound) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             PowerTrendCard(
                 label = "空调 · 近 30 天",
                 unit = "元",
@@ -990,27 +994,27 @@ private fun DetailPane(
         }
 
         error?.let {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Text(
                 it,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                 lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = CdsSpace.xs),
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         Text(
             "重新配置",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = InkGray,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .liquidPress(pressedScale = 0.985f) { onRebind() }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         )
         Spacer(Modifier.height(28.dp))
     }
@@ -1022,7 +1026,7 @@ private fun PrimaryButton(text: String, loading: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(BrandGreen)
             .liquidPress(enabled = !loading, pressedScale = 0.985f) { onClick() },
         contentAlignment = Alignment.Center,
@@ -1030,7 +1034,7 @@ private fun PrimaryButton(text: String, loading: Boolean, onClick: () -> Unit) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
         } else {
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
     }
 }

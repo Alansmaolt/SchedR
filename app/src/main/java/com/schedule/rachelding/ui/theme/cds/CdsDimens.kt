@@ -94,6 +94,8 @@ object CdsType {
     val display = 22.sp
     /** 大号数字（余额、金额、倒计时），配 tnum 等宽数字 */
     val numLg = 26.sp
+    /** 页面唯一的主数字（电费余额），全 App 只允许一处用这个尺寸 */
+    val numXl = 62.sp
 
     /** 正文阅读区：不缩放 */
     val prose = 16.sp

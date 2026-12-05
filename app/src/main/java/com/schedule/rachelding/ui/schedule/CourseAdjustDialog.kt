@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -146,19 +149,19 @@ fun CourseAdjustDialog(
         containerColor = SheetColor,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("调课 / 停课", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                Spacer(Modifier.width(8.dp))
+                Text("调课 / 停课", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+                Spacer(Modifier.width(CdsSpace.sm))
                 // 把「正在改哪一周」直接写在标题上。
                 // 周次是数字输入框，容易被忽略，标题给一眼可见的确认点。
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .background(Color(0x1F2B6CB0))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 ) {
                     Text(
                         "第 $week 周",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.SemiBold,
                         color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink,
                     )
@@ -170,22 +173,22 @@ fun CourseAdjustDialog(
                 Modifier
                     .heightIn(max = 470.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(11.dp),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
             ) {
                 Text(
                     course.name,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                 )
                 Text(
                     "原时间：${DAY_NAMES[course.dayOfWeek - 1]} " +
                         "第 ${course.startPeriod}–${course.endPeriod} 节",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     ToggleChip("停课", selected = !isMove) { isMove = false }
                     ToggleChip("调到别的时间", selected = isMove) { isMove = true }
                 }
@@ -193,7 +196,7 @@ fun CourseAdjustDialog(
                 Field("周次", week, KeyboardType.Number) { week = it }
 
                 if (isMove) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                         Column(Modifier.weight(1f)) {
                             Field("星期", targetDay, KeyboardType.Number) { targetDay = it }
                         }
@@ -207,7 +210,7 @@ fun CourseAdjustDialog(
                     Field("新地点", targetPlace) { targetPlace = it }
                     Text(
                         "新地点留空表示仍用原地点（${course.place.ifBlank { "未填" }}）",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
@@ -215,15 +218,15 @@ fun CourseAdjustDialog(
                 Field("备注", note) { note = it }
 
                 if (error != null) {
-                    Text(error.orEmpty(), fontSize = 11.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                    Text(error.orEmpty(), fontSize = CdsType.caption, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
                 }
 
                 // 已有规则：列出来并允许撤销
                 if (existing.isNotEmpty()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         "已设的调整",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.SemiBold,
                         color = InkMid,
                     )
@@ -232,16 +235,16 @@ fun CourseAdjustDialog(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(CdsRadius.panel))
                                 .background(Color(0x11000000))
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     "第 ${a.week} 周 · " + if (a.isSuspend) "停课" else "调课" +
                                         if (isRemoved) "（待撤销）" else "",
-                                    fontSize = 12.sp,
+                                    fontSize = CdsType.bodySm,
                                     fontWeight = FontWeight.Medium,
                                     color = if (isRemoved) InkGray else InkDark,
                                     textDecoration = if (isRemoved) TextDecoration.LineThrough else null,
@@ -252,26 +255,26 @@ fun CourseAdjustDialog(
                                             "第 ${a.targetStartPeriod}–${a.targetEndPeriod} 节" +
                                             a.targetPlace.takeIf { it.isNotBlank() }
                                                 ?.let { " · $it" }.orEmpty(),
-                                        fontSize = 10.sp,
+                                        fontSize = CdsType.caption,
                                         color = InkGray,
                                     )
                                 }
                                 if (a.note.isNotBlank()) {
-                                    Text(a.note, fontSize = 10.sp, color = InkGray)
+                                    Text(a.note, fontSize = CdsType.caption, color = InkGray)
                                 }
                             }
                             // 撤销只改草稿：点「确认」才真正删；点「取消」整屏不动。
                             // 已经撤销的还能再点回来，避免手滑删掉规则。
                             Text(
                                 if (isRemoved) "恢复" else "撤销",
-                                fontSize = 11.sp,
+                                fontSize = CdsType.caption,
                                 color = if (isRemoved) com.schedule.rachelding.ui.theme.cds.CdsBrand.ink else com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.md))
                                     .clickable {
                                         removed = if (isRemoved) removed - a else removed + a
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                             )
                         }
                     }
@@ -280,7 +283,7 @@ fun CourseAdjustDialog(
                 Text(
                     "周次默认是课表当前显示的那一周；只影响这一周，其它周照常。" +
                         "教务重新同步也不会覆盖。上方的撤销与新增，都在点「确认」后才生效。",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = InkGray,
                 )
@@ -301,7 +304,7 @@ fun CourseAdjustDialog(
                 Text(
                     // 停课、调课都叫「确认」：这一屏统一是「提交本次改动」
                     "确认",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                 )
@@ -309,7 +312,7 @@ fun CourseAdjustDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", fontSize = 13.sp, color = InkMid)
+                Text("取消", fontSize = CdsType.body, color = InkMid)
             }
         },
     )
@@ -319,14 +322,14 @@ fun CourseAdjustDialog(
 private fun ToggleChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(if (selected) Color(0x1F2B6CB0) else Color(0x11000000))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             text,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) Color(0xFF2B6CB0) else InkMid,
         )
@@ -341,12 +344,12 @@ private fun Field(
     onChange: (String) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 12.sp, color = InkGray, modifier = Modifier.width(56.dp))
+        Text(label, fontSize = CdsType.bodySm, color = InkGray, modifier = Modifier.width(56.dp))
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = CdsType.body),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = InkDark,

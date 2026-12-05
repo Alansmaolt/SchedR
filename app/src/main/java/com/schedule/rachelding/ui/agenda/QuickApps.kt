@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.agenda
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,10 +116,10 @@ internal fun QuickAppsSection(
 
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("常用应用", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            Text("常用应用", fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = InkDark)
             Spacer(Modifier.weight(1f))
             TextButton(
                 onClick = {
@@ -130,7 +133,7 @@ internal fun QuickAppsSection(
             ) {
                 Text(
                     if (editing) "完成" else "编辑",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = FontWeight.SemiBold,
                     color = BrandGreen,
                 )
@@ -140,9 +143,9 @@ internal fun QuickAppsSection(
         if (editing) {
             Text(
                 "点一下增减 · 按住格子拖动排序（最多 ${QuickAppsConfig.MAX} 个）",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
-                modifier = Modifier.padding(start = 2.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = CdsSpace.hairline, bottom = CdsSpace.sm),
             )
             // 已选排在前面，顺序就是实际显示顺序；未选的跟在后面，只能点不能拖
             QuickAppsEditGrid(
@@ -180,7 +183,7 @@ private fun QuickAppsGrid(
     onTap: (String) -> Unit,
 ) {
     val rows = ids.chunked(4)
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
         for ((rowIdx, row) in rows.withIndex()) {
             Row(Modifier.fillMaxWidth()) {
                 for ((col, id) in row.withIndex()) {
@@ -246,7 +249,7 @@ private fun QuickAppsEditGrid(
             .fillMaxWidth()
             .height((rows * 78 + (rows - 1) * 14).dp),
         userScrollEnabled = false,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
     ) {
         items(order, key = { it }) { id ->
             val isChosen = id in selected
@@ -296,7 +299,7 @@ private fun QuickAppCell(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     // 错峰序号只在「进出编辑态」时定一次，拖动重排时不再重放入场
     val staggerOrder = remember(animationKey, id) { index }
     val enter = rememberEmilEnter(staggerOrder, animationKey)
@@ -312,7 +315,7 @@ private fun QuickAppCell(
             }
             .emilEnter(enter)
             .emilTap(onTap = onTap)
-            .padding(vertical = 2.dp),
+            .padding(vertical = CdsSpace.hairline),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -347,7 +350,7 @@ private fun QuickAppCell(
                 ) {
                     Text(
                         "$orderLabel",
-                        fontSize = 9.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = androidx.compose.ui.graphics.Color.White,
@@ -356,10 +359,10 @@ private fun QuickAppCell(
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             labelOf(id),
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 14.sp,
             color = if (dim) InkGray else InkMid,
             maxLines = 1,

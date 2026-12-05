@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -336,7 +340,7 @@ fun ArrangeTopBar(onExit: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .background(BrandGreen)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -345,10 +349,10 @@ fun ArrangeTopBar(onExit: () -> Unit) {
                 .clip(CircleShape)
                 .background(Color(0xFF9AE6B4))
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Text(
             "画布排课模式 · 点空白格或拖色块",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
@@ -363,10 +367,10 @@ fun ArrangeTopBar(onExit: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(Color.White.copy(alpha = 0.20f))
                 .clickable(onClick = onExit)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         )
     }
 }
@@ -393,11 +397,11 @@ fun ArrangePanel(
             .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
             .background(SheetColor)
             .border(1.dp, GlassEdge, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = CdsLayout.gutter)
             // 底栏在排课模式下隐藏了，这里得自己让开系统导航条，
             // 否则「取消 / 排入课表」会压在手势条下面点不到
             .navigationBarsPadding()
-            .padding(top = 8.dp, bottom = 10.dp)
+            .padding(top = CdsSpace.sm, bottom = CdsSpace.sm)
     ) {
         // 手势条
         Box(
@@ -408,7 +412,7 @@ fun ArrangePanel(
                 .background(InkGray.copy(alpha = 0.28f))
                 .align(Alignment.CenterHorizontally)
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 实时状态：当前时段 + 加时段
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -416,9 +420,9 @@ fun ArrangePanel(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(BrandGreen.copy(alpha = 0.08f))
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs)
             ) {
                 Text(
                     "周${ArrangeDayMarks[(active.day - 1).coerceIn(0, 6)]} · 第 ${active.start}-${active.end} 节$range",
@@ -430,17 +434,17 @@ fun ArrangePanel(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(BrandGreen.copy(alpha = 0.10f))
                     .clickable { state.addSlot() }
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs)
             ) {
                 Icon(Icons.Filled.Add, null, tint = BrandGreen, modifier = Modifier.size(13.dp))
-                Spacer(Modifier.width(3.dp))
+                Spacer(Modifier.width(CdsSpace.hairline))
                 Text(
                     "加时段",
                     fontSize = 11.5.sp,
@@ -453,21 +457,21 @@ fun ArrangePanel(
 
         // 多时段时给一排可切换/删除的胶囊
         if (state.slots.size > 1) {
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(CdsSpace.xs))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 state.slots.forEachIndexed { index, slot ->
                     val on = index == state.activeIndex
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(CdsRadius.lg))
                             .background(if (on) BrandGreen else GlassControlColor)
                             .clickable { state.activeIndex = index }
-                            .padding(start = 8.dp, end = 3.dp, top = 4.dp, bottom = 4.dp)
+                            .padding(start = CdsSpace.sm, end = CdsSpace.hairline, top = CdsSpace.xs, bottom = CdsSpace.xs)
                     ) {
                         Text(
                             slot.shortText(),
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (on) Color.White else InkMid,
@@ -493,19 +497,19 @@ fun ArrangePanel(
         }
 
         if (conflicts.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(com.schedule.rachelding.ui.theme.TintDangerSoft)
-                    .border(1.dp, com.schedule.rachelding.ui.theme.TintDanger, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 9.dp, vertical = 6.dp)
+                    .border(1.dp, com.schedule.rachelding.ui.theme.TintDanger, RoundedCornerShape(CdsRadius.panel))
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs)
             ) {
                 Text(
                     "⚠ 与《${conflicts.first()}》时间重叠",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     maxLines = 1,
@@ -514,19 +518,19 @@ fun ArrangePanel(
                 )
                 Text(
                     "一键找空位",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable { state.findFreeForActive() }
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 课程信息：只有这三项还需要打字
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -537,8 +541,8 @@ fun ArrangePanel(
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             ArrangeField(
                 value = state.place,
                 onChange = { state.place = it.take(20) },
@@ -553,7 +557,7 @@ fun ArrangePanel(
             )
         }
 
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 周次：三个常用预设 + 可展开逐周涂抹
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -567,17 +571,17 @@ fun ArrangePanel(
                 state.evenOnly = false
                 state.weekAnchor = null
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             ArrangeChip(text = "单周", on = state.oddOnly) {
                 state.oddOnly = true
                 state.evenOnly = false
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             ArrangeChip(text = "双周", on = state.evenOnly) {
                 state.evenOnly = true
                 state.oddOnly = false
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             // 「本周」快捷：最常用的场景就是临时加一节这周的课。
             // 旧版没有这个入口，用户要么选整学期、要么手动翻逐周网格。
             ArrangeChip(
@@ -592,7 +596,7 @@ fun ArrangePanel(
                 state.evenOnly = false
                 state.weekAnchor = null
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             // 自定义周数入口。
             // 旧写法这里只是一行 11sp 的灰字「第 1-19 周」，没有任何可点提示，
             // 用户根本不知道点它能展开逐周网格 —— 这就是「只能选 1-19/单/双周」
@@ -611,7 +615,7 @@ fun ArrangePanel(
             Text(
                 if (state.startWeek == state.endWeek) "第 ${state.startWeek} 周"
                 else "第 ${state.startWeek}-${state.endWeek} 周",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = if (state.showWeekPick) BrandGreen else InkGray,
                 maxLines = 1,
                 fontWeight = if (state.showWeekPick) FontWeight.Bold else FontWeight.Normal,
@@ -619,13 +623,13 @@ fun ArrangePanel(
         }
 
         if (state.showWeekPick) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "点一格选单周；连点两格拉出区间",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 14.sp,
                 color = InkGray,
-                modifier = Modifier.padding(start = 2.dp, bottom = 5.dp),
+                modifier = Modifier.padding(start = CdsSpace.hairline, bottom = CdsSpace.xs),
             )
             Column(
                 Modifier
@@ -636,21 +640,21 @@ fun ArrangePanel(
                 val perRow = 8
                 val weeks = (1..state.totalWeeks).toList()
                 weeks.chunked(perRow).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                         row.forEach { w ->
                             val on = w in state.startWeek..state.endWeek
                             Box(
                                 Modifier
                                     .weight(1f)
                                     .height(26.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.lg))
                                     .background(if (on) BrandGreen else GlassControlColor)
                                     .clickable { state.pickWeek(w) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     "$w",
-                                    fontSize = 11.sp,
+                                    fontSize = CdsType.caption,
                                     fontWeight = FontWeight.Bold,
                                     color = if (on) Color.White else InkGray,
                                 )
@@ -658,12 +662,12 @@ fun ArrangePanel(
                         }
                         repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                 }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "取消",
@@ -673,21 +677,21 @@ fun ArrangePanel(
                 color = InkMid,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(GlassControlColor)
                     .clickable(onClick = onCancel)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (valid) BrandGreen else GlassControlColor)
                     .clickable(enabled = valid) { onSave() }
-                    .padding(vertical = 10.dp)
+                    .padding(vertical = CdsSpace.sm)
             ) {
                 Icon(
                     Icons.Filled.Check,
@@ -695,7 +699,7 @@ fun ArrangePanel(
                     tint = if (valid) Color.White else InkGray,
                     modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     if (valid) "排入课表 (${state.slots.joinToString("、") { it.shortText() }})"
                     else "请先填写课程名称",
@@ -721,23 +725,23 @@ private fun ArrangeField(
     Box(
         modifier
             .height(38.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             // 表单在白色抽屉上：GlassControlColor 是半透明白，压在白底上等于没有边界，
             // 所以输入框改用实心浅灰底 + 略深的描边，让人一眼看出这里可以打字
             .background(if (IsDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF1F5F9))
-            .border(1.dp, if (IsDark) GlassEdge else Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp),
+            .border(1.dp, if (IsDark) GlassEdge else Color(0xFFE2E8F0), RoundedCornerShape(CdsRadius.xl))
+            .padding(horizontal = CdsSpace.sm),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, fontSize = 12.sp, color = InkGray, maxLines = 1)
+            Text(placeholder, fontSize = CdsType.bodySm, color = InkGray, maxLines = 1)
         }
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
             textStyle = TextStyle(
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = InkDark,
                 fontWeight = FontWeight.Medium,
             ),
@@ -751,15 +755,15 @@ private fun ArrangeField(
 private fun ArrangeChip(text: String, on: Boolean, onClick: () -> Unit) {
     Text(
         text,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
         fontWeight = FontWeight.SemiBold,
         color = if (on) Color.White else InkMid,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(if (on) BrandGreen else GlassControlColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     )
 }

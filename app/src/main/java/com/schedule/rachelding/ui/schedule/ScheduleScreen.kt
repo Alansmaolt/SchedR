@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.widget.Toast
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -151,9 +155,9 @@ import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 private val DAY_NAMES = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
 
 // 学期/周次选框 chip 配色（浅/暗自适应，保证深色下可读）
-private val ChipBg get() = if (IsDark) Color(0xFF3A3A42) else com.schedule.rachelding.ui.theme.TintNeutral
+private val ChipBg get() = com.schedule.rachelding.ui.theme.cds.alpha2
 private val ChipSelBg get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
-private val ChipText get() = if (IsDark) Color(0xFFE6E6ED) else Color(0xFF3C3C43)
+private val ChipText get() = com.schedule.rachelding.ui.theme.cds.CdsText.secondary
 private val ChipSelText get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.onSoft
 
 private fun periodRangeText(pts: List<PeriodTime>, s: Int, e: Int): String {
@@ -374,13 +378,13 @@ fun ScheduleScreen(
             .statusBarsPadding()
     ) {
         if (arrange == null) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
 
         // ---- 头部：大 emoji（完全由天气决定）+ 问候 / 天气详情 ----
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = CdsSpace.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -389,20 +393,20 @@ fun ScheduleScreen(
                 // ColorOS 等把 emoji 渲染成方形单色字形：强制用系统彩色 emoji 字体
                 fontFamily = FontFamily(android.graphics.Typeface.create("sans-serif-emoji", android.graphics.Typeface.NORMAL)),
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Column(Modifier.weight(1f)) {
                 Text(
                     greetingText,
-                    fontSize = 20.sp,
+                    fontSize = CdsType.display,
                     fontWeight = FontWeight.Bold,
                     color = InkDark,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     weather?.let { w ->
                         if (w.placeName.isNotBlank()) "${w.line} · ${w.placeName}" else w.line
                     } ?: "",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -412,8 +416,8 @@ fun ScheduleScreen(
         }
 
         // ---- 智能双模卡片：学习通通知 / 临近上课 ----
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Box(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg)) {
             SmartNoticeCard(
                 notices = xuexitong.notices,
                 locallyReadIds = xuexitong.locallyReadIds,
@@ -437,21 +441,21 @@ fun ScheduleScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "第 ${state.week} 周",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .clickable { showWeekSheet = true }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
             )
-            Spacer(Modifier.width(8.dp))
-            Text(term.label, fontSize = 11.sp, color = InkGray)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(term.label, fontSize = CdsType.caption, color = InkGray)
             if (isWzzy && visibleChanges.isNotEmpty()) {
                 Spacer(Modifier.weight(1f))
                 WzzyChangeChip(
@@ -469,19 +473,19 @@ fun ScheduleScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "第 ${state.week} 周",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     "点课表空白格开始排课",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -629,7 +633,7 @@ fun ScheduleScreen(
             containerColor = SheetColor,
         ) {
             SyncSystemBarIcons()
-            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+            Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 28.dp)) {
                 XuexitongLogin(
                     state = xuexitong,
                     model = xuexitongModel,
@@ -649,9 +653,9 @@ fun ScheduleScreen(
             containerColor = SheetColor,
         ) {
             SyncSystemBarIcons()
-            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
-                Text("更多操作", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-                Spacer(Modifier.height(8.dp))
+            Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 28.dp)) {
+                Text("更多操作", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = InkDark)
+                Spacer(Modifier.height(CdsSpace.sm))
                 PlusAction(Icons.Outlined.Checkroom, "添加课程") {
                     showPlusSheet = false
                     arrange = buildArrangeState(null, courses, settings.termWeeks, termStart, state.week)
@@ -677,12 +681,12 @@ fun ScheduleScreen(
             containerColor = SheetColor,
         ) {
             SyncSystemBarIcons()
-            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-                Text("学期", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-                Spacer(Modifier.height(10.dp))
+            Column(Modifier.padding(horizontal = CdsLayout.gutter).padding(bottom = CdsSpace.xl)) {
+                Text("学期", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+                Spacer(Modifier.height(CdsSpace.sm))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 ) {
                     TermCalculator.selectableTerms(term).forEach { t ->
                         FilterChip(
@@ -702,9 +706,9 @@ fun ScheduleScreen(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("周次", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+                    Text("周次", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = {
                         viewModel.jumpToday()
@@ -715,14 +719,14 @@ fun ScheduleScreen(
                 if (today.isBefore(termStart) || realWeek > settings.termWeeks) {
                     Text(
                         if (today.isBefore(termStart)) "本学期尚未开始" else "本学期已结束（共 ${settings.termWeeks} 周）",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         color = InkGray,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                 }
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 ) {
                     for (w in 1..settings.termWeeks) {
                         FilterChip(
@@ -1059,14 +1063,14 @@ private fun PlusAction(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 13.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(20.dp), tint = if (tint == InkDark) BrandGreen else tint)
-        Spacer(Modifier.width(12.dp))
-        Text(title, fontSize = 13.sp, color = tint)
+        Spacer(Modifier.width(CdsSpace.md))
+        Text(title, fontSize = CdsType.body, color = tint)
     }
 }
 
@@ -1123,29 +1127,29 @@ private fun CourseDetailSheet(
         SyncSystemBarIcons()
         Column(
             Modifier
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = CdsLayout.gutter)
                 .padding(bottom = 28.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 用课程自己的配色和首字做图标：与课表网格里的色块对得上，
                 // 比所有课共用一个蓝色书本更能让人确认「点对了哪门课」
-                CourseMonogram(course.name, size = 58.dp, corner = 17.dp, fontSize = 23.sp)
-                Spacer(Modifier.width(14.dp))
+                CourseMonogram(course.name, size = 58.dp, corner = 17.dp, fontSize = CdsType.display)
+                Spacer(Modifier.width(CdsSpace.md))
                 Column(Modifier.weight(1f)) {
                     Text(
                         course.name,
-                        fontSize = 17.sp,
+                        fontSize = CdsType.titleLg,
                         lineHeight = 25.sp,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         "${course.teacher.ifBlank { "教师待定" }} · ${course.place.ifBlank { "教室待定" }}",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         lineHeight = 18.sp,
                         color = InkMid,
                         maxLines = 1,
@@ -1163,7 +1167,7 @@ private fun CourseDetailSheet(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             DetailInfoRow(
                 Icons.Outlined.Schedule, "时间",
                 "${DAY_NAMES[course.dayOfWeek - 1]} ${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)}（${periodSpanText(course.startPeriod, course.endPeriod)}）",
@@ -1178,7 +1182,7 @@ private fun CourseDetailSheet(
             DetailInfoRow(Icons.Outlined.LocationCity, "校区", course.campus.ifBlank { "—" })
             DetailInfoRow(Icons.Outlined.School, "教学班", course.className.ifBlank { "—" })
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             CourseNotesSection(
                 notes = notes,
                 onAdd = onAddNote,
@@ -1194,15 +1198,15 @@ private fun DetailInfoRow(icon: ImageVector, label: String, value: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(17.dp), tint = InkGray)
-        Spacer(Modifier.width(10.dp))
-        Text(label, fontSize = 13.sp, color = InkGray, modifier = Modifier.width(44.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(label, fontSize = CdsType.body, color = InkGray, modifier = Modifier.width(44.dp))
         Text(
             value,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = InkDark,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
@@ -1228,17 +1232,17 @@ private fun SearchSheet(
         containerColor = SheetColor,
     ) {
         SyncSystemBarIcons()
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.padding(horizontal = CdsLayout.gutter).padding(bottom = CdsSpace.xl)) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("搜索课程 / 教师 / 教室") },
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = InkGray) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(CdsRadius.xl),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             val trimmed = query.trim()
             val results = if (trimmed.isEmpty()) emptyList() else courses.filter {
                 it.name.contains(trimmed, true) ||
@@ -1248,9 +1252,9 @@ private fun SearchSheet(
             if (results.isEmpty()) {
                 Text(
                     if (trimmed.isEmpty()) "输入关键词查找本学期课程" else "没有匹配的课程",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     color = InkGray,
-                    modifier = Modifier.padding(vertical = 18.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(vertical = CdsSpace.lg).fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             } else {
@@ -1275,26 +1279,26 @@ private fun SearchResultRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(pal.container))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(CdsSpace.md))
         Column(Modifier.weight(1f)) {
-            Text(course.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Text(course.name, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Text(
                 "${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)} · ${course.place}",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = InkMid,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(DAY_NAMES[course.dayOfWeek - 1], fontSize = 12.sp, color = InkGray)
-        Spacer(Modifier.width(8.dp))
-        Text("第${course.startPeriod}-${course.endPeriod}节", fontSize = 12.sp, color = InkGray)
+        Text(DAY_NAMES[course.dayOfWeek - 1], fontSize = CdsType.bodySm, color = InkGray)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text("第${course.startPeriod}-${course.endPeriod}节", fontSize = CdsType.bodySm, color = InkGray)
     }
 }
 

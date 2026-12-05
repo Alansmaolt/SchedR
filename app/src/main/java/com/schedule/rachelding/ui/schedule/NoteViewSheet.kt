@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,16 +91,16 @@ fun NoteViewSheet(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 26.dp)
+                .padding(horizontal = CdsLayout.gutter)
+                .padding(bottom = CdsSpace.xl)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CourseMonogram(courseName, size = 34.dp, corner = 11.dp, fontSize = 15.sp)
-                Spacer(Modifier.width(9.dp))
+                CourseMonogram(courseName, size = 34.dp, corner = 11.dp, fontSize = CdsType.title)
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NoteKindChip(note.kind)
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(CdsSpace.xs))
                         Text(
                             courseName,
                             fontSize = 11.5.sp,
@@ -106,10 +110,10 @@ fun NoteViewSheet(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         if (note.done) "已完成" else "未完成",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         lineHeight = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (note.done) InkGray else InkDark,
@@ -120,35 +124,35 @@ fun NoteViewSheet(
                     "编辑",
                     tint = InkDark,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .liquidPress(pressedScale = 0.9f, onClick = onEdit)
-                        .padding(8.dp),
+                        .padding(CdsSpace.sm),
                 )
                 Icon(
                     Icons.Outlined.DeleteOutline,
                     "删除",
                     tint = InkGray,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .liquidPress(pressedScale = 0.9f, onClick = onDelete)
-                        .padding(8.dp),
+                        .padding(CdsSpace.sm),
                 )
             }
 
             if (note.remindAt != null) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(GlassControlColor)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Outlined.NotificationsNone, null, Modifier.size(15.dp), tint = InkMid)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     Text(
                         "提醒 ${formatRemind(note.remindAt)}" +
                             note.remindText.takeIf { it.isNotBlank() && it != "自定义" }?.let { " · $it" }.orEmpty(),
@@ -159,7 +163,7 @@ fun NoteViewSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Text(
                 note.content.ifBlank { if (note.images.isNotEmpty()) "（只有图片）" else "（空）" },
                 fontSize = 14.5.sp,
@@ -168,14 +172,14 @@ fun NoteViewSheet(
             )
 
             if (note.images.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(CdsSpace.md))
+                Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     note.images.forEach { path ->
                         NoteBigImage(path) { viewerPath = path }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text("点图片看大图", fontSize = 11.sp, lineHeight = 15.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("点图片看大图", fontSize = CdsType.caption, lineHeight = 15.sp, color = InkGray)
             }
         }
     }
@@ -199,9 +203,9 @@ private fun NoteBigImage(path: String, onClick: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .height(120.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(GlassControlColor)
-                .border(1.dp, GlassEdge, RoundedCornerShape(12.dp)),
+                .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.xl)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Outlined.Image, null, Modifier.size(22.dp), tint = InkGray)
@@ -218,9 +222,9 @@ private fun NoteBigImage(path: String, onClick: () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .height(h)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(Color.Black.copy(alpha = 0.04f))
-                .border(1.dp, GlassEdge, RoundedCornerShape(12.dp))
+                .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.xl))
                 .clickable(onClick = onClick),
         ) {
             Image(
@@ -266,12 +270,12 @@ private fun FullScreenImage(path: String, onDismiss: () -> Unit) {
                 tint = Color.White,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(18.dp)
-                    .size(38.dp)
+                    .padding(CdsSpace.lg)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.14f))
                     .liquidPress(pressedScale = 0.9f, onClick = onDismiss)
-                    .padding(9.dp),
+                    .padding(CdsSpace.sm),
             )
         }
     }

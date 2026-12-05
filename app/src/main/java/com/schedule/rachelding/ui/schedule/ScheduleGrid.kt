@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.runtime.LaunchedEffect
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -356,7 +357,7 @@ fun ScheduleGrid(
                                         scaleX = sc
                                         scaleY = sc
                                     }
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.xs))
                                     .background(holidayInk)
                                     .padding(horizontal = 3.dp),
                                 contentAlignment = Alignment.Center,
@@ -600,12 +601,12 @@ private fun GhostCard(
             .alpha(if (active) 0.96f else 0.80f)
             // 与课程卡同圆角：10dp（CDS panel）。原来 6dp，比正常课程卡小一圈，
             // 在画布模式下新建的课会显得"不是一个系统的"。
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(base.copy(alpha = if (conflict) 0.92f else 0.14f))
             .border(
                 width = if (active) 1.5.dp else 1.dp,
                 color = ink.copy(alpha = if (active) 0.95f else 0.45f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(CdsRadius.panel),
             )
             .padding(horizontal = 2.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -639,7 +640,7 @@ private fun GhostCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(CdsRadius.sm))
                     .background(Color.White.copy(alpha = 0.55f))
                     .padding(horizontal = 2.dp, vertical = 1.dp),
                 textAlign = TextAlign.Center,
@@ -666,19 +667,19 @@ private fun CourseCard(
         modifier
             .then(
                 if (isPh) Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(if (IsDark) Color(0xFF26262B) else Color(0xFFEDEDF0))
                     .border(
                         0.5.dp,
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        RoundedCornerShape(10.dp),
+                        RoundedCornerShape(CdsRadius.panel),
                     )
                 else Modifier
                     // CDS：课程卡用 panel 圆角 10dp + 双层阴影（近场硬边 + 远场弥散）
                     // 原来的 1dp 单层阴影在浅色卡片上几乎看不见，双层才有体积感
-                    .then(com.schedule.rachelding.ui.theme.cds.CdsShadow.sm(RoundedCornerShape(10.dp)))
+                    .then(com.schedule.rachelding.ui.theme.cds.CdsShadow.sm(RoundedCornerShape(CdsRadius.panel)))
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(pal.container)
             )
             // 占位格也要能点：点开详情才能撤销；长按仍是二级菜单
@@ -713,7 +714,7 @@ private fun CourseCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 2.dp, top = 2.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xs))
                         .background(pal.title.copy(alpha = 0.18f))
                         .padding(horizontal = 2.dp),
                 )

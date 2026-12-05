@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,30 +106,30 @@ fun CourseEditDialog(
         onDismissRequest = onDismiss,
         containerColor = SheetColor,
         title = {
-            Text("编辑课程", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            Text("编辑课程", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
         },
         text = {
             Column(
                 Modifier
                     .heightIn(max = 460.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 Field("课程名", name) { name = it }
 
                 // 时间不开放编辑：改时间等于改课表结构，
                 // 容易和已有课程撞格，这里只让改「展示信息 + 周次」。
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("时间", fontSize = 12.sp, color = InkGray, modifier = Modifier.width(56.dp))
+                    Text("时间", fontSize = CdsType.bodySm, color = InkGray, modifier = Modifier.width(56.dp))
                     Text(
                         "${DAY_NAMES[course.dayOfWeek - 1]} " +
                             "第 ${course.startPeriod}–${course.endPeriod} 节",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = InkMid,
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     Column(Modifier.weight(1f)) {
                         Field("起始周", startWeek, KeyboardType.Number) { startWeek = it }
                     }
@@ -141,13 +143,13 @@ fun CourseEditDialog(
                 Field("校区", campus) { campus = it }
 
                 if (error != null) {
-                    Text(error.orEmpty(), fontSize = 11.sp, color = androidx.compose.ui.graphics.Color(0xFFC53030))
+                    Text(error.orEmpty(), fontSize = CdsType.caption, color = androidx.compose.ui.graphics.Color(0xFFC53030))
                 }
 
                 Text(
                     "保存后会覆盖这门课的显示信息，不影响教务原始数据；" +
                         "下次从教务重新同步也不会丢。",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = InkGray,
                 )
@@ -155,12 +157,12 @@ fun CourseEditDialog(
         },
         confirmButton = {
             TextButton(onClick = { save() }) {
-                Text("保存", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+                Text("保存", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消", fontSize = 13.sp, color = InkMid)
+                Text("取消", fontSize = CdsType.body, color = InkMid)
             }
         },
     )
@@ -176,7 +178,7 @@ private fun Field(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = InkGray,
             modifier = Modifier.width(56.dp),
         )
@@ -184,7 +186,7 @@ private fun Field(
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = CdsType.body),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = InkDark,

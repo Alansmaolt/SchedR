@@ -268,7 +268,7 @@ fun AgendaScreen(
             timeRange = timeRange,
             dots = dots,
             activePeriod = activePeriod,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp),
+            modifier = Modifier.padding(start = CdsSpace.lg, end = CdsSpace.lg),
         )
 
         LazyColumn(
@@ -276,7 +276,7 @@ fun AgendaScreen(
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             item {
                 NowCard(
@@ -298,7 +298,7 @@ fun AgendaScreen(
                 }
             }
             item {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 QuickAppsSection(
                     viewModel = viewModel,
                     epoch = state.quickAppsEpoch,
@@ -332,7 +332,7 @@ private fun AgendaHeader(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 8.dp),
+            .padding(top = CdsSpace.md, bottom = CdsSpace.sm),
     ) {
         // ── 品牌行 ────────────────────────────────────────────────
         // 原来这里是「首页」两个大字，和底栏那个 label 完全重复。
@@ -348,9 +348,9 @@ private fun AgendaHeader(
             Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 "by RachelDing",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
-                modifier = Modifier.padding(top = 7.dp),
+                modifier = Modifier.padding(top = CdsSpace.sm),
             )
             Spacer(Modifier.weight(1f))
             if (inTerm) {
@@ -366,7 +366,7 @@ private fun AgendaHeader(
             }
         }
 
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
 
         // ── 日期行：左侧日期与节数，右侧今天的时间跨度 ──────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +375,7 @@ private fun AgendaHeader(
                     append("$dateText $dayName")
                     if (total > 0) append(" · $total 节课")
                 },
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 color = InkMid,
                 modifier = Modifier.weight(1f),
             )
@@ -384,7 +384,7 @@ private fun AgendaHeader(
                     timeRange,
                     style = androidx.compose.ui.text.TextStyle(
                         fontFeatureSettings = "tnum",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     ),
                 )
@@ -393,9 +393,9 @@ private fun AgendaHeader(
 
         // ── 今日节次点阵 + 学期进度 ──────────────────────────────
         // 点阵不新增一行高度：把原来那条学期进度条压短，让点和条共处一行。
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.hairline)) {
                 dots.forEachIndexed { i, color ->
                     // 只在「这一节确实有课」时才点亮；否则现在这个点落在空节上，
                     // 光晕会亮起来，看着像今天还有一节课没上。
@@ -437,21 +437,21 @@ private fun AgendaHeader(
                     Modifier
                         .width(56.dp)
                         .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xs))
                         .background(FillSubtle),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth((week.toFloat() / termWeeks).coerceIn(0f, 1f))
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xs))
                             .background(BrandGreen),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     "$week/$termWeeks 周",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
             }
@@ -518,10 +518,10 @@ private fun NowCard(
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = if (isOngoing) 1f else 0.55f))
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 status.headline,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White.copy(alpha = 0.95f),
                 maxLines = 1,
@@ -531,19 +531,19 @@ private fun NowCard(
             // 允许缩小字号保证不被截断。
             Text(
                 status.remainText,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = Color.White.copy(alpha = 0.92f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // ── 第二行：课程名（主体，允许两行）
         Text(
             focus.course.name,
-            fontSize = 20.sp,
+            fontSize = CdsType.display,
             lineHeight = 26.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White,
@@ -551,7 +551,7 @@ private fun NowCard(
             overflow = TextOverflow.Ellipsis,
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // ── 第三行：时间 + 小节胶囊
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -559,23 +559,23 @@ private fun NowCard(
                 Icons.Outlined.AccessTime, null,
                 tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp),
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 "${focus.startText}–${focus.endText}",
-                fontSize = 12.sp, color = Color.White.copy(alpha = 0.92f),
+                fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.92f),
                 maxLines = 1,
             )
             if (status.periodLabel != null) {
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(CdsRadius.md))
                         .background(Color.White.copy(alpha = 0.20f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                 ) {
                     Text(
                         status.periodLabel,
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White.copy(alpha = 0.96f),
@@ -587,16 +587,16 @@ private fun NowCard(
 
         // ── 第四行：地点（单独一行，长地址不会把时间挤掉）
         if (focus.course.place.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Outlined.LocationOn, null,
                     tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     focus.course.place,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     color = Color.White.copy(alpha = 0.92f),
                     maxLines = 2,
@@ -611,7 +611,7 @@ private fun NowCard(
         // 进度条下方再写一遍「还剩 25 分钟」就重复了。
         // 现在改成：进度条加长加粗，右侧同行给百分比，不多占高度。
         if (status.showProgress) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             val animated by animateFloatAsState(
                 targetValue = focus.progress,
                 animationSpec = tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSlow),
@@ -622,21 +622,21 @@ private fun NowCard(
                     Modifier
                         .weight(1f)
                         .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(CdsRadius.sm))
                         .background(Color.White.copy(alpha = 0.28f))
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(animated.coerceIn(0f, 1f))
                             .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(CdsRadius.sm))
                             .background(Color.White)
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     "${(animated.coerceIn(0f, 1f) * 100).toInt()}%",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.Medium,
                     color = Color.White.copy(alpha = 0.92f),
                 )
@@ -660,22 +660,22 @@ private fun CourseRow(
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Column(
-            Modifier.width(52.dp).padding(top = 14.dp),
+            Modifier.width(52.dp).padding(top = CdsSpace.md),
             horizontalAlignment = Alignment.End,
         ) {
             Text(
                 row.startText,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = if (isOngoing || isNext) FontWeight.Bold else FontWeight.Medium,
                 color = if (dim) InkGray else InkDark,
             )
-            Text(row.endText, fontSize = 11.sp, color = InkGray)
+            Text(row.endText, fontSize = CdsType.caption, color = InkGray)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(Modifier.width(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
-                    .padding(top = 18.dp)
+                    .padding(top = CdsSpace.lg)
                     .size(if (isOngoing) 10.dp else 7.dp)
                     .clip(CircleShape)
                     .background(if (dim) InkGray.copy(alpha = 0.35f) else palette.dot)
@@ -687,54 +687,54 @@ private fun CourseRow(
                     .background(if (dim) InkGray.copy(alpha = 0.18f) else palette.dot.copy(alpha = 0.3f))
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(
             Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(CdsRadius.xxl))
                 .background(
                     if (isOngoing) palette.container
                     else CardWhite.copy(alpha = if (dim) 0.55f else 1f)
                 )
-                .padding(14.dp),
+                .padding(CdsSpace.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     row.course.name,
-                    fontSize = 15.sp,
+                    fontSize = CdsType.title,
                     fontWeight = FontWeight.SemiBold,
                     color = if (dim) InkMid else palette.title,
                     modifier = Modifier.weight(1f),
                 )
                 if (isOngoing) {
-                    Text("进行中", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.title)
+                    Text("进行中", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = palette.title)
                 } else if (isNext) {
-                    Text("下一节", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = palette.title)
+                    Text("下一节", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = palette.title)
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.course.place.isNotBlank()) {
                     Icon(
                         Icons.Outlined.LocationOn, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
-                    Spacer(Modifier.width(3.dp))
-                    Text(row.course.place, fontSize = 11.sp, color = InkMid)
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(CdsSpace.hairline))
+                    Text(row.course.place, fontSize = CdsType.caption, color = InkMid)
+                    Spacer(Modifier.width(CdsSpace.sm))
                 }
                 if (row.course.teacher.isNotBlank()) {
                     Icon(
                         Icons.Outlined.Person, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
-                    Spacer(Modifier.width(3.dp))
-                    Text(row.course.teacher, fontSize = 11.sp, color = InkGray)
+                    Spacer(Modifier.width(CdsSpace.hairline))
+                    Text(row.course.teacher, fontSize = CdsType.caption, color = InkGray)
                 }
             }
             if (row.course.weeksText.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(row.course.weeksText, fontSize = 10.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text(row.course.weeksText, fontSize = CdsType.caption, color = InkGray)
             }
 
             // ── 正在上的课：进度条 + 剩余时间
@@ -750,7 +750,7 @@ private fun CourseRow(
                 val remainMinutes = if (endTime != null)
                     minutesUntil(now, endTime).coerceAtLeast(0).toInt() else 0
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
 
                 // 进度条
                 Box(
@@ -769,21 +769,21 @@ private fun CourseRow(
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         // 与大卡同源：formatRemain 也是「x 小时 x 分」，
                         // 两处文案一致，不会一个写“22 分钟”另一个写“23 分钟”。
                         "还剩 " + formatRemain(remainMinutes),
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.Medium,
                         color = palette.title,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         "${(row.progress.coerceIn(0f, 1f) * 100).toInt()}%",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = palette.title.copy(alpha = 0.7f),
                     )
                 }
@@ -795,14 +795,14 @@ private fun CourseRow(
 @Composable
 private fun NowDivider() {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(vertical = CdsSpace.hairline),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(62.dp))
         Box(Modifier.weight(1f).height(1.dp).background(InkDark.copy(alpha = 0.25f)))
         Text(
-            "现在", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = InkDark,
-            modifier = Modifier.padding(horizontal = 8.dp),
+            "现在", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = InkDark,
+            modifier = Modifier.padding(horizontal = CdsSpace.sm),
         )
         Box(Modifier.weight(1f).height(1.dp).background(InkDark.copy(alpha = 0.25f)))
     }
@@ -813,20 +813,20 @@ private fun EmptyDayCard(inTerm: Boolean) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-            .padding(22.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+            .padding(CdsSpace.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             if (inTerm) "今天没有课" else "假期中，暂无课程安排",
-            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = InkDark,
+            fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = InkDark,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             if (inTerm) "好好休息，或者提前看看明天的安排" else "开学后这里会显示每天的课程时间轴",
-            fontSize = 12.sp, color = InkMid,
+            fontSize = CdsType.bodySm, color = InkMid,
         )
     }
 }

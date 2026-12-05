@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.animation.core.LinearEasing
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -130,7 +133,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
     ) {
         // ── 顶栏
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().padding(start = CdsSpace.sm, end = CdsSpace.sm, top = CdsSpace.xs, bottom = CdsSpace.hairline),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -141,10 +144,10 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
             }
             Text(
                 "洗衣订单",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                modifier = Modifier.weight(1f).padding(start = CdsSpace.xs),
             )
             Box(
                 Modifier.size(48.dp).clip(CircleShape).emilTap(
@@ -170,17 +173,17 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("刷新状态", fontSize = 14.sp) },
+                        text = { Text("刷新状态", fontSize = CdsType.body) },
                         onClick = { menu = false; model.loadWasherRunning() },
                     )
                     if (unpaid) {
                         DropdownMenuItem(
-                            text = { Text("取消订单", fontSize = 14.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) },
+                            text = { Text("取消订单", fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) },
                             onClick = { menu = false; model.cancelWasherOrder() },
                         )
                     } else if (run != null) {
                         DropdownMenuItem(
-                            text = { Text("重新启动这台机器", fontSize = 14.sp) },
+                            text = { Text("重新启动这台机器", fontSize = CdsType.body) },
                             onClick = { menu = false; model.washerControl("restart") },
                         )
                     }
@@ -193,12 +196,12 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = CdsSpace.lg),
         ) {
             if (run == null) {
                 EmptyOrderState(onExplore = model::closeWasherOrder)
             } else {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
 
                 // ── 主卡：细环 + 机器信息 + 状态胶囊
                 val enterCard = rememberEmilEnter(0, key = run.orderId)
@@ -211,10 +214,10 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             scaleX = sc
                             scaleY = sc
                         }
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(CdsRadius.composer))
                         .background(if (IsDark) Color.White.copy(alpha = 0.05f) else CardWhite)
-                        .border(0.5.dp, Hairline, RoundedCornerShape(22.dp))
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                        .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RemainRing(
@@ -222,7 +225,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             running = run.status == "1",
                             caption = ringCaption(run),
                         )
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(CdsSpace.lg))
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -230,28 +233,28 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                                         run.deviceTypeName.ifBlank { null },
                                         run.deviceNo.ifBlank { null },
                                     ).joinToString(" ").ifBlank { "洗衣机" },
-                                    fontSize = 15.sp,
+                                    fontSize = CdsType.title,
                                     fontWeight = FontWeight.SemiBold,
                                     color = InkDark,
                                     maxLines = 1,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(CdsSpace.sm))
                                 StatusPill(statusText(run), statusTint(run.status))
                             }
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(CdsSpace.xs))
                             if (run.storeName.isNotBlank()) {
-                                Text(run.storeName, fontSize = 12.sp, color = InkGray, maxLines = 1)
+                                Text(run.storeName, fontSize = CdsType.bodySm, color = InkGray, maxLines = 1)
                             }
                             if (run.workModel.isNotBlank()) {
-                                Text("套餐 · ${run.workModel}", fontSize = 12.sp, color = InkGray, maxLines = 1)
+                                Text("套餐 · ${run.workModel}", fontSize = CdsType.bodySm, color = InkGray, maxLines = 1)
                             }
                             val amount = run.payPrice
                             if (unpaid && amount != null) {
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(CdsSpace.xs))
                                 Text(
                                     "￥%.2f".format(amount),
-                                    fontSize = 18.sp,
+                                    fontSize = CdsType.titleLg,
                                     fontWeight = FontWeight.SemiBold,
                                     color = UJingInk,
                                 )
@@ -262,7 +265,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
 
                 // ── 待支付：支付方式单选 + 单一主按钮
                 if (unpaid) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
                     val enterPay = rememberEmilEnter(1, key = run.orderId)
                     Column(
                         Modifier.graphicsLayer {
@@ -277,7 +280,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             onPick = model::selectWasherPayMethod,
                             onRecharge = model::openRecharge,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(CdsSpace.sm))
 
                         val amount = run.payPrice
                         val byTicket = s.washerPayMethod == "ticket"
@@ -286,35 +289,35 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(CdsRadius.xxl))
                                 .background(UJingFill.copy(alpha = if (enabled) 1f else 0.35f))
                                 .emilTap(enabled = enabled, onTap = {
                                     if (byTicket) model.payWasherByTicket()
                                     else model.fetchWasherPayArgs(run.orderId.toString())
                                 })
-                                .padding(vertical = 15.dp),
+                                .padding(vertical = CdsSpace.lg),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 if (amount != null) "支付 ￥%.2f".format(amount) else "支付",
-                                fontSize = 15.sp,
+                                fontSize = CdsType.title,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                             )
                         }
                         if (noBalance) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(CdsSpace.xs))
                             Text(
                                 "小票余额不足，先充值或用支付宝",
-                                fontSize = 11.sp,
+                                fontSize = CdsType.caption,
                                 color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
-                                modifier = Modifier.padding(start = 4.dp),
+                                modifier = Modifier.padding(start = CdsSpace.xs),
                             )
                         }
                     }
                 } else {
                     // ── 已支付：只有真实能做的动作
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
                     val enterActions = rememberEmilEnter(1, key = run.orderId)
                     Column(
                         Modifier.graphicsLayer {
@@ -325,7 +328,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                         },
                     ) {
                         when {
-                            run.status == "1" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            run.status == "1" -> Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                                 SecondaryAction("暂停", Modifier.weight(1f), enabled = !s.washerBusy) {
                                     model.washerControl("stop")
                                 }
@@ -342,8 +345,8 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                                 enabled = !s.washerBusy,
                             ) { model.washerControl("restart") }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Spacer(Modifier.height(CdsSpace.sm))
+                        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                             SecondaryAction("筒自洁", Modifier.weight(1f), enabled = !s.washerBusy) {
                                 model.washerControl("selfClean")
                             }
@@ -357,27 +360,27 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 // ── 提示条
                 val hint = s.message
                 if (!hint.isNullOrBlank()) {
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
                     HintBar(hint)
                 }
 
                 // ── 洗完提醒
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 var watching by remember {
                     mutableStateOf(com.schedule.rachelding.notify.WasherWatch.isOrderWatching(ctx))
                 }
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xxl))
                         .background(if (IsDark) Color.White.copy(alpha = 0.05f) else CardWhite)
-                        .border(0.5.dp, Hairline, RoundedCornerShape(16.dp))
-                        .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
+                        .padding(start = CdsSpace.md, end = CdsSpace.sm, top = CdsSpace.sm, bottom = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("洗完提醒我", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                        Text("后台盯这单，洗完推一条通知", fontSize = 10.sp, color = InkGray)
+                        Text("洗完提醒我", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                        Text("后台盯这单，洗完推一条通知", fontSize = CdsType.caption, color = InkGray)
                     }
                     Switch(
                         checked = watching,
@@ -404,16 +407,16 @@ private fun PaymentCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else CardWhite)
-            .border(0.5.dp, Hairline, RoundedCornerShape(18.dp))
-            .padding(vertical = 6.dp),
+            .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(vertical = CdsSpace.xs),
     ) {
         Text(
             "支付方式",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
-            modifier = Modifier.padding(start = 16.dp, top = 6.dp, bottom = 2.dp),
+            modifier = Modifier.padding(start = CdsSpace.lg, top = CdsSpace.xs, bottom = CdsSpace.hairline),
         )
         PayOption(
             selected = s.washerPayMethod == "alipay",
@@ -446,7 +449,7 @@ private fun PayOption(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().emilTap(onTap = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().emilTap(onTap = onClick).padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -460,17 +463,17 @@ private fun PayOption(
                 Box(Modifier.size(9.dp).clip(CircleShape).background(UJingInk))
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(CdsSpace.md))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = InkDark)
+            Text(title, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
             Text(
                 subtitle,
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = if (warn) com.schedule.rachelding.ui.theme.cds.CdsRole.danger else InkGray,
             )
         }
         if (trailing != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             trailing()
         }
     }
@@ -483,9 +486,9 @@ private fun RechargeChip(onClick: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(UJingInk.copy(alpha = 0.10f))
             .emilTap(onTap = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
     ) {
-        Text("充值", fontSize = 12.sp, color = UJingInk, fontWeight = FontWeight.Medium)
+        Text("充值", fontSize = CdsType.bodySm, color = UJingInk, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -494,14 +497,14 @@ private fun HintBar(text: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(UJingInk.copy(alpha = 0.08f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = 12.sp, color = InkDark, lineHeight = 17.sp)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(text, fontSize = CdsType.bodySm, color = InkDark, lineHeight = 17.sp)
     }
 }
 
@@ -511,9 +514,9 @@ private fun StatusPill(text: String, tint: Color) {
         Modifier
             .clip(RoundedCornerShape(50))
             .background(tint.copy(alpha = 0.12f))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     ) {
-        Text(text, fontSize = 10.sp, color = tint, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(text, fontSize = CdsType.caption, color = tint, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -552,11 +555,11 @@ private fun RemainRing(remainSec: Int, running: Boolean, caption: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 fmtRemain(remainSec),
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
             )
-            Text(caption, fontSize = 9.sp, color = InkGray, maxLines = 1)
+            Text(caption, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
         }
     }
 }
@@ -566,13 +569,13 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(UJingFill.copy(alpha = if (enabled) 1f else 0.4f))
             .emilTap(enabled = enabled, onTap = onClick)
-            .padding(vertical = 15.dp),
+            .padding(vertical = CdsSpace.lg),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 
@@ -585,15 +588,15 @@ private fun SecondaryAction(
 ) {
     Box(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
+            .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(CdsRadius.xxl))
             .emilTap(enabled = enabled, onTap = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = CdsSpace.md),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            fontSize = 14.sp,
+            fontSize = CdsType.body,
             fontWeight = FontWeight.Medium,
             color = UJingInk.copy(alpha = if (enabled) 1f else 0.4f),
         )
@@ -606,18 +609,18 @@ private fun EmptyOrderState(onExplore: () -> Unit) {
         Modifier.fillMaxWidth().padding(top = 90.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("这台机器上没有在跑的订单", fontSize = 14.sp, color = InkMid)
-        Spacer(Modifier.height(6.dp))
-        Text("回洗衣房挑一台空闲机器下单", fontSize = 12.sp, color = InkGray)
-        Spacer(Modifier.height(18.dp))
+        Text("这台机器上没有在跑的订单", fontSize = CdsType.body, color = InkMid)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text("回洗衣房挑一台空闲机器下单", fontSize = CdsType.bodySm, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.lg))
         Box(
             Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
+                .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(CdsRadius.xl))
                 .emilTap(onTap = onExplore)
-                .padding(horizontal = 22.dp, vertical = 11.dp),
+                .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
         ) {
-            Text("返回洗衣房", fontSize = 13.sp, color = UJingInk, fontWeight = FontWeight.Medium)
+            Text("返回洗衣房", fontSize = CdsType.body, color = UJingInk, fontWeight = FontWeight.Medium)
         }
     }
 }

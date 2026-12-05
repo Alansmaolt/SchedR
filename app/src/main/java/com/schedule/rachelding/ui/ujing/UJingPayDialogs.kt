@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,30 +81,30 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
             Modifier
                 .fillMaxWidth(0.9f)
                 .wrapContentHeight()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-                .padding(18.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("充值", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                Spacer(Modifier.width(6.dp))
+                Text("充值", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     "店铺小票",
-                    fontSize = 10.sp, color = UJingInk,
+                    fontSize = CdsType.caption, color = UJingInk,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(CdsRadius.md))
                         .background(UJingSoft)
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                        .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (s.balanceFen >= 0) "当前 ￥%.2f".format(s.balanceFen / 100.0) else "当前 --",
-                    fontSize = 11.sp, color = InkMid,
+                    fontSize = CdsType.caption, color = InkMid,
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             if (s.rechargeBusy && s.rechargeItems.isEmpty()) {
                 Row(
@@ -110,25 +113,25 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = UJingInk)
-                    Spacer(Modifier.width(8.dp))
-                    Text("正在获取档位…", fontSize = 12.sp, color = InkGray)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Text("正在获取档位…", fontSize = CdsType.bodySm, color = InkGray)
                 }
             } else {
-                Text("选择面额", fontSize = 11.sp, color = InkGray, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
+                Text("选择面额", fontSize = CdsType.caption, color = InkGray, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(CdsSpace.sm))
                 // 3 列网格，档位来自服务端
                 val rows = s.rechargeItems.chunked(3)
                 rows.forEach { row ->
                     Row(
-                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Modifier.fillMaxWidth().padding(bottom = CdsSpace.sm),
+                        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                     ) {
                         row.forEach { item ->
                             val on = item.id == s.rechargeItemId
                             Column(
                                 Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.xl))
                                     .background(
                                         when {
                                             on -> UJingFill
@@ -137,18 +140,18 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                                         }
                                     )
                                     .clickable { model.selectRechargeItem(item.id) }
-                                    .padding(vertical = 11.dp),
+                                    .padding(vertical = CdsSpace.md),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
                                     "￥${item.yuan}",
-                                    fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                                    fontSize = CdsType.title, fontWeight = FontWeight.Bold,
                                     color = if (on) Color.White else InkDark,
                                 )
                                 if (item.giftFen > 0) {
                                     Text(
                                         "赠 %.2f".format(item.giftFen / 100.0),
-                                        fontSize = 9.sp,
+                                        fontSize = CdsType.caption,
                                         color = if (on) Color.White.copy(alpha = 0.85f) else UJingInk,
                                     )
                                 }
@@ -159,109 +162,109 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
-                Text("支付方式", fontSize = 11.sp, color = InkGray, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("支付方式", fontSize = CdsType.caption, color = InkGray, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(CdsSpace.sm))
                 // 只有支付宝一个渠道，直接做成静态说明，不再给单选控件
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(UJingSoft)
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "支付宝",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.SemiBold,
                         color = UJingInk,
                     )
                     Spacer(Modifier.weight(1f))
-                    Text("点击下方按钮唤起支付宝", fontSize = 10.sp, color = InkMid)
+                    Text("点击下方按钮唤起支付宝", fontSize = CdsType.caption, color = InkMid)
                 }
             }
 
             s.rechargeMessage?.let { msg ->
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(UJingSoft)
-                        .padding(10.dp),
+                        .padding(CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Outlined.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(msg, fontSize = 11.sp, color = InkDark)
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    Text(msg, fontSize = CdsType.caption, color = InkDark)
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             // ── 账单：只显示充值记录 ──
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("充值账单", fontSize = 11.sp, color = InkGray, fontWeight = FontWeight.Medium)
+                Text("充值账单", fontSize = CdsType.caption, color = InkGray, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.weight(1f))
                 Text(
                     "刷新",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = UJingInk,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(CdsRadius.md))
                         .clickable { model.loadBills() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             when {
                 s.billsBusy && s.bills.isEmpty() -> Row(
-                    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    Modifier.fillMaxWidth().padding(vertical = CdsSpace.md),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = UJingInk)
-                    Spacer(Modifier.width(8.dp))
-                    Text("加载中…", fontSize = 11.sp, color = InkGray)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Text("加载中…", fontSize = CdsType.caption, color = InkGray)
                 }
                 s.billsLoaded && s.bills.isEmpty() -> Text(
                     "暂无充值记录",
-                    fontSize = 11.sp, color = InkGray,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    fontSize = CdsType.caption, color = InkGray,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = CdsSpace.md),
                     textAlign = TextAlign.Center,
                 )
                 else -> Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (IsDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8F8FB))
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = CdsSpace.xs)
                         // 最多展示最近 5 条，避免弹窗过高
                         .heightIn(max = 190.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
                     s.bills.take(5).forEach { bill ->
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     bill.channelName.ifBlank { "店铺小票" },
-                                    fontSize = 12.sp, color = InkDark, maxLines = 1,
+                                    fontSize = CdsType.bodySm, color = InkDark, maxLines = 1,
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text(bill.timeText, fontSize = 10.sp, color = InkGray)
+                                Spacer(Modifier.height(CdsSpace.hairline))
+                                Text(bill.timeText, fontSize = CdsType.caption, color = InkGray)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     "+${bill.amountText}",
-                                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = UJingInk,
+                                    fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = UJingInk,
                                 )
                                 if (bill.giftFen > 0) {
                                     Text(
                                         "赠 ${fenToYuan(bill.giftFen)}",
-                                        fontSize = 9.sp, color = InkGray,
+                                        fontSize = CdsType.caption, color = InkGray,
                                     )
                                 }
                             }
@@ -270,42 +273,42 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(CdsSpace.lg))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (IsDark) Color.White.copy(alpha = 0.07f) else Color(0xFFF1F1F5))
                         .clickable { model.closeRecharge() }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = CdsSpace.md),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("关闭", fontSize = 13.sp, color = InkMid)
+                    Text("关闭", fontSize = CdsType.body, color = InkMid)
                 }
                 Box(
                     Modifier
                         .weight(1.4f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(UJingFill)
                         .clickable(enabled = !s.rechargeBusy && s.rechargeItemId != 0) {
                             model.buyRecharge()
                             // 下单后由 LaunchedEffect 接管拉起，见下方 payLauncher
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = CdsSpace.md),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (s.rechargeBusy) {
                         CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color.White)
                     } else {
-                        Text("立即支付", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("立即支付", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = Color.White)
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 "小票到账后可直接用于饮水、洗浴、吹风、洗衣，按实际用量扣费。",
-                fontSize = 10.sp, color = InkGray, textAlign = TextAlign.Center,
+                fontSize = CdsType.caption, color = InkGray, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -323,7 +326,7 @@ private fun androidx.compose.foundation.layout.RowScope.PayChannelChip(
     Box(
         Modifier
             .weight(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(
                 when {
                     on -> UJingSoft
@@ -332,12 +335,12 @@ private fun androidx.compose.foundation.layout.RowScope.PayChannelChip(
                 }
             )
             .clickable { model.selectPayChannel(channel) }
-            .padding(vertical = 10.dp),
+            .padding(vertical = CdsSpace.sm),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
             color = if (on) UJingInk else InkMid,
         )
@@ -361,69 +364,69 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
             Modifier
                 .fillMaxWidth(0.88f)
                 .wrapContentHeight()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-                .padding(18.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Air, null, tint = UJingInk, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     "${unit?.name ?: "吹风机"} · 选择时长",
-                    fontSize = 15.sp, fontWeight = FontWeight.Bold, color = InkDark,
+                    fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             if (s.dryerModelsBusy) {
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    Modifier.fillMaxWidth().padding(vertical = CdsSpace.lg),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = UJingInk)
-                    Spacer(Modifier.width(8.dp))
-                    Text("正在获取档位…", fontSize = 12.sp, color = InkGray)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Text("正在获取档位…", fontSize = CdsType.bodySm, color = InkGray)
                 }
             } else if (s.dryerModels.isEmpty()) {
-                Text("该设备暂无可用档位", fontSize = 12.sp, color = InkGray)
-                Spacer(Modifier.height(12.dp))
+                Text("该设备暂无可用档位", fontSize = CdsType.bodySm, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.md))
             } else {
                 s.dryerModels.forEach { m ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 8.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(bottom = CdsSpace.sm)
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillRaised)
                             .clickable(enabled = !s.dryerBusy) { model.startDryer(unit ?: return@clickable, m) }
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(m.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-                            Text("${m.minutes} 分钟", fontSize = 10.sp, color = InkGray)
+                            Text(m.name, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+                            Text("${m.minutes} 分钟", fontSize = CdsType.caption, color = InkGray)
                         }
                         Text(
                             "￥%.2f".format(m.priceYuan),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = UJingInk,
+                            fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = UJingInk,
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (IsDark) Color.White.copy(alpha = 0.07f) else Color(0xFFF1F1F5))
                     .clickable { model.dismissDryerModels() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("取消", fontSize = 13.sp, color = InkMid)
+                Text("取消", fontSize = CdsType.body, color = InkMid)
             }
         }
     }

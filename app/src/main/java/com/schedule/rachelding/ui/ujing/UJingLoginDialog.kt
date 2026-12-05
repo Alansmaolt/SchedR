@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,78 +72,78 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-                .padding(22.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.xl),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(UJingSoft),
+                    Modifier.size(44.dp).clip(RoundedCornerShape(CdsRadius.xl)).background(UJingSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Outlined.PhoneAndroid, null, tint = UJingInk, modifier = Modifier.size(22.dp))
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text("登录 U净", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.md))
+            Text("登录 U净", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "使用 U净 手机号登录，用于取水、洗浴、吹风与洗衣",
-                fontSize = 12.sp, lineHeight = 18.sp, color = InkMid,
+                fontSize = CdsType.bodySm, lineHeight = 18.sp, color = InkMid,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             // 手机号
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
             ) {
-                if (s.loginPhone.isEmpty()) Text("手机号", fontSize = 15.sp, color = InkGray)
+                if (s.loginPhone.isEmpty()) Text("手机号", fontSize = CdsType.title, color = InkGray)
                 BasicTextField(
                     value = s.loginPhone,
                     onValueChange = model::setLoginPhone,
                     singleLine = true,
                     enabled = !s.loginBusy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    textStyle = TextStyle(fontSize = 16.sp, color = InkDark),
+                    textStyle = TextStyle(fontSize = CdsType.title, color = InkDark),
                     cursorBrush = SolidColor(UJingInk),
                     modifier = Modifier.fillMaxWidth().focusRequester(phoneFocus),
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // 验证码 + 发送按钮
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
                 ) {
-                    if (s.loginCaptcha.isEmpty()) Text("短信验证码", fontSize = 15.sp, color = InkGray)
+                    if (s.loginCaptcha.isEmpty()) Text("短信验证码", fontSize = CdsType.title, color = InkGray)
                     BasicTextField(
                         value = s.loginCaptcha,
                         onValueChange = model::setLoginCaptcha,
                         singleLine = true,
                         enabled = !s.loginBusy,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(fontSize = 16.sp, color = InkDark, letterSpacing = 2.sp),
+                        textStyle = TextStyle(fontSize = CdsType.title, color = InkDark, letterSpacing = 2.sp),
                         cursorBrush = SolidColor(UJingInk),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(
                     Modifier
                         .width(96.dp)
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(
                             if (s.captchaCountdown > 0 || s.loginBusy) InkGray.copy(alpha = 0.15f) else UJingSoft
                         )
@@ -152,7 +155,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                 ) {
                     Text(
                         if (s.captchaCountdown > 0) "${s.captchaCountdown}s" else "获取验证码",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = if (s.captchaCountdown > 0) InkGray else UJingInk,
                     )
@@ -161,8 +164,8 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
 
             // 错误提示
             if (s.loginError != null) {
-                Spacer(Modifier.height(10.dp))
-                Text(s.loginError, fontSize = 12.sp, lineHeight = 18.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                Spacer(Modifier.height(CdsSpace.sm))
+                Text(s.loginError, fontSize = CdsType.bodySm, lineHeight = 18.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
             }
 
             Spacer(Modifier.height(20.dp))
@@ -174,7 +177,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                 onClick = model::doLogin,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             Row(
                 Modifier.fillMaxWidth(),
@@ -182,21 +185,21 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
             ) {
                 Text(
                     "收不到短信？用语音验证码",
-                    fontSize = 11.sp, color = UJingInk,
+                    fontSize = CdsType.caption, color = UJingInk,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable(enabled = s.captchaCountdown == 0 && !s.loginBusy) {
                             model.sendCaptcha(voice = true)
                         }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = CdsSpace.xs),
                 )
                 Text(
                     "取消",
-                    fontSize = 12.sp, color = InkMid,
+                    fontSize = CdsType.bodySm, color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable(enabled = !s.loginBusy) { model.closeLogin() }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = CdsSpace.xs),
                 )
             }
         }

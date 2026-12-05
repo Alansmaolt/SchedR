@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.seat
 
 import androidx.compose.animation.core.LinearEasing
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -86,22 +90,22 @@ fun MyReservePage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .emilTap(onTap = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 "我的预约",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
@@ -119,8 +123,8 @@ fun MyReservePage(
             )
             Box(
                 Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .emilTap(enabled = !busy, onTap = onRefresh),
                 contentAlignment = Alignment.Center,
             ) {
@@ -147,15 +151,15 @@ fun MyReservePage(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("还没有预约记录", fontSize = 14.sp, color = InkMid)
-                    Spacer(Modifier.height(6.dp))
-                    Text("每天 22:00 之后开放次日预约", fontSize = 12.sp, color = InkGray)
+                    Text("还没有预约记录", fontSize = CdsType.body, color = InkMid)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text("每天 22:00 之后开放次日预约", fontSize = CdsType.bodySm, color = InkGray)
                 }
             }
             else -> LazyColumn(
                 // 列表吃满剩余高度；底部多留 96dp 给悬浮玻璃底栏，最后一张卡能滑到它上面
-                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = CdsLayout.gutter),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
                 itemsIndexed(list, key = { _, r -> r.id }) { index, r ->
@@ -175,7 +179,7 @@ fun MyReservePage(
                     )
                 }
                 if (message != null) {
-                    item { Text(message, fontSize = 12.sp, color = InkMid) }
+                    item { Text(message, fontSize = CdsType.bodySm, color = InkMid) }
                 }
             }
         }
@@ -197,23 +201,23 @@ private fun ReserveCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, Hairline, RoundedCornerShape(16.dp))
-            .padding(14.dp),
+            .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
                     "${r.seatNum} 号座位",
-                    fontSize = 18.sp,
+                    fontSize = CdsType.titleLg,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(r.room, fontSize = 12.sp, color = InkMid)
-                Spacer(Modifier.height(2.dp))
-                Text("${t(r.startMs)} - ${t(r.endMs)}", fontSize = 12.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text(r.room, fontSize = CdsType.bodySm, color = InkMid)
+                Spacer(Modifier.height(CdsSpace.hairline))
+                Text("${t(r.startMs)} - ${t(r.endMs)}", fontSize = CdsType.bodySm, color = InkGray)
             }
             // 状态 8 官方 getStatusName 里没定义，实测就是违约（4 也是违约），
             // 两种一律标红：字红 + 浅红底，扫一眼就能挑出来
@@ -221,7 +225,7 @@ private fun ReserveCard(
             val live = r.status == 0 || r.status == 9 || r.status == 1 || r.status == 3
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .background(
                         when {
                             violation -> com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft
@@ -229,11 +233,11 @@ private fun ReserveCard(
                             else -> Color.Transparent
                         }
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             ) {
                 Text(
                     r.statusText,
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = if (violation) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
                         violation -> com.schedule.rachelding.ui.theme.cds.CdsRole.danger
@@ -260,19 +264,19 @@ private fun ReserveCard(
             else -> emptyList()
         }
         if (actions.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(CdsSpace.md))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 actions.forEach { (label, act) ->
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .background(BrandGreen.copy(alpha = if (busy) 0.4f else 1f))
                             .emilTap(enabled = !busy, onTap = act)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     ) {
                         Text(
                             label,
-                            fontSize = 12.sp,
+                            fontSize = CdsType.bodySm,
                             fontWeight = FontWeight.Medium,
                             color = Color.White,
                         )

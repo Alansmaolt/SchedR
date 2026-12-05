@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.power
 
 import androidx.compose.foundation.Canvas
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -127,15 +131,15 @@ fun PowerTrendCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (compact) 20.dp else 24.dp))
+            .clip(RoundedCornerShape(if (compact) CdsRadius.xxl else CdsRadius.composer))
             .background(CardWhite)
             .padding(
-                horizontal = if (compact) 18.dp else 22.dp,
-                vertical = if (compact) 15.dp else 20.dp,
+                horizontal = if (compact) CdsLayout.cardPadding else CdsLayout.cardPaddingLg,
+                vertical = if (compact) CdsSpace.md else CdsLayout.cardPaddingLg,
             ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontSize = 12.sp, color = InkGray, modifier = Modifier.weight(1f))
+            Text(label, fontSize = CdsType.bodySm, color = InkGray, modifier = Modifier.weight(1f))
             if (trailing != null) trailing()
             else if (balanceText == null) DaysLeftChip(daysLeft)
         }
@@ -156,7 +160,7 @@ fun PowerTrendCard(
                 )
                 Text(
                     unit,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkGray,
                     modifier = Modifier.padding(start = 4.dp, bottom = if (compact) 3.dp else 5.dp),
                 )
@@ -178,7 +182,7 @@ fun PowerTrendCard(
         )
 
         if (points.size >= 2) {
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -195,7 +199,7 @@ fun PowerTrendCard(
                 if (footerNote.isNotBlank()) {
                     Text(
                         footerNote,
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = if (hasLow) PowerDanger else InkGray,
                     )
                 } else {
@@ -204,7 +208,7 @@ fun PowerTrendCard(
                 daily?.let {
                     Text(
                         "日均 ${fmtValue(it, if (decimals >= 2) 2 else 1)} $unit",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
@@ -224,10 +228,10 @@ private fun DaysLeftChip(days: Double?) {
     }
     Text(
         text,
-        fontSize = 10.sp,
+        fontSize = CdsType.caption,
         color = if (tight) PowerDanger else InkMid,
         modifier = Modifier
-            .clip(RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(CdsRadius.md))
             .background(if (tight) PowerDanger.copy(alpha = 0.10f) else Color.Transparent)
             .padding(horizontal = if (tight) 7.dp else 0.dp, vertical = 3.dp),
     )
@@ -279,7 +283,7 @@ private fun TrendChart(
     ) {
         if (points.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("再刷新几天，这里会长出曲线", fontSize = 10.sp, color = gray)
+                Text("再刷新几天，这里会长出曲线", fontSize = CdsType.caption, color = gray)
             }
         } else {
             Canvas(
@@ -467,13 +471,13 @@ private fun TrendChart(
     }
 
     if (!compact) {
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(fmtDay.format(Date(winStart)), fontSize = 10.sp, color = gray)
-            Text(fmtDay.format(Date(winEnd - DAY_MS)), fontSize = 10.sp, color = gray)
+            Text(fmtDay.format(Date(winStart)), fontSize = CdsType.caption, color = gray)
+            Text(fmtDay.format(Date(winEnd - DAY_MS)), fontSize = CdsType.caption, color = gray)
         }
     }
 }

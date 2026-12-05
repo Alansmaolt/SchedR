@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,7 +85,7 @@ fun CourseActionSheet(
         containerColor = if (IsDark) Color(0xFF16161A) else Color(0xFFF7F7F9),
     ) {
         SyncSystemBarIcons()
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = CdsLayout.gutter)) {
             // ── 课程概要：删之前先让人看清是谁
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -90,16 +94,16 @@ fun CourseActionSheet(
                         .clip(CircleShape)
                         .background(pal.dot)
                 )
-                Spacer(Modifier.width(9.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
                     Text(
                         course.name.ifBlank { "未命名课程" },
-                        fontSize = 16.sp,
+                        fontSize = CdsType.title,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
                         maxLines = 2,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         buildString {
                             append("周${"一二三四五六日".getOrElse(course.dayOfWeek - 1) { '?' }}")
@@ -111,16 +115,16 @@ fun CourseActionSheet(
                                 append(" · ${course.weeks.size}周")
                             }
                         },
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         color = InkMid,
                     )
                     if (course.place.isNotBlank() || course.teacher.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(CdsSpace.hairline))
                         Text(
                             listOf(course.place, course.teacher)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
-                            fontSize = 12.sp,
+                            fontSize = CdsType.bodySm,
                             color = InkGray,
                             maxLines = 1,
                         )
@@ -128,7 +132,7 @@ fun CourseActionSheet(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             // ── 操作项
             ActionRow(
@@ -137,7 +141,7 @@ fun CourseActionSheet(
                 bg = cardBg,
             ) { onViewDetail() }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // 调课 / 停课：长按课表格子就能直接改，不用先进详情页再找入口。
             // 这是「对着某个格子想改它」最自然的路径 —— 长按就是要动这个格子。
@@ -152,7 +156,7 @@ fun CourseActionSheet(
                 bg = cardBg,
             ) { onAdjust() }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             if (deletable) {
                 ActionRow(
@@ -172,25 +176,25 @@ fun CourseActionSheet(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(cardBg)
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                 ) {
                     Text(
                         "这门课来自教务同步，删除后下次同步仍会出现；如需隐藏，可在「我的 → 隐藏课程」里处理。",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         lineHeight = 18.sp,
                         color = InkGray,
                     )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = CdsSpace.sm),
             ) {
-                Text("取消", color = InkMid, fontSize = 13.sp)
+                Text("取消", color = InkMid, fontSize = CdsType.body)
             }
         }
     }
@@ -198,11 +202,11 @@ fun CourseActionSheet(
     if (confirmDelete) {
         AppAlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除这门课程？", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            title = { Text("删除这门课程？", fontSize = CdsType.title, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "「${course.name}」将从课表中移除，此操作无法撤销。",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     lineHeight = 19.sp,
                 )
             },
@@ -234,14 +238,14 @@ private fun ActionRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(bg)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
         icon()
-        Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = textColor)
+        Text(text, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = textColor)
     }
 }

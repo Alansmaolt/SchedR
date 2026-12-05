@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.ujing
 
 import com.schedule.rachelding.ui.theme.Hairline
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -99,40 +102,40 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.WaterDrop, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             // 设备槽由扫码绑定，不再写死楼栋与机器
-            Text("饮水机", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Text("饮水机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Spacer(Modifier.weight(1f))
             UJingScanChip("扫码绑定") { model.requestScan(UJingTab.Water) }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         // 两格，空着就等扫码绑定；长按已绑的格子解除绑定
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             s.waterSlots.take(2).forEach { slot ->
                 if (slot.cd.isBlank()) {
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
                             .clickable { model.requestScan(UJingTab.Water) }
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = CdsSpace.md),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
                             Icons.Outlined.QrCodeScanner, null,
                             tint = UJingInk, modifier = Modifier.size(18.dp),
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text("扫码绑定", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = UJingInk)
-                        Text("扫码后绑定到这一格", fontSize = 10.sp, color = InkGray)
+                        Spacer(Modifier.height(CdsSpace.xs))
+                        Text("扫码绑定", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = UJingInk)
+                        Text("扫码后绑定到这一格", fontSize = CdsType.caption, color = InkGray)
                     }
                 } else {
                     val selected = slot.cd == s.waterSelectedCd
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(
                                 if (selected) UJingSoft
                                 else if (IsDark) Color.White.copy(alpha = 0.05f)
@@ -144,31 +147,31 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                                     onLongPress = { editingSlot = slot },
                                 )
                             }
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = CdsSpace.md),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            slot.label, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                            slot.label, fontSize = CdsType.title, fontWeight = FontWeight.Bold,
                             color = if (selected) UJingInk else InkDark,
                         )
-                        Spacer(Modifier.height(3.dp))
-                        Text(slot.cd.takeLast(4), fontSize = 10.sp, color = InkGray)
+                        Spacer(Modifier.height(CdsSpace.hairline))
+                        Text(slot.cd.takeLast(4), fontSize = CdsType.caption, color = InkGray)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("长按已绑定的格子可以解绑", fontSize = 10.sp, color = InkGray)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text("长按已绑定的格子可以解绑", fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.md))
         UJingPrimaryButton(
             text = if (s.waterBusy) "正在启动…" else "启动取水",
             busy = s.waterBusy,
             onClick = { model.startWater() },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "启动后接水即可，费用按实际取水量结算",
-            fontSize = 11.sp, color = InkGray,
+            fontSize = CdsType.caption, color = InkGray,
         )
     }
 
@@ -188,7 +191,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                         supportingText = { Text("默认是设备编号，改成「楼下凉水」这种更好认") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                     WaterSlotMenuRow(
                         title = "和另一格换位置",
                         subtitle = if (boundCount >= 2) "两个格子左右对调" else "先绑两台才有得换",
@@ -220,32 +223,32 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
     }
 
     if (s.waterStatusText.isNotBlank()) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         UJingCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(7.dp))
-                Text(s.waterStatusText, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
+                Spacer(Modifier.width(CdsSpace.sm))
+                Text(s.waterStatusText, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
             }
             if (s.waterResultText.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(s.waterResultText, fontSize = 12.sp, color = InkMid)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text(s.waterResultText, fontSize = CdsType.bodySm, color = InkMid)
             }
             if (s.waterTiming.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 // 取水链路各段耗时：慢的时候一眼看出是切主体/下单/还是平台没回状态
-                Text(s.waterTiming, fontSize = 10.sp, color = InkGray)
+                Text(s.waterTiming, fontSize = CdsType.caption, color = InkGray)
             }
             if (s.waterOrderId.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text("订单号 ${s.waterOrderId}", fontSize = 10.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("订单号 ${s.waterOrderId}", fontSize = CdsType.caption, color = InkGray)
             }
         }
     }
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(CdsSpace.md))
     UJingHint("启动后直接接水即可，无需在设备上刷卡，也无需选择水温。")
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
     UJingOrdersEntry(UJingTab.Water) { model.openOrders(UJingTab.Water) }
     UJingMessage(s.message)
 }
@@ -280,17 +283,17 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(CdsRadius.panel))
                                 .clickable {
                                     showPlaces = false
                                     model.selectShowerPlace(place.id)
                                 }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 place.name,
-                                fontSize = 14.sp,
+                                fontSize = CdsType.body,
                                 color = if (place.id == s.shower.storeId) UJingInk else InkDark,
                                 fontWeight = if (place.id == s.shower.storeId) FontWeight.Medium else FontWeight.Normal,
                                 modifier = Modifier.weight(1f),
@@ -299,7 +302,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                                 if (place.free >= 0) {
                                     "空闲 ${place.free}" + if (place.total > 0) " / 共 ${place.total}" else ""
                                 } else "",
-                                fontSize = 12.sp, color = InkGray,
+                                fontSize = CdsType.bodySm, color = InkGray,
                             )
                         }
                     }
@@ -315,37 +318,37 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Shower, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 if (sh.active) "洗浴进行中" else "未激活",
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                fontSize = CdsType.body, fontWeight = FontWeight.SemiBold,
                 color = if (sh.active) UJingInk else InkDark,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 "剩余 %d:%02d".format(sh.ttlSeconds / 60, sh.ttlSeconds % 60),
-                fontSize = 12.sp, color = InkMid,
+                fontSize = CdsType.bodySm, color = InkMid,
             )
         }
         // 浴室：官方 App 这里是「浴室列表」，我们也给一个可切换入口
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("浴室", fontSize = 11.sp, color = InkGray)
-            Spacer(Modifier.width(8.dp))
+            Text("浴室", fontSize = CdsType.caption, color = InkGray)
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 s.shower.storeName.ifBlank { "未选择" },
-                fontSize = 12.sp, fontWeight = FontWeight.Medium, color = InkDark,
+                fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium, color = InkDark,
                 modifier = Modifier.weight(1f), maxLines = 1,
             )
             Text(
                 if (s.showerPlaces.isEmpty()) "刷新" else "切换",
-                fontSize = 12.sp, color = UJingInk,
+                fontSize = CdsType.bodySm, color = UJingInk,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .clickable {
                         if (s.showerPlaces.isEmpty()) model.loadShower() else showPlaces = true
                     }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
         }
 
@@ -360,26 +363,26 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
          * 现在改成常驻，数据未到时用占位符，高度基本稳定。
          */
         val loaded = sh.storeName.isNotBlank() || sh.free + sh.busy + sh.fault > 0
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             UJingStatChip("空闲", if (loaded) sh.free.toString() else "—", UJingInk)
             UJingStatChip("使用中", if (loaded) sh.busy.toString() else "—", InkDark)
             UJingStatChip("故障", if (loaded) sh.fault.toString() else "—", InkGray)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         // 门店名也用固定高度占位，避免加载完成时二次跳动
         Text(
             sh.storeName.ifBlank { if (s.showerBusy) "正在获取门店…" else " " },
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
             maxLines = 1,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         UJingSecondaryButton("刷新状态") { model.loadShower() }
     }
 
     // 用水码
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(CdsSpace.md))
     UJingCard {
         UJingSectionTitle("用水码")
         var input by remember { mutableStateOf("") }
@@ -388,25 +391,25 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             ) {
                 Text(
                     if (sh.code8.isNotBlank()) sh.code8 else "未设置",
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    fontSize = CdsType.title, fontWeight = FontWeight.Bold,
                     color = if (sh.code8.isNotBlank()) InkDark else InkGray,
                     letterSpacing = 3.sp,
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "修改用水码（6 位数字，服务端会自动补齐 8 位）",
-            fontSize = 11.sp, color = InkGray,
+            fontSize = CdsType.caption, color = InkGray,
         )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             UJingCodeField(
                 value = input,
                 onValueChange = { input = it.filter(Char::isDigit).take(6) },
@@ -422,15 +425,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
     }
 
     // 激活控制
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(CdsSpace.md))
     UJingCard {
         UJingSectionTitle(if (sh.active) "已激活" else "激活洗浴")
         if (sh.active) {
             Text(
                 "当前用水码已激活，剩余 %d 分钟".format(sh.ttlSeconds / 60),
-                fontSize = 12.sp, color = InkMid,
+                fontSize = CdsType.bodySm, color = InkMid,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             UJingPrimaryButton("取消激活", busy = s.showerBusy, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
                 model.cancelShower()
             }
@@ -438,37 +441,37 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
             UJingPrimaryButton("激活 2 小时", busy = s.showerBusy) {
                 model.activateShower(2)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 "激活后到浴室输入用水码即可出水；这个学校的机器只认 2 小时一档",
-                fontSize = 11.sp, color = InkGray,
+                fontSize = CdsType.caption, color = InkGray,
             )
         }
     }
 
     // 余额不足时的充值入口。洗浴按小时预扣，余额常见瓶颈就在这里。
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(CdsSpace.md))
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(UJingSoft)
             .clickable { model.openRecharge() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("余额充值", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = UJingInk)
+            Text("余额充值", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = UJingInk)
             Text(
                 if (s.balanceFen >= 0) "当前 ￥%.2f · 扫码支付即时到账".format(s.balanceFen / 100.0)
                 else "扫码支付即时到账",
-                fontSize = 10.sp, color = InkMid,
+                fontSize = CdsType.caption, color = InkMid,
             )
         }
-        Text("去充值", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = UJingInk)
+        Text("去充值", fontSize = CdsType.bodySm, fontWeight = FontWeight.SemiBold, color = UJingInk)
     }
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
     UJingOrdersEntry(UJingTab.Shower) { model.openOrders(UJingTab.Shower) }
 
     UJingMessage(s.message)
@@ -486,7 +489,7 @@ private fun UJingCodeField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         textStyle = androidx.compose.ui.text.TextStyle(
-            fontSize = 16.sp, color = InkDark, letterSpacing = 4.sp,
+            fontSize = CdsType.title, color = InkDark, letterSpacing = 4.sp,
             fontWeight = FontWeight.Medium,
         ),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(UJingInk),
@@ -496,13 +499,13 @@ private fun UJingCodeField(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillFaint)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) {
-                    Text("输入 6 位数字", fontSize = 13.sp, color = InkGray)
+                    Text("输入 6 位数字", fontSize = CdsType.body, color = InkGray)
                 }
                 inner()
             }
@@ -525,18 +528,18 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Air, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
-            Text("吹风机", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text("吹风机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Spacer(Modifier.weight(1f))
             UJingScanChip("扫码") { model.requestScan(UJingTab.Dryer) }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             if (s.dryerHubId.isBlank()) "还没绑定机柜，点上面扫码"
             else "机柜 ${s.dryerHubId.takeLast(6)} · 左右机同一个码",
-            fontSize = 11.sp, color = InkGray,
+            fontSize = CdsType.caption, color = InkGray,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         /*
          * 设备卡必须始终占位，不能「一行文字 → 两个大方块」切换。
@@ -547,7 +550,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
          *
          * 现在加载中和加载完成都用同样布局的占位卡，高度基本不变。
          */
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             val units = if (s.dryers.isEmpty()) {
                 listOf(DryerUnit("", 1, "扫码绑定吹风机", -1, ""))
             } else {
@@ -558,10 +561,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(
                             when {
-                                unit.busy -> if (IsDark) Color(0xFF2E2426) else Color(0xFFFBEDEC)
+                                unit.busy -> com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft
                                 else -> if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle
                             }
                         )
@@ -570,18 +573,18 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                             if (placeholder) model.requestScan(UJingTab.Dryer)
                             else if (unit.idle) model.loadDryerModels(unit)
                         }
-                        .padding(vertical = 16.dp),
+                        .padding(vertical = CdsSpace.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        unit.name, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        unit.name, fontSize = CdsType.title, fontWeight = FontWeight.Bold,
                         color = when {
                             placeholder -> InkGray
                             unit.idle -> UJingInk
                             else -> InkMid
                         },
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         when {
                             placeholder -> if (s.dryerBusy) "获取中…" else "左右机同一个码，扫一次即可"
@@ -595,7 +598,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                             unit.idle -> "空闲 · 点击启动"
                             else -> "不可用"
                         },
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = when {
                             placeholder -> InkGray
                             // 「状态待确认」只是没拿到最新值，不是故障，
@@ -609,7 +612,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         UJingSecondaryButton("刷新设备状态") { model.loadDryers() }
 
         // BLE 现场测试：默认折叠。
@@ -619,24 +622,24 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
         // 收到「设备诊断」折叠区里，需要时再展开。
         val ctx = androidx.compose.ui.platform.LocalContext.current
         var showDiag by remember { mutableStateOf(false) }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .clickable { showDiag = !showDiag }
-                .padding(vertical = 8.dp),
+                .padding(vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "设备诊断",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkMid,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 if (showDiag) "收起" else "展开",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
         }
@@ -644,40 +647,40 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
         if (showDiag) {
         UJingSecondaryButton("扫描附近蓝牙（测试）") { model.scanBleAround(ctx) }
         if (s.bleScanResult.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 s.bleScanResult,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 14.sp,
                 color = InkMid,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
-                    .padding(10.dp),
+                    .padding(CdsSpace.sm),
             )
         }
 
         // 全链路诊断：扫描→连接→握手→取帧→写入
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         UJingSecondaryButton("BLE 全链路诊断") { model.runBleDiagnose(ctx) }
         if (s.bleState.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Text(s.bleState, fontSize = 10.sp, color = UJingInk)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(s.bleState, fontSize = CdsType.caption, color = UJingInk)
         }
         if (s.bleLog.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 s.bleLog,
-                fontSize = 9.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 13.sp,
                 color = InkMid,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 320.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
-                    .padding(10.dp),
+                    .padding(CdsSpace.sm),
             )
         }
 
@@ -687,7 +690,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
         // 查不到状态（status==-1）不触发 —— 那种情况下这条说明纯属误导。
         val stuckUnits = s.dryers.filter { it.stuckBusy && it.status != -1 }
         if (stuckUnits.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             UJingHint(
                 stuckUnits.joinToString("、") { it.name } +
                     " 的状态暂时读不到。机柜状态靠蓝牙实时上报，" +
@@ -698,19 +701,19 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     }
 
     if (s.dryerOrderId.isNotBlank()) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         UJingCard {
             Text(
                 if (s.dryerPayOrderInfo.isNotBlank()) "等待支付" else "订单已创建",
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark,
+                fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark,
             )
-            Spacer(Modifier.height(4.dp))
-            Text("订单号 ${s.dryerOrderId}", fontSize = 11.sp, color = InkGray)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text("订单号 ${s.dryerOrderId}", fontSize = CdsType.caption, color = InkGray)
             Text(
                 if (s.dryerPayOrderInfo.isNotBlank()) "请在支付宝完成付款后返回"
                 else "付款成功后即可启动设备",
-                fontSize = 10.sp, color = InkGray,
-                modifier = Modifier.padding(top = 2.dp),
+                fontSize = CdsType.caption, color = InkGray,
+                modifier = Modifier.padding(top = CdsSpace.hairline),
             )
         }
     }
@@ -727,22 +730,22 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
 
     // 启动过程日志（付款后连 BLE、取指令、写入设备）
     if (s.dryerLaunchLog.isNotBlank()) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             s.dryerLaunchLog,
-            fontSize = 9.sp,
+            fontSize = CdsType.caption,
             lineHeight = 13.sp,
             color = InkMid,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 200.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
-                .padding(10.dp),
+                .padding(CdsSpace.sm),
         )
     }
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
     UJingOrdersEntry(UJingTab.Dryer) { model.openOrders(UJingTab.Dryer) }
 
     UJingMessage(s.message)
@@ -765,16 +768,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
         UJingCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
-                    Text("洗衣进行中", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+                    Text("洗衣进行中", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
                     Text(
                         listOfNotNull(
                             s.washerRunning.storeName.ifBlank { null },
                             s.washerRunning.deviceNo.ifBlank { null },
                             s.washerRunning.workModel.ifBlank { null },
                         ).joinToString(" · "),
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
@@ -782,25 +785,25 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                     if (s.washerRunning.remainTime > 0)
                         "%d:%02d".format(s.washerRunning.remainTime / 60, s.washerRunning.remainTime % 60)
                     else s.washerRunning.statusRemark.ifBlank { "查看" },
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Bold,
                     color = UJingInk,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .background(UJingInk.copy(alpha = 0.10f))
                     .clickable { model.openWasherOrder() }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = CdsSpace.sm),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("查看进度 / 启动 / 取消", fontSize = 12.sp, color = UJingInk)
+                Text("查看进度 / 启动 / 取消", fontSize = CdsType.bodySm, color = UJingInk)
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
     }
 
     // ── 附近洗衣房：官方叫 store，按定位拉 2 公里内的店 ──
@@ -815,24 +818,24 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.LocationOn, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
-            Text("全校洗衣房", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text("全校洗衣房", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Spacer(Modifier.weight(1f))
             if (s.washerStoresBusy) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = UJingInk)
             } else {
                 Text(
                     "刷新",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = UJingInk,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable { refreshNearby() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         if (s.washerStores.isEmpty()) {
             UJingHint(
                 if (s.washerLocating || s.washerStoresBusy) "正在拉取全校洗衣房…"
@@ -844,10 +847,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                 Text(
                     "定位 %.5f, %.5f".format(s.washerLat, s.washerLon) +
                         if (s.washerLocationAccuracyM > 0) " · ±${s.washerLocationAccuracyM.toInt()}m" else "",
-                    fontSize = 9.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray.copy(alpha = 0.75f),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
             }
 
             // 定位质量提示：精度差 / 点太旧 / 只给了「大致位置」都直说
@@ -863,24 +866,24 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                             append("，可能不准；到窗边点「刷新」再试")
                         }
                     },
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     lineHeight = 14.sp,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
             }
             // 楼栋筛选：店名前两个字就是楼栋（东苑 / 西苑 / 南苑 …）
             val blocks = s.washerStores.map { it.name.take(2) }.filter { it.isNotBlank() }.distinct()
             if (blocks.size > 1) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
                 ) {
                     listOf("全部" to "").plus(blocks.map { it to it }).forEach { (label, key) ->
                         val on = (s.washerStoreFilter.isEmpty() && key.isEmpty()) || s.washerStoreFilter == key
                         Text(
                             label,
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             color = if (on) Color.White else InkMid,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -891,11 +894,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                                     RoundedCornerShape(50),
                                 )
                                 .clickable { model.setWasherStoreFilter(key) }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
             }
             val favStores = s.washerStores.filter { it.id in s.washerFavs }
             // 距离可能不准（室内定位），所以普通列表按店名排序：
@@ -923,13 +926,13 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                 model.toggleWasherFav(id)
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 if (favStores.isNotEmpty()) {
                     Text(
                         "收藏",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
-                        modifier = Modifier.padding(start = 2.dp),
+                        modifier = Modifier.padding(start = CdsSpace.hairline),
                     )
                     favStores.forEach { st ->
                         WasherStoreRow(
@@ -946,7 +949,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                             model.openWasherStore(st)
                         }
                     }
-                    if (otherStores.isNotEmpty()) Spacer(Modifier.height(2.dp))
+                    if (otherStores.isNotEmpty()) Spacer(Modifier.height(CdsSpace.hairline))
                 }
 
                 // 折叠时不渲染其它店（只留上面的收藏）；
@@ -954,9 +957,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                 if (!s.washerStoresExpanded && favStores.isEmpty() && otherStores.isNotEmpty()) {
                     Text(
                         "长按洗衣房可收藏，收藏的会一直留在这",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
-                        modifier = Modifier.padding(start = 2.dp, top = 2.dp),
+                        modifier = Modifier.padding(start = CdsSpace.hairline, top = CdsSpace.hairline),
                     )
                 }
 
@@ -969,7 +972,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                         animationSpec = tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durFast),
                     ) + fadeOut(tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durFast)),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                         otherStores.forEach { st ->
                             WasherStoreRow(
                                 st = st, fav = false, showDistance = s.washerLat != 0.0,
@@ -992,13 +995,13 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                     Text(
                         if (s.washerStoresExpanded) "收起"
                         else "展开全部 ${otherStores.size} 家",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = UJingInk,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .clickable { model.toggleWasherStoresExpanded() }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = CdsSpace.sm),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
@@ -1006,16 +1009,16 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .clickable(enabled = !s.washerStoresLoadingMore) {
                                 model.loadCampusStores(force = true)
                             }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = CdsSpace.sm),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             if (s.washerStoresLoadingMore) "加载中…" else "加载更多",
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             color = UJingInk,
                         )
                     }
@@ -1024,50 +1027,50 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
         }
     }
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
 
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(7.dp))
-            Text("洗衣机", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text("洗衣机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             if (s.washerDeviceId.isBlank()) "扫描洗衣机上的二维码开始"
             else "设备 ${s.washerDeviceId}",
-            fontSize = 12.sp, color = if (s.washerDeviceId.isBlank()) InkGray else InkMid,
+            fontSize = CdsType.bodySm, color = if (s.washerDeviceId.isBlank()) InkGray else InkMid,
         )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             Box(Modifier.weight(1f)) {
                 UJingOldStyleScanButton("扫描洗衣机二维码") { model.requestScan(UJingTab.Washer) }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         UJingHint("洗衣机需扫描机身二维码；扫码后选择套餐并下单，再到机器上确认启动。")
 
         if (s.washerDeviceId.isNotBlank() && s.washerPrograms.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             UJingSectionTitle("选择套餐")
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 s.washerPrograms.forEach { p ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
                             .clickable(enabled = !s.washerBusy) { model.startWasher(p) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                            Text("${p.minutes} 分钟", fontSize = 10.sp, color = InkGray)
+                            Text(p.name, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                            Text("${p.minutes} 分钟", fontSize = CdsType.caption, color = InkGray)
                         }
                         Text(
                             "￥%.2f".format(p.basePriceFen / 100.0),
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold, color = UJingInk,
+                            fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = UJingInk,
                         )
                     }
                 }
@@ -1076,15 +1079,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
     }
 
     if (s.washerOrderId.isNotBlank()) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         UJingCard {
-            Text("已下单", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
-            Text("订单号 ${s.washerOrderId}", fontSize = 11.sp, color = InkGray)
+            Text("已下单", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text("订单号 ${s.washerOrderId}", fontSize = CdsType.caption, color = InkGray)
         }
     }
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
     UJingOrdersEntry(UJingTab.Washer) { model.openOrders(UJingTab.Washer) }
 
     UJingMessage(s.message)
@@ -1128,38 +1131,38 @@ private fun WasherStoreRow(
                 scaleX = sc
                 scaleY = sc
             }
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (fav) {
-                    Text("★", fontSize = 10.sp, color = Color(0xFFE0A02E))
-                    Spacer(Modifier.width(4.dp))
+                    Text("★", fontSize = CdsType.caption, color = Color(0xFFE0A02E))
+                    Spacer(Modifier.width(CdsSpace.xs))
                 }
                 Text(
                     st.name,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = InkDark,
                     maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(st.campus, fontSize = 10.sp, color = InkGray, maxLines = 1)
+                Text(st.campus, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
                 st.tags.forEach { t -> StoreTagChip(t) }
             }
         }
         if (showDistance) {
-            Spacer(Modifier.width(8.dp))
-            Text("${"%.2f".format(st.distanceKm)}km", fontSize = 11.sp, color = InkGray)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text("${"%.2f".format(st.distanceKm)}km", fontSize = CdsType.caption, color = InkGray)
         }
         // 盯这家：空出机器就通知（前台服务，最多 2 小时）
         Box(
@@ -1186,12 +1189,12 @@ private fun StoreTagChip(t: WasherStoreTag) {
     val ink = if (t.idle > 0) UJingInk else InkGray
     Text(
         "${t.name} ${t.idle}/${t.total}",
-        fontSize = 9.sp,
+        fontSize = CdsType.caption,
         color = ink,
         maxLines = 1,
         modifier = Modifier
-            .border(0.5.dp, ink.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .border(0.5.dp, ink.copy(alpha = 0.45f), RoundedCornerShape(CdsRadius.sm))
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
     )
 }
 
@@ -1208,11 +1211,11 @@ private fun WaterSlotMenuRow(
         Modifier
             .fillMaxWidth()
             .emilTap(enabled = enabled, onTap = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = CdsSpace.sm),
     ) {
         Text(
             title,
-            fontSize = 14.sp,
+            fontSize = CdsType.body,
             fontWeight = FontWeight.Medium,
             color = when {
                 !enabled -> InkGray
@@ -1220,7 +1223,7 @@ private fun WaterSlotMenuRow(
                 else -> InkDark
             },
         )
-        Spacer(Modifier.height(2.dp))
-        Text(subtitle, fontSize = 11.sp, color = InkGray, lineHeight = 15.sp)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(subtitle, fontSize = CdsType.caption, color = InkGray, lineHeight = 15.sp)
     }
 }

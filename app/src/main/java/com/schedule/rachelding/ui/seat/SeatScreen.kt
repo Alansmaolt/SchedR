@@ -3,6 +3,10 @@
 package com.schedule.rachelding.ui.seat
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -351,22 +355,22 @@ fun SeatScreen(onBack: () -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .clickable { if (room != null) room = null else onBack() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 if (room == null) "座位预约" else (room?.name ?: ""),
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
@@ -375,31 +379,31 @@ fun SeatScreen(onBack: () -> Unit) {
             if (room != null) {
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(CardWhite)
-                        .border(0.5.dp, Hairline, RoundedCornerShape(10.dp))
-                        .padding(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.panel))
+                        .padding(CdsSpace.hairline),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.hairline),
                 ) {
                     DayChip("今天", dayIndex == 0) { dayIndex = 0 }
                     DayChip("明天", dayIndex == 1) { dayIndex = 1 }
                 }
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             if (room == null) {
                 Text(
                     "我的预约",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = BrandGreen,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             indication = null,
                         ) { showMine = true; mineMsg = null; loadMine() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 // 刷新是有过程的：loading 期间图标一直转，点下去立刻有反馈，
                 // 不是点了跟没点一样
                 val spin = rememberInfiniteTransition(label = "roomsRefresh")
@@ -415,7 +419,7 @@ fun SeatScreen(onBack: () -> Unit) {
                 Box(
                     Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .seatTap { loadRooms() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -433,7 +437,7 @@ fun SeatScreen(onBack: () -> Unit) {
 
 
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         when {
             loading && rooms.isEmpty() -> CenterBox {
@@ -441,16 +445,16 @@ fun SeatScreen(onBack: () -> Unit) {
             }
             error != null && rooms.isEmpty() -> CenterBox {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error!!, fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
-                    Spacer(Modifier.height(10.dp))
+                    Text(error!!, fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                    Spacer(Modifier.height(CdsSpace.sm))
                     Text(
                         "重试",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = BrandGreen,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .seatTap { loadRooms() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     )
                 }
             }
@@ -464,7 +468,7 @@ fun SeatScreen(onBack: () -> Unit) {
                         add(to.index, removeAt(from.index))
                     }
                 }
-                Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                Column(Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter)) {
                     val cur = myList.firstOrNull { it.status == 0 || it.status == 1 || it.status == 3 || it.status == 5 }
                     CurrentReserveCard(
                         r = cur,
@@ -480,13 +484,13 @@ fun SeatScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                     LazyColumn(
                         state = lazyState,
                         // weight(1f) 而不是 fillMaxSize：后者在 Column 里会按父高度撑开，
                         // 底部那一截跑到屏幕外，最后几张卡拖不到，看起来就是「拖了又跳回去」
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                         contentPadding = PaddingValues(bottom = 24.dp),
                     ) {
                         itemsIndexed(shownRooms, key = { _, r -> r.id }) { index, r ->
@@ -568,29 +572,29 @@ fun SeatScreen(onBack: () -> Unit) {
             text = {
                 Text(
                     "${room?.name ?: ""}\n$dayLabel  $range\n座位 ${seatNum.ifBlank { "未选" }}",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                 )
             },
             confirmButton = {
                 Text(
                     "确认提交",
-                    fontSize = 14.sp,
+                    fontSize = CdsType.body,
                     color = BrandGreen,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .seatTap { confirmOpen = false; doSubmit() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
             },
             dismissButton = {
                 Text(
                     "取消",
-                    fontSize = 14.sp,
+                    fontSize = CdsType.body,
                     color = InkGray,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .seatTap { confirmOpen = false }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
             },
         )
@@ -627,41 +631,41 @@ private fun RoomRow(
                 scaleX = s
                 scaleY = s
             }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, Hairline, RoundedCornerShape(16.dp))
+            .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
             // 用 clickable 而不是自绘手势：拖动的长按要能抢到事件，不能被 tap 手势先吃掉
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
             ) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = CdsLayout.cardPadding, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(room.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-            Spacer(Modifier.height(3.dp))
+            Text(room.name, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 buildString {
                     if (room.openText.isNotBlank()) append("开放 ${room.openText} · ")
                     append("${room.capacity} 座")
                 },
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
         }
-        Text("预约", fontSize = 12.sp, color = BrandGreen)
-        Spacer(Modifier.width(10.dp))
+        Text("预约", fontSize = CdsType.bodySm, color = BrandGreen)
+        Spacer(Modifier.width(CdsSpace.sm))
         // 拖动把手：与整卡点击分开，长按这里才进入排序
         Box(
             // 命中区域撑到 48dp：把手本身没有底色，放大不改变观感，
             // 只是让长按拖动更容易按中（原来 30dp 明显低于 Android 下限）
             handleModifier
                 .size(48.dp)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(CdsRadius.lg)),
             contentAlignment = Alignment.Center,
         ) {
-            Text("≡", fontSize = 16.sp, color = InkGray)
+            Text("≡", fontSize = CdsType.title, color = InkGray)
         }
     }
 }
@@ -710,11 +714,11 @@ private fun SeatPane(
     val freeCount = plan.slots.firstOrNull { it.start == lo?.start }?.freeSeats
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
         item {
-            Text("$dayLabel · ${room.name}", fontSize = 12.sp, color = InkGray)
+            Text("$dayLabel · ${room.name}", fontSize = CdsType.bodySm, color = InkGray)
         }
 
         // ── 时段：折叠头 ──
@@ -722,16 +726,16 @@ private fun SeatPane(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .seatTap { onToggleSlots() }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("时段", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                Spacer(Modifier.width(8.dp))
-                Text(rangeText, fontSize = 12.sp, color = if (lo == null) InkGray else BrandGreen)
+                Text("时段", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                Spacer(Modifier.width(CdsSpace.sm))
+                Text(rangeText, fontSize = CdsType.bodySm, color = if (lo == null) InkGray else BrandGreen)
                 Spacer(Modifier.weight(1f))
-                Text(if (slotsExpanded) "收起" else "展开", fontSize = 11.sp, color = InkGray)
+                Text(if (slotsExpanded) "收起" else "展开", fontSize = CdsType.caption, color = InkGray)
             }
         }
 
@@ -740,13 +744,13 @@ private fun SeatPane(
                 item {
                     Text(
                         if (busy) "正在读取时段…" else "这天暂无可约时段（每天 22:00 之后才放次日号）",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         color = InkGray,
                     )
                 }
             }
             items(slotRowsShown) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                     row.forEach { slot ->
                         val on = lo != null && hi != null &&
                             slot.start >= lo.start && slot.end <= hi.end
@@ -754,11 +758,11 @@ private fun SeatPane(
                             Modifier
                                 .weight(1f)
                                 .height(42.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(CdsRadius.panel))
                                 .background(
                                     when {
-                                        on -> BrandGreen
-                                        slot.full -> Color(0xFFE7E5E0)
+                                        on -> com.schedule.rachelding.ui.theme.cds.CdsBrand.fill
+                                        slot.full -> com.schedule.rachelding.ui.theme.cds.alpha2
                                         else -> CardWhite
                                     },
                                 )
@@ -770,7 +774,7 @@ private fun SeatPane(
                         ) {
                             Text(
                                 slot.label,
-                                fontSize = 11.sp,
+                                fontSize = CdsType.caption,
                                 color = when {
                                     on -> Color.White
                                     slot.full -> InkGray
@@ -789,13 +793,13 @@ private fun SeatPane(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .seatTap { onToggleSeats() }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("座位", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                Spacer(Modifier.width(8.dp))
+                Text("座位", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     when {
                         plan.capacity <= 0 -> "读取中"
@@ -803,11 +807,11 @@ private fun SeatPane(
                         freeCount != null -> "这段空 ${freeCount} 个"
                         else -> "${plan.capacity} 座"
                     },
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = if (seatNum.isNotBlank()) BrandGreen else InkGray,
                 )
                 Spacer(Modifier.weight(1f))
-                Text(if (seatsExpanded) "收起" else "展开", fontSize = 11.sp, color = InkGray)
+                Text(if (seatsExpanded) "收起" else "展开", fontSize = CdsType.caption, color = InkGray)
             }
         }
 
@@ -819,7 +823,7 @@ private fun SeatPane(
                 label = { Text("座位号") },
                 placeholder = { Text("也可直接点下面的座位") },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(CdsRadius.xl),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -827,13 +831,13 @@ private fun SeatPane(
 
         when {
             sMs == null || eMs == null -> item {
-                Text("选好时间段后，这里会显示每个座位占用情况", fontSize = 12.sp, color = InkGray)
+                Text("选好时间段后，这里会显示每个座位占用情况", fontSize = CdsType.bodySm, color = InkGray)
             }
             seatRows.isEmpty() -> item {
-                Text("正在读取座位…", fontSize = 12.sp, color = InkGray)
+                Text("正在读取座位…", fontSize = CdsType.bodySm, color = InkGray)
             }
             else -> items(seatRowsShown) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                         row.forEach { n ->
                             val taken = plan.seatBusy(n, sMs, eMs)
                             val chosen = sel == n
@@ -841,11 +845,11 @@ private fun SeatPane(
                                 Modifier
                                     .weight(1f)
                                     .height(42.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.lg))
                                     .background(
                                         when {
-                                            chosen -> BrandGreen
-                                            taken -> Color(0xFFDAD8D3)
+                                            chosen -> com.schedule.rachelding.ui.theme.cds.CdsBrand.fill
+                                            taken -> com.schedule.rachelding.ui.theme.cds.alpha3
                                             else -> CardWhite
                                         },
                                     )
@@ -854,7 +858,7 @@ private fun SeatPane(
                             ) {
                                 Text(
                                     "%03d".format(n),
-                                    fontSize = 11.sp,
+                                    fontSize = CdsType.caption,
                                     color = when {
                                         chosen -> Color.White
                                         taken -> InkGray
@@ -869,12 +873,12 @@ private fun SeatPane(
         }
 
         item {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
                     .background(if (picked == null || seatNum.isBlank() || busy) InkGray else BrandGreen)
                     .seatTap(enabled = picked != null && seatNum.isNotBlank() && !busy) { onSubmit() },
                 contentAlignment = Alignment.Center,
@@ -882,16 +886,16 @@ private fun SeatPane(
                 if (busy) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                 } else {
-                    Text("提交预约", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("提交预约", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
                 }
             }
         }
 
         if (result != null) {
-            item { Text(result, fontSize = 12.sp, color = InkMid) }
+            item { Text(result, fontSize = CdsType.bodySm, color = InkMid) }
         }
 
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.height(CdsSpace.xl)) }
     }
 }
 
@@ -908,13 +912,13 @@ private fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
     Text(
         label,
-        fontSize = 12.sp,
+        fontSize = CdsType.bodySm,
         color = if (selected) Color.White else InkMid,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(bg)
             .seatTap { onClick() }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     )
 }
 
@@ -942,22 +946,22 @@ private fun CurrentReserveCard(
                     scaleX = s0
                     scaleY = s0
                 }
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(CdsRadius.xxl))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(18.dp))
-                .padding(16.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
+                .padding(CdsSpace.lg),
         ) {
             Column {
-                Text("当前预约", fontSize = 11.sp, color = InkGray)
-                Spacer(Modifier.height(6.dp))
+                Text("当前预约", fontSize = CdsType.caption, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     if (busy) "正在读取…" else "暂无预约",
-                    fontSize = 20.sp,
+                    fontSize = CdsType.display,
                     fontWeight = FontWeight.SemiBold,
                     color = InkMid,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text("每天 22:00 之后开放次日预约", fontSize = 12.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("每天 22:00 之后开放次日预约", fontSize = CdsType.bodySm, color = InkGray)
             }
         }
         return
@@ -978,34 +982,34 @@ private fun CurrentReserveCard(
                 scaleX = s
                 scaleY = s
             }
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(BrandGreen)
-            .padding(16.dp),
+            .padding(CdsSpace.lg),
     ) {
         Column {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text("当前预约", fontSize = 11.sp, color = Color.White.copy(alpha = 0.8f))
-                    Spacer(Modifier.height(6.dp))
+                    Text("当前预约", fontSize = CdsType.caption, color = Color.White.copy(alpha = 0.8f))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "${r.seatNum} 号座位",
-                        fontSize = 26.sp,
+                        fontSize = CdsType.numLg,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    Text(r.room, fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f))
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(r.room, fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.9f))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         "${t(r.startMs)} - ${t(r.endMs)}",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         color = Color.White.copy(alpha = 0.9f),
                     )
                 }
-                Text(r.statusText, fontSize = 12.sp, color = Color.White)
+                Text(r.statusText, fontSize = CdsType.bodySm, color = Color.White)
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(CdsSpace.md))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 when (r.status) {
                     // 待履约（含 9）：必须扫座位二维码
                     0, 9 -> {
@@ -1033,11 +1037,11 @@ private fun CurrentReserveCard(
 private fun CardAction(label: String, busy: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(Color.White.copy(alpha = 0.18f))
             .seatTap(enabled = !busy) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+        Text(label, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = Color.White)
     }
 }

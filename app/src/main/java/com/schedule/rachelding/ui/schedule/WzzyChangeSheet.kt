@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
@@ -58,16 +61,16 @@ private val RedAccent = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
 fun WzzyChangeChip(count: Int, loading: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(CardWhite)
             .liquidPress(pressedScale = 0.985f) { onClick() }
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
     ) {
         Text(
             "调课",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = if (count > 0) InkDark else InkGray,
             fontWeight = if (count > 0) FontWeight.Medium else FontWeight.Normal,
         )
@@ -140,20 +143,20 @@ fun WzzyChangeSheet(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "调课通知",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
             )
             Box(
                 Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     .liquidPress(pressedScale = 0.985f) { onRefresh() },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Outlined.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(17.dp)) }
@@ -165,7 +168,7 @@ fun WzzyChangeSheet(
                     .fillMaxWidth()
                     .height(160.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("这学期还没有调课通知", fontSize = 13.sp, color = InkGray) }
+            ) { Text("这学期还没有调课通知", fontSize = CdsType.body, color = InkGray) }
             return@ModalBottomSheet
         }
 
@@ -173,8 +176,8 @@ fun WzzyChangeSheet(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 560.dp)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = CdsSpace.lg),
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             items(sorted, key = { it.key }) { c ->
                 ChangeRow(
@@ -184,7 +187,7 @@ fun WzzyChangeSheet(
                     onMarkRead = { onRead(c.key) },
                 )
             }
-            item { Spacer(Modifier.height(26.dp)) }
+            item { Spacer(Modifier.height(CdsSpace.xl)) }
         }
     }
 }
@@ -206,23 +209,23 @@ private fun ChangeRow(
         Modifier
             .fillMaxWidth()
             .graphicsLayer { alpha = if (read) 0.55f else 1f }
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(RoundedCornerShape(CdsRadius.md))
                     .background(tagColor.copy(alpha = 0.12f))
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
             ) {
-                Text(tag, fontSize = 10.sp, color = tagColor, fontWeight = FontWeight.Medium)
+                Text(tag, fontSize = CdsType.caption, color = tagColor, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.size(8.dp))
             Text(
                 c.course,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 color = InkDark,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
@@ -236,13 +239,13 @@ private fun ChangeRow(
                         w > currentWeek -> "${w}周"
                         else -> "${w}周 已过"
                     },
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = if (w >= currentWeek) InkMid else InkGray,
                 )
             }
         }
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         // 变化：调前 → 调后，只写有值的一侧
         val before = listOf(c.weekBefore.takeIf { it.isNotBlank() }?.let { "${it}周" },
             c.periodBefore.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" ")
@@ -254,10 +257,10 @@ private fun ChangeRow(
         if (before.isNotBlank() || after.isNotBlank()) {
             Text(
                 if (after.isBlank()) before else if (before.isBlank()) after else "$before → $after",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 color = InkDark,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
         }
         val sub = listOfNotNull(
             place.ifBlank { null },
@@ -265,19 +268,19 @@ private fun ChangeRow(
             c.reason.ifBlank { null },
         ).joinToString(" · ")
         if (sub.isNotBlank()) {
-            Text(sub, fontSize = 11.sp, color = InkGray, lineHeight = 16.sp)
+            Text(sub, fontSize = CdsType.caption, color = InkGray, lineHeight = 16.sp)
         }
         if (c.noticeAt.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "通知时间 ${c.noticeAt}",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     modifier = Modifier.weight(1f),
                 )
@@ -286,7 +289,7 @@ private fun ChangeRow(
                 if (!read) ReadChipButton(onClick = onMarkRead)
             }
         } else if (!read) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 ReadChipButton(onClick = onMarkRead)
             }
@@ -306,7 +309,7 @@ private fun ReadChipButton(onClick: () -> Unit) {
     Text(
         "已读",
         color = InkMid,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
         maxLines = 1,
         softWrap = false,
@@ -315,6 +318,6 @@ private fun ReadChipButton(onClick: () -> Unit) {
             .background(CardWhite)
             .border(1.dp, Hairline, RoundedCornerShape(50))
             .liquidPress(pressedScale = 0.94f, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     )
 }

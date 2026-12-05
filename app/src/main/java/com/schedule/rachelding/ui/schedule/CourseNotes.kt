@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -156,18 +160,18 @@ fun CourseNotesSection(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(GlassControlColor)
-            .border(1.dp, GlassEdge, RoundedCornerShape(20.dp))
-            .padding(14.dp)
+            .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.composer))
+            .padding(CdsSpace.md)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("课程笔记", fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-            Spacer(Modifier.width(8.dp))
+            Text("课程笔记", fontSize = CdsType.title, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.sm))
             if (notes.isNotEmpty()) {
                 Text(
                     "${notes.count { !it.done }}/${notes.size}",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = InkGray,
                 )
@@ -183,10 +187,10 @@ fun CourseNotesSection(
                     .clip(RoundedCornerShape(50))
                     .background(BrandGreen)
                     .liquidPress(pressedScale = 0.94f, onClick = onAdd)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         if (notes.isEmpty()) {
             Text(
                 "还没有记录。可以记作业、课堂笔记或考点，也能贴图片、加提醒。",
@@ -195,7 +199,7 @@ fun CourseNotesSection(
                 color = InkGray,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 notes.take(4).forEach { note ->
                     NoteRow(note = note, onOpen = { onOpen(note) }, onToggleDone = { onToggleDone(note) })
                 }
@@ -205,7 +209,7 @@ fun CourseNotesSection(
                         fontSize = 11.5.sp,
                         lineHeight = 16.sp,
                         color = InkGray,
-                        modifier = Modifier.padding(top = 2.dp),
+                        modifier = Modifier.padding(top = CdsSpace.hairline),
                     )
                 }
             }
@@ -218,10 +222,10 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(Color.White.copy(alpha = 0.85f))
             .liquidPress(pressedScale = 0.985f, onClick = onOpen)
-            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = CdsSpace.sm, end = CdsSpace.sm, top = CdsSpace.sm, bottom = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 勾选与打开是两件事：勾选是 28dp 独立热区，点卡片其余地方才进编辑
@@ -245,14 +249,14 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
                 }
             }
         }
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(CdsSpace.xs))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 NoteKindChip(note.kind)
                 if (note.remindAt != null) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Icon(Icons.Outlined.NotificationsNone, null, Modifier.size(12.dp), tint = InkGray)
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(CdsSpace.hairline))
                     Text(
                         note.remindText.ifBlank { formatRemind(note.remindAt) },
                         fontSize = 10.5.sp,
@@ -262,16 +266,16 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
                     )
                 }
                 if (note.images.isNotEmpty()) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Icon(Icons.Outlined.Image, null, Modifier.size(12.dp), tint = InkGray)
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(CdsSpace.hairline))
                     Text("${note.images.size}", fontSize = 10.5.sp, lineHeight = 14.sp, color = InkGray)
                 }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 note.content.ifBlank { if (note.images.isNotEmpty()) "（图片）" else "（空）" },
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 lineHeight = 18.sp,
                 color = if (note.done) InkGray else InkDark,
                 fontWeight = FontWeight.Medium,
@@ -296,9 +300,9 @@ internal fun NoteKindChip(kind: NoteKind) {
         fontWeight = FontWeight.SemiBold,
         color = fg,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(CdsRadius.md))
             .background(bg)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
     )
 }
 
@@ -351,16 +355,16 @@ fun NoteEditorSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 22.dp)
+                .padding(horizontal = CdsLayout.gutter)
+                .padding(bottom = CdsSpace.xl)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CourseMonogram(courseName, size = 34.dp, corner = 11.dp, fontSize = 15.sp)
-                Spacer(Modifier.width(9.dp))
+                CourseMonogram(courseName, size = 34.dp, corner = 11.dp, fontSize = CdsType.title)
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (existing == null) "记一条" else "编辑",
-                        fontSize = 17.sp,
+                        fontSize = CdsType.titleLg,
                         lineHeight = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
@@ -380,37 +384,37 @@ fun NoteEditorSheet(
                         "删除",
                         tint = InkGray,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .liquidPress(pressedScale = 0.9f) { onDelete(existing.id) }
-                            .padding(7.dp),
+                            .padding(CdsSpace.sm),
                     )
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             // 类型三选一：并排等宽，选中色就是列表里那个颜色，视觉上前后一致
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 NoteKind.entries.forEach { item ->
                     val selected = kind == item
                     Text(
                         item.label,
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         lineHeight = 18.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (selected) Color.White else InkMid,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (selected) BrandGreen else GlassControlColor)
                             .clickable { kind = item }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = CdsSpace.sm),
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it.take(600) },
@@ -418,12 +422,12 @@ fun NoteEditorSheet(
                 placeholder = { Text("例如：第三章习题 1-8 题，周四交") },
                 minLines = 3,
                 maxLines = 7,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(CdsRadius.xl),
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(CdsSpace.sm))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 items(images.toList(), key = { it }) { path ->
                     Box(Modifier.size(72.dp)) {
                         val bitmap = remember(path) {
@@ -435,21 +439,21 @@ fun NoteEditorSheet(
                                 null,
                                 Modifier
                                     .size(72.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .clip(RoundedCornerShape(CdsRadius.panel)),
                                 contentScale = ContentScale.Crop,
                             )
                         } else {
                             Box(
                                 Modifier
                                     .size(72.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(CdsRadius.panel))
                                     .background(GlassControlColor)
                             )
                         }
                         Box(
                             Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(3.dp)
+                                .padding(CdsSpace.hairline)
                                 .size(18.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.55f))
@@ -464,9 +468,9 @@ fun NoteEditorSheet(
                     Column(
                         Modifier
                             .size(72.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .background(GlassControlColor)
-                            .border(1.dp, GlassEdge, RoundedCornerShape(10.dp))
+                            .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.panel))
                             .clickable {
                                 picker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -476,24 +480,24 @@ fun NoteEditorSheet(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = InkMid)
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(CdsSpace.hairline))
                         Text("图片", fontSize = 10.5.sp, lineHeight = 14.sp, color = InkGray)
                     }
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             // 提醒：默认关闭（绝大多数笔记不需要闹钟），打开后给快捷选择，避免手输日期
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(GlassControlColor)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.NotificationsNone, null, Modifier.size(16.dp), tint = InkMid)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     if (remindEnabled) "提醒：${formatRemind(remindAt)}" else "不提醒",
                     fontSize = 12.5.sp,
@@ -503,7 +507,7 @@ fun NoteEditorSheet(
                 )
                 Text(
                     if (remindEnabled) "关闭" else "加提醒",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
@@ -516,13 +520,13 @@ fun NoteEditorSheet(
                                 remindText = ""
                             }
                         }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
             if (remindEnabled) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 var showPicker by remember { mutableStateOf(false) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                     listOf(
                         "今晚 20:00" to 0,
                         "明天 8:00" to 1,
@@ -541,7 +545,7 @@ fun NoteEditorSheet(
                                     remindAt = quickRemind(offset)
                                     remindText = label
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                         )
                     }
                     // 快捷项覆盖不了「下周三晚上交手写稿」这种，给一个能精确到分钟的入口
@@ -555,7 +559,7 @@ fun NoteEditorSheet(
                             .clip(RoundedCornerShape(50))
                             .background(Color.White.copy(alpha = 0.9f))
                             .clickable { showPicker = true }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                     )
                 }
                 if (showPicker) {
@@ -569,28 +573,28 @@ fun NoteEditorSheet(
                         },
                     )
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     "到点会发一条系统通知",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = InkGray,
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             val now = System.currentTimeMillis()
             val canSave = text.isNotBlank() || images.isNotEmpty()
             Text(
                 if (canSave) "保存" else "写点内容或加张图",
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (canSave) Color.White else InkGray,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (canSave) InkDark else GlassControlColor)
                     .clickable(enabled = canSave && !saving) {
                         saving = true
@@ -609,7 +613,7 @@ fun NoteEditorSheet(
                             )
                         )
                     }
-                    .padding(vertical = 14.dp),
+                    .padding(vertical = CdsSpace.md),
             )
         }
     }
@@ -651,14 +655,14 @@ private fun RemindPickerDialog(
             DatePicker(
                 dateState,
                 title = {
-                    Text("提醒日期", modifier = Modifier.padding(16.dp), color = InkDark)
+                    Text("提醒日期", modifier = Modifier.padding(CdsSpace.lg), color = InkDark)
                 },
             )
         }
     } else {
         AppAlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("提醒时间", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark) },
+            title = { Text("提醒时间", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TimePicker(timeState)
