@@ -47,6 +47,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -306,8 +308,8 @@ fun ScheduleGrid(
                 }
                 val holidayInk = when {
                     hol == null -> null
-                    hol.off -> Color(0xFFE2483D)   // 法定放假：正红
-                    else -> Color(0xFFE08A2E)      // 调休上班：琥珀
+                    hol.off -> com.schedule.rachelding.ui.theme.cds.CdsRole.danger   // 法定放假：正红
+                    else -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning      // 调休上班：琥珀
                 }
                 val dayColor = when {
                     isToday -> TodayAccent
@@ -591,7 +593,7 @@ private fun GhostCard(
     modifier: Modifier = Modifier,
 ) {
     val base = if (conflict) com.schedule.rachelding.ui.theme.TintDanger else BrandGreen
-    val ink = if (conflict) Color(0xFFBE123C) else BrandGreen
+    val ink = if (conflict) com.schedule.rachelding.ui.theme.cds.CdsRole.danger else com.schedule.rachelding.ui.theme.cds.CdsBrand.ink
     Column(
         modifier
             .fillMaxWidth()

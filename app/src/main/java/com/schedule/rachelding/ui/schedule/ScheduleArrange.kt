@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -506,7 +507,7 @@ fun ArrangePanel(
                     "⚠ 与《${conflicts.first()}》时间重叠",
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
-                    color = Color(0xFFC53030),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -516,7 +517,7 @@ fun ArrangePanel(
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFC53030),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { state.findFreeForActive() }

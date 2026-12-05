@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -430,7 +431,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                 fontSize = 12.sp, color = InkMid,
             )
             Spacer(Modifier.height(12.dp))
-            UJingPrimaryButton("取消激活", busy = s.showerBusy, color = Color(0xFFD64541)) {
+            UJingPrimaryButton("取消激活", busy = s.showerBusy, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
                 model.cancelShower()
             }
         } else {
@@ -863,7 +864,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                         }
                     },
                     fontSize = 10.sp,
-                    color = Color(0xFFD2483F),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     lineHeight = 14.sp,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -883,7 +884,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                             color = if (on) Color.White else InkMid,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(if (on) UJingInk else Color.Transparent)
+                                .background(if (on) UJingFill else Color.Transparent)
                                 .border(
                                     0.5.dp,
                                     if (on) UJingInk else Hairline,
@@ -1215,7 +1216,7 @@ private fun WaterSlotMenuRow(
             fontWeight = FontWeight.Medium,
             color = when {
                 !enabled -> InkGray
-                danger -> Color(0xFFD2483F)
+                danger -> com.schedule.rachelding.ui.theme.cds.CdsRole.danger
                 else -> InkDark
             },
         )

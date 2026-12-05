@@ -58,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -283,8 +285,8 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
 @Composable
 internal fun NoteKindChip(kind: NoteKind) {
     val (fg, bg) = when (kind) {
-        NoteKind.HOMEWORK -> Color(0xFFB7791F) to com.schedule.rachelding.ui.theme.TintWarning
-        NoteKind.NOTE -> Color(0xFF2B6CB0) to com.schedule.rachelding.ui.theme.TintInfo
+        NoteKind.HOMEWORK -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning to com.schedule.rachelding.ui.theme.TintWarning
+        NoteKind.NOTE -> com.schedule.rachelding.ui.theme.cds.CdsBrand.ink to com.schedule.rachelding.ui.theme.TintInfo
         NoteKind.POINT -> Color(0xFF805AD5) to com.schedule.rachelding.ui.theme.TintInfo
     }
     Text(

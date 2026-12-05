@@ -90,21 +90,58 @@ object CdsType {
     val title = 15.sp
     val titleLg = 17.sp
 
+    /** 页面级大标题（首页品牌行、详情页标题） */
+    val display = 22.sp
+    /** 大号数字（余额、金额、倒计时），配 tnum 等宽数字 */
+    val numLg = 26.sp
+
     /** 正文阅读区：不缩放 */
     val prose = 16.sp
     val proseLeading = 24.sp
 }
 
-/** 间距：原版用 4 的倍数，这里给出常用档 */
+/**
+ * 间距阶梯。
+ *
+ * ★ 改造前这里有 6dp 这一档，而全项目 3440 处硬编码 .dp 各写各的，
+ *   6 / 10 / 14 / 18 / 20 / 30 混着用 —— 这就是「看着不齐」的来源。
+ *   现在只保留 4 的倍数（2dp 仅限发丝边与光学微调），页面一律查表。
+ */
 object CdsSpace {
-    val xxs = 2.dp
+    /** 光学微调专用（发丝边、图标与基线对齐），不做容器间距 */
+    val hairline = 2.dp
     val xs = 4.dp
-    val sm = 6.dp
-    val md = 8.dp
-    val lg = 12.dp
-    val xl = 16.dp
-    val xxl = 24.dp
-    val huge = 32.dp
+    val sm = 8.dp
+    val md = 12.dp
+    val lg = 16.dp
+    val xl = 24.dp
+    val xxl = 32.dp
+    val huge = 48.dp
+}
+
+/**
+ * 页面布局常量。
+ *
+ * 把「每个页面自己决定边距」改成「全 App 一套」，
+ * 这样相邻页面的内容列左缘、卡片内边距、列表行高天然对齐。
+ */
+object CdsLayout {
+    /** 屏幕左右安全边距：所有页面统一 16dp，内容列左缘因此对齐 */
+    val gutter = 16.dp
+    /** 卡片内边距（常规） */
+    val cardPadding = 16.dp
+    /** 卡片内边距（强调卡 / 详情卡） */
+    val cardPaddingLg = 20.dp
+    /** 区块之间的纵向间隔 */
+    val sectionGap = 24.dp
+    /** 同一区块内相邻条目间隔 */
+    val itemGap = 12.dp
+    /** 列表行最小高度 */
+    val rowMinHeight = 56.dp
+    /** 触控目标最小尺寸（Android 48dp，WCAG 2.5.8） */
+    val touchMin = 48.dp
+    /** 纯展示的小标签高度（不可点） */
+    val tagHeight = 24.dp
 }
 
 /** Z 轴层级 */

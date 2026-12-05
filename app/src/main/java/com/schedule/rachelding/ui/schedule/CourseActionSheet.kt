@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -159,11 +160,11 @@ fun CourseActionSheet(
                     icon = {
                         Icon(
                             Icons.Outlined.DeleteOutline, null,
-                            tint = Color(0xFFD93B3B), modifier = Modifier.size(18.dp),
+                            tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, modifier = Modifier.size(18.dp),
                         )
                     },
                     bg = if (IsDark) Color(0xFF2A1A1A) else com.schedule.rachelding.ui.theme.TintDangerSoft,
-                    textColor = Color(0xFFD93B3B),
+                    textColor = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     // 删除不可逆，先弹确认
                 ) { confirmDelete = true }
             } else {
@@ -210,7 +211,7 @@ fun CourseActionSheet(
                     confirmDelete = false
                     onDelete()
                 }) {
-                    Text("删除", color = Color(0xFFD93B3B), fontWeight = FontWeight.Bold)
+                    Text("删除", color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

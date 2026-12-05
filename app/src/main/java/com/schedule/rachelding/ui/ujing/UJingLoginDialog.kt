@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +162,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
             // 错误提示
             if (s.loginError != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(s.loginError, fontSize = 12.sp, lineHeight = 18.sp, color = Color(0xFFD64543))
+                Text(s.loginError, fontSize = 12.sp, lineHeight = 18.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
             }
 
             Spacer(Modifier.height(20.dp))

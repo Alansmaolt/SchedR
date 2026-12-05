@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -59,7 +60,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** 低电 / 低于阈值时统一用的红，跟详情卡里的「余额偏低」同色 */
-private val PowerDanger = Color(0xFFD8402F)
+private val PowerDanger = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
 
 private const val WINDOW_DAYS = 30L
 private const val DAY_MS = 86_400_000L
@@ -183,15 +184,23 @@ fun PowerTrendCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    buildString {
-                        if (recharges.isNotEmpty()) append("充值 ${recharges.size} 次")
-                        if (recharges.isNotEmpty() && hasLow) append(" · ")
-                        if (hasLow) append("低于 ${fmtValue(lowThreshold, 0)} $unit")
-                    }.ifBlank { "近 $WINDOW_DAYS 天" },
-                    fontSize = 10.sp,
-                    color = if (hasLow) PowerDanger else InkGray,
-                )
+                // ★ 改造前这里在「无充值、无低电量」时回退成 "近 30 天"，
+                //   和卡片头部同一个 label 上下各出现一次。头部已经写了，
+                //   底部只在真有信息时才出字。
+                val footerNote = buildString {
+                    if (recharges.isNotEmpty()) append("充值 ${recharges.size} 次")
+                    if (recharges.isNotEmpty() && hasLow) append(" · ")
+                    if (hasLow) append("低于 ${fmtValue(lowThreshold, 0)} $unit")
+                }
+                if (footerNote.isNotBlank()) {
+                    Text(
+                        footerNote,
+                        fontSize = 10.sp,
+                        color = if (hasLow) PowerDanger else InkGray,
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 daily?.let {
                     Text(
                         "日均 ${fmtValue(it, if (decimals >= 2) 2 else 1)} $unit",

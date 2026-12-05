@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,7 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.SageBg
 
-private val RedAccent = Color(0xFFD8402F)
+private val RedAccent = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
 
 /**
  * 课程页右上角的「调课」胶囊。
@@ -197,7 +199,7 @@ private fun ChangeRow(
 ) {
     val (tag, tagColor) = when (c.kind) {
         "停课" -> "停课" to Color(0xFFD8402F)
-        "补课" -> "补课" to Color(0xFF174B8E)
+        "补课" -> "补课" to com.schedule.rachelding.ui.theme.cds.CdsBrand.ink
         else -> "调课" to Color(0xFFC8811B)
     }
     Column(

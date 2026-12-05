@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
@@ -158,7 +160,7 @@ fun CourseAdjustDialog(
                         "第 $week 周",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF2B6CB0),
+                        color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink,
                     )
                 }
             }
@@ -213,7 +215,7 @@ fun CourseAdjustDialog(
                 Field("备注", note) { note = it }
 
                 if (error != null) {
-                    Text(error.orEmpty(), fontSize = 11.sp, color = Color(0xFFC53030))
+                    Text(error.orEmpty(), fontSize = 11.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
                 }
 
                 // 已有规则：列出来并允许撤销
@@ -263,7 +265,7 @@ fun CourseAdjustDialog(
                             Text(
                                 if (isRemoved) "恢复" else "撤销",
                                 fontSize = 11.sp,
-                                color = if (isRemoved) Color(0xFF2B6CB0) else Color(0xFFC53030),
+                                color = if (isRemoved) com.schedule.rachelding.ui.theme.cds.CdsBrand.ink else com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable {

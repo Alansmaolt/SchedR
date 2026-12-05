@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -133,7 +134,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).emilTap(onTap = model::closeWasherOrder),
+                Modifier.size(48.dp).clip(CircleShape).emilTap(onTap = model::closeWasherOrder),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(19.dp))
@@ -146,7 +147,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 modifier = Modifier.weight(1f).padding(start = 4.dp),
             )
             Box(
-                Modifier.size(34.dp).clip(CircleShape).emilTap(
+                Modifier.size(48.dp).clip(CircleShape).emilTap(
                     enabled = !s.washerRunningBusy,
                     onTap = { model.loadWasherRunning() },
                 ),
@@ -161,7 +162,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
             // 「⋯」：危险动作与低频动作都收在这里
             Box {
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape)
+                    Modifier.size(48.dp).clip(CircleShape)
                         .emilTap(enabled = !s.washerBusy, onTap = { menu = true }),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -174,7 +175,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                     )
                     if (unpaid) {
                         DropdownMenuItem(
-                            text = { Text("取消订单", fontSize = 14.sp, color = Color(0xFFD2483F)) },
+                            text = { Text("取消订单", fontSize = 14.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) },
                             onClick = { menu = false; model.cancelWasherOrder() },
                         )
                     } else if (run != null) {
@@ -286,7 +287,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(UJingInk.copy(alpha = if (enabled) 1f else 0.35f))
+                                .background(UJingFill.copy(alpha = if (enabled) 1f else 0.35f))
                                 .emilTap(enabled = enabled, onTap = {
                                     if (byTicket) model.payWasherByTicket()
                                     else model.fetchWasherPayArgs(run.orderId.toString())
@@ -306,7 +307,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             Text(
                                 "小票余额不足，先充值或用支付宝",
                                 fontSize = 11.sp,
-                                color = Color(0xFFD2483F),
+                                color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                                 modifier = Modifier.padding(start = 4.dp),
                             )
                         }
@@ -465,7 +466,7 @@ private fun PayOption(
             Text(
                 subtitle,
                 fontSize = 11.sp,
-                color = if (warn) Color(0xFFD2483F) else InkGray,
+                color = if (warn) com.schedule.rachelding.ui.theme.cds.CdsRole.danger else InkGray,
             )
         }
         if (trailing != null) {
@@ -566,7 +567,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(UJingInk.copy(alpha = if (enabled) 1f else 0.4f))
+            .background(UJingFill.copy(alpha = if (enabled) 1f else 0.4f))
             .emilTap(enabled = enabled, onTap = onClick)
             .padding(vertical = 15.dp),
         contentAlignment = Alignment.Center,
@@ -633,10 +634,10 @@ private fun ringCaption(run: WasherRunning): String = when (run.status) {
 
 private fun statusTint(status: String): Color = when (status) {
     "1" -> UJingInk
-    "2" -> Color(0xFF2E9E63)
-    "3" -> Color(0xFFD89B2B)
+    "2" -> com.schedule.rachelding.ui.theme.cds.CdsRole.success
+    "3" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
     "4" -> Color(0xFF9A9AA0)
-    "0", "" -> Color(0xFFD89B2B)
+    "0", "" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
     else -> UJingInk
 }
 

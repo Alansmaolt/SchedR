@@ -83,6 +83,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -150,9 +152,9 @@ private val DAY_NAMES = listOf("周一", "周二", "周三", "周四", "周五",
 
 // 学期/周次选框 chip 配色（浅/暗自适应，保证深色下可读）
 private val ChipBg get() = if (IsDark) Color(0xFF3A3A42) else com.schedule.rachelding.ui.theme.TintNeutral
-private val ChipSelBg get() = if (IsDark) Color(0xFF2E5AAC) else Color(0xFFD8E2FF)
+private val ChipSelBg get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
 private val ChipText get() = if (IsDark) Color(0xFFE6E6ED) else Color(0xFF3C3C43)
-private val ChipSelText get() = if (IsDark) Color(0xFFFFFFFF) else Color(0xFF0B2666)
+private val ChipSelText get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.onSoft
 
 private fun periodRangeText(pts: List<PeriodTime>, s: Int, e: Int): String {
     val st = pts.getOrNull(s - 1)?.startText() ?: "--:--"
@@ -659,7 +661,7 @@ fun ScheduleScreen(
                 PlusAction(Icons.Filled.Refresh, "立即刷新") { showPlusSheet = false; viewModel.refresh() }
                 PlusAction(Icons.Filled.Today, "回到本周") { showPlusSheet = false; viewModel.jumpToday() }
                 HorizontalDivider(color = com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline)
-                PlusAction(Icons.AutoMirrored.Outlined.Logout, "退出登录", tint = Color(0xFFD64541)) {
+                PlusAction(Icons.AutoMirrored.Outlined.Logout, "退出登录", tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
                     showPlusSheet = false
                     viewModel.logout()
                 }

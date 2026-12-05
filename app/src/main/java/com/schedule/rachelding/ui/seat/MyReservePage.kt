@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -223,7 +224,7 @@ private fun ReserveCard(
                     .clip(RoundedCornerShape(8.dp))
                     .background(
                         when {
-                            violation -> Color(0xFFD64541).copy(alpha = 0.12f)
+                            violation -> com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft
                             live -> BrandGreen.copy(alpha = 0.10f)
                             else -> Color.Transparent
                         }
@@ -235,7 +236,7 @@ private fun ReserveCard(
                     fontSize = 11.sp,
                     fontWeight = if (violation) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
-                        violation -> Color(0xFFD64541)
+                        violation -> com.schedule.rachelding.ui.theme.cds.CdsRole.danger
                         live -> BrandGreen
                         else -> InkGray
                     },

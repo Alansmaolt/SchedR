@@ -131,7 +131,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         when {
-                                            on -> UJingInk
+                                            on -> UJingFill
                                             IsDark -> Color.White.copy(alpha = 0.06f)
                                             else -> com.schedule.rachelding.ui.theme.FillRaised
                                         }
@@ -287,7 +287,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                     Modifier
                         .weight(1.4f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(UJingInk)
+                        .background(UJingFill)
                         .clickable(enabled = !s.rechargeBusy && s.rechargeItemId != 0) {
                             model.buyRecharge()
                             // 下单后由 LaunchedEffect 接管拉起，见下方 payLauncher

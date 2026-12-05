@@ -23,6 +23,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.schedule.rachelding.ui.theme.BrandGreen
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.BrandGreenSoft
 import com.schedule.rachelding.ui.theme.FillSubtle
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -335,12 +340,12 @@ private fun AgendaHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "SchedR",
-                fontSize = 23.sp,
+                fontSize = CdsType.display,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
                 letterSpacing = (-0.3).sp,
             )
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 "by RachelDing",
                 fontSize = 10.sp,
@@ -351,12 +356,12 @@ private fun AgendaHeader(
             if (inTerm) {
                 Text(
                     "第 $week 周",
-                    fontSize = 11.sp,
-                    color = BrandGreen,
+                    fontSize = CdsType.caption,
+                    color = CdsBrand.onSoft,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(BrandGreenSoft)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .clip(RoundedCornerShape(CdsRadius.lg))
+                        .background(CdsBrand.soft)
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
         }
@@ -502,7 +507,7 @@ private fun NowCard(
                     },
                 )
             )
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = CdsLayout.cardPaddingLg, vertical = CdsLayout.cardPadding),
     ) {
         // ── 第一行：状态圆点 + 状态文案｜右侧剩余时间
         // 两端对齐，中间 weight 撑开，不会挤在一起。

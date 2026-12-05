@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -121,7 +122,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                         Row(
                             Modifier
                                 .clip(CircleShape)
-                                .background(if (on) UJingInk else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDEDF6)))
+                                .background(if (on) UJingFill else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDEDF6)))
                                 .emilTap(enabled = !s.washerBusy, onTap = { model.selectWasherDeviceType(d.deviceTypeId) })
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -136,7 +137,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                             Text(
                                 "闲${d.idle}/共${d.total}",
                                 fontSize = 11.sp,
-                                color = if (on) Color.White.copy(alpha = 0.85f) else if (d.idle > 0) UJingInk else Color(0xFFD64541),
+                                color = if (on) Color.White.copy(alpha = 0.85f) else if (d.idle > 0) UJingInk else com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                             )
                         }
                     }
@@ -148,7 +149,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                 Text(
                     "现在没有空机 · 预计等 ${s.washerWaitMinutes} 分钟",
                     fontSize = 11.sp,
-                    color = Color(0xFFD64541),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                 )
             }
 
@@ -205,10 +206,10 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFFDE8E8))
+                        .background(com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text(notice, fontSize = 11.sp, color = Color(0xFFC0392B), lineHeight = 16.sp)
+                    Text(notice, fontSize = 11.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, lineHeight = 16.sp)
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -250,7 +251,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (s.washerBusy || sel == null) UJingInk.copy(alpha = 0.45f) else UJingInk)
+                    .background(if (s.washerBusy || sel == null) UJingFill.copy(alpha = 0.45f) else UJingFill)
                     .emilTap(enabled = !s.washerBusy && sel != null, onTap = { model.submitWasherStoreOrder() })
                     .padding(horizontal = 28.dp, vertical = 13.dp),
             ) {
@@ -379,7 +380,7 @@ private fun ProgramCard(
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (on) UJingInk else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color.White))
+                                    .background(if (on) UJingFill else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color.White))
                                     .border(
                                         0.5.dp,
                                         if (on) UJingInk else Hairline,
@@ -441,7 +442,7 @@ private fun ProgramCard(
                             Modifier
                                 .size(24.dp)
                                 .clip(CircleShape)
-                                .background(if (selfCleanOn) UJingInk else Color.Transparent)
+                                .background(if (selfCleanOn) UJingFill else Color.Transparent)
                                 .border(
                                     if (selfCleanOn) 0.dp else 1.dp,
                                     if (selfCleanOn) UJingInk else InkGray.copy(alpha = 0.6f),

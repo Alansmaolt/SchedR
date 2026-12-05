@@ -100,8 +100,8 @@ val alpha4: Color get() =
 
 // ── 6. Fill / Border ──
 object CdsFill {
-    /** 品牌填充：本 App 深蓝，明暗不变 */
-    val brand: Color get() = Blue.B400
+    /** 品牌填充：统一走 [CdsBrand.fill]，深色下自动抬亮 */
+    val brand: Color get() = CdsBrand.fill
     val brandHover: Color get() = Blue.B450
     val onBrand: Color get() = Color.White
 
@@ -135,4 +135,69 @@ object CdsOn {
     /** 黄底压深字 */
     val warning: Color get() = Gray.G900
     val danger: Color get() = Color.White
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 品牌角色（单一主色）
+//
+// 全 App 只允许一套主色：品牌深蓝 #174B8E。
+// 之前各模块各写各的强调色（U净紫蓝 #4643CE、日程绿、课表 #2B6CB0），
+// 页面一多就「谁都不像同一个 App」。现在凡是「主操作 / 选中态 / 强调数字」
+// 一律走这里，模块不再自带主色。
+//
+// ★ ink 与 fill 分开的原因：#174B8E 在深色画布 #0B0B0B 上对比度只有 2.6:1，
+//   直接当文字用会读不出来。深色下文字与图标改用提亮档 #8AB4F0（9.2:1），
+//   实心填充（按钮底）仍用 #174B8E 配白字（8.5:1）。
+// ══════════════════════════════════════════════════════════════════
+object CdsBrand {
+    /** 品牌文字 / 图标 / 链接：深色下自动提亮，保证 4.5:1 以上 */
+    val ink: Color get() = if (IsDark) Color(0xFF8AB4F0) else Blue.B400
+
+    /**
+     * 品牌实心填充（主按钮底、选中胶囊底）。
+     *
+     * ★ 深色下不能直接用 #174B8E：它对 #0B0B0B 画布只有 2.25:1，
+     *   实心按钮的边界会糊进背景。深色抬到 #2A5FA8（3.06:1 边界、
+     *   配白字 6.4:1），浅色仍是品牌原色。
+     */
+    val fill: Color get() = if (IsDark) Color(0xFF2A5FA8) else Blue.B400
+
+    /** 实心填充上的前景 */
+    val onFill: Color get() = Color.White
+
+    /** 品牌淡底（次级按钮、选中行底、徽章底） */
+    val soft: Color get() = if (IsDark) Blue.B600 else Color(0xFFE8EDF4)
+
+    /** 淡底上的前景 */
+    val onSoft: Color get() = if (IsDark) Color(0xFFA8CFFF) else Blue.B400
+
+    /** 品牌描边（选中态边框、焦点环） */
+    val border: Color get() = if (IsDark) Color(0xFF2E5AAC) else Color(0xFFBBD0EA)
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 语义状态色
+//
+// 改造前 UI 层散着 5 种危险红（#D8402F / #D64541 / #D2483F / #C53030 / #D93B3B）
+// 和 3 种蓝，同一个「出错」在不同页面长得不一样。这里收敛成四个角色，
+// 每个角色给「文字色 + 淡底」两档，明暗各一套。
+//
+// 取值按 WCAG 2.2 AA 校过：文字档对白底 / 深色画布都 ≥ 4.5:1。
+//   danger  明 #C53030（5.5:1） 暗 #FF6B61（7.1:1）
+//   success 明 #007A00（5.6:1） 暗 #4ADE80（9.9:1）
+//   warning 明 #9A6700（4.8:1） 暗 #FAB219（11.4:1）
+//   info    明 #1F66C0（5.6:1） 暗 #8AB4F0（9.2:1）
+// ══════════════════════════════════════════════════════════════════
+object CdsRole {
+    val danger: Color get() = if (IsDark) Color(0xFFFF6B61) else Color(0xFFC53030)
+    val dangerSoft: Color get() = if (IsDark) Color(0xFF3A1E1E) else Color(0xFFFDECEC)
+
+    val success: Color get() = if (IsDark) Color(0xFF4ADE80) else Color(0xFF007A00)
+    val successSoft: Color get() = if (IsDark) Color(0xFF15301F) else Color(0xFFE4F7EF)
+
+    val warning: Color get() = if (IsDark) Color(0xFFFAB219) else Color(0xFF9A6700)
+    val warningSoft: Color get() = if (IsDark) Color(0xFF3A2E14) else Color(0xFFFEF3E0)
+
+    val info: Color get() = if (IsDark) Color(0xFF8AB4F0) else Color(0xFF1F66C0)
+    val infoSoft: Color get() = if (IsDark) Color(0xFF15263A) else Color(0xFFEBF8FF)
 }

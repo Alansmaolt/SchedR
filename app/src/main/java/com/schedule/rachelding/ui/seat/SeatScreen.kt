@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -355,7 +356,7 @@ fun SeatScreen(onBack: () -> Unit) {
         ) {
             Box(
                 Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { if (room != null) room = null else onBack() },
                 contentAlignment = Alignment.Center,
@@ -440,7 +441,7 @@ fun SeatScreen(onBack: () -> Unit) {
             }
             error != null && rooms.isEmpty() -> CenterBox {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error!!, fontSize = 13.sp, color = Color(0xFFD8402F))
+                    Text(error!!, fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "重试",
@@ -653,8 +654,10 @@ private fun RoomRow(
         Spacer(Modifier.width(10.dp))
         // 拖动把手：与整卡点击分开，长按这里才进入排序
         Box(
+            // 命中区域撑到 48dp：把手本身没有底色，放大不改变观感，
+            // 只是让长按拖动更容易按中（原来 30dp 明显低于 Android 下限）
             handleModifier
-                .size(30.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center,
         ) {

@@ -168,7 +168,7 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) UJingInk else Color.Transparent)
+                    .background(if (on) UJingFill else Color.Transparent)
                     .clickable {
                         if (!on) {
                             haptic()

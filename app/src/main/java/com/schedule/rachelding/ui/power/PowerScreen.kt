@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -629,7 +630,7 @@ private fun LoginPane(
         PrimaryButton("继续", loading) { onSubmit() }
         error?.let {
             Spacer(Modifier.height(14.dp))
-            Text(it, fontSize = 12.sp, color = Color(0xFFD8402F), lineHeight = 18.sp)
+            Text(it, fontSize = 12.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, lineHeight = 18.sp)
         }
     }
 }
@@ -664,7 +665,7 @@ private fun PickerPane(
             }
             error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error, fontSize = 13.sp, color = Color(0xFFD8402F))
+                    Text(error, fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "重试",
@@ -817,7 +818,7 @@ private fun DetailPane(
                     Text(
                         "余额偏低",
                         fontSize = 11.sp,
-                        color = Color(0xFFD8402F),
+                        color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(Color(0x14D8402F))
@@ -993,7 +994,7 @@ private fun DetailPane(
             Text(
                 it,
                 fontSize = 12.sp,
-                color = Color(0xFFD8402F),
+                color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )

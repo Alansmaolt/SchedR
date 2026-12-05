@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,8 +63,20 @@ import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.appBackground
 
 /** U净 业务主色（取自官方 App 图标 #4643CE，按 Tgu 明暗基调调整饱和度） */
-internal val UJingInk: Color get() = if (IsDark) Color(0xFF9E9CF0) else Color(0xFF4643CE)
-internal val UJingSoft: Color get() = if (IsDark) Color(0xFF26254A) else Color(0xFFE9E8FB)
+/**
+ * U净模块强调色。
+ *
+ * ★ 改造前这里是模块自带的紫蓝 #4643CE / #9E9CF0，与全 App 的品牌深蓝
+ *   #174B8E 并存 —— 两个主色出现在同一个底栏里，界面立刻「不像一个 App」。
+ *   现在 U净不再自带主色，统一走品牌角色。
+ *
+ * 拆成两个的原因：文字与底色在深色模式下的取值不同 ——
+ *   [UJingInk]  文字 / 图标 / 描边：深色用提亮档，保证 4.5:1
+ *   [UJingFill] 实心底（选中胶囊、主按钮）：深色用抬亮档，配白字
+ */
+internal val UJingInk: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink
+internal val UJingFill: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.fill
+internal val UJingSoft: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
 
 @Composable
 fun UJingScreen(model: UJingViewModel) {
@@ -297,7 +310,7 @@ private fun UJingHeader(
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                Text("退出登录", fontSize = 13.sp, color = Color(0xFFD64541), fontWeight = FontWeight.Medium)
+                Text("退出登录", fontSize = 13.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -353,7 +366,7 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) UJingInk else Color.Transparent)
+                    .background(if (selected) UJingFill else Color.Transparent)
                     .clickable {
                         if (tab != current) haptic()
                         onSelect(tab)
