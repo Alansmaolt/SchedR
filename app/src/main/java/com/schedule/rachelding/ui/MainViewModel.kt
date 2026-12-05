@@ -185,6 +185,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         container.settings.flow.collect { settings ->
             com.schedule.rachelding.ui.theme.ThemePreference.mode =
                 com.schedule.rachelding.ui.theme.ThemeMode.of(settings.themeMode)
+            com.schedule.rachelding.ui.theme.StylePreference.mode =
+                com.schedule.rachelding.ui.theme.StyleMode.of(settings.styleMode)
             val previous = _state.value.settings
             val fresh = if (settings.lastSyncAt > 0 && settings.lastSyncAt != previous.lastSyncAt && settings.account == previous.account) {
                 withContext(Dispatchers.IO) { container.cache.load() }
@@ -831,6 +833,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         container.settings.setPredictiveBack(value)
     }
 
+
+    fun setStyleMode(mode: com.schedule.rachelding.ui.theme.StyleMode) {
+        // 先落内存偏好，界面立即切换；随后写入设置供冷启动读取。
+        com.schedule.rachelding.ui.theme.StylePreference.mode = mode
+        viewModelScope.launch { container.settings.setStyleMode(mode.stored) }
+    }
 
     fun setThemeMode(mode: com.schedule.rachelding.ui.theme.ThemeMode) {
         // 先落内存偏好，界面立即切换；随后写入设置供冷启动读取。

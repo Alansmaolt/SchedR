@@ -603,12 +603,12 @@ private fun GhostCard(
             .alpha(if (active) 0.96f else 0.80f)
             // 与课程卡同圆角：10dp（CDS panel）。原来 6dp，比正常课程卡小一圈，
             // 在画布模式下新建的课会显得"不是一个系统的"。
-            .clip(RoundedCornerShape(CdsRadius.panel))
+            .clip(RoundedCornerShape(CdsRadius.courseCell))
             .background(base.copy(alpha = if (conflict) 0.92f else 0.14f))
             .border(
                 width = if (active) 1.5.dp else 1.dp,
                 color = ink.copy(alpha = if (active) 0.95f else 0.45f),
-                shape = RoundedCornerShape(CdsRadius.panel),
+                shape = RoundedCornerShape(CdsRadius.courseCell),
             )
             .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -669,19 +669,19 @@ private fun CourseCard(
         modifier
             .then(
                 if (isPh) Modifier
-                    .clip(RoundedCornerShape(CdsRadius.panel))
+                    .clip(RoundedCornerShape(CdsRadius.courseCell))
                     .background(CdsPalette.scheduleCourseCardBgGray)
                     .border(
                         0.5.dp,
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        RoundedCornerShape(CdsRadius.panel),
+                        RoundedCornerShape(CdsRadius.courseCell),
                     )
                 else Modifier
                     // CDS：课程卡用 panel 圆角 10dp + 双层阴影（近场硬边 + 远场弥散）
                     // 原来的 1dp 单层阴影在浅色卡片上几乎看不见，双层才有体积感
-                    .then(com.schedule.rachelding.ui.theme.cds.CdsShadow.sm(RoundedCornerShape(CdsRadius.panel)))
+                    .then(com.schedule.rachelding.ui.theme.cds.CdsShadow.sm(RoundedCornerShape(CdsRadius.courseCell)))
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(CdsRadius.panel))
+                    .clip(RoundedCornerShape(CdsRadius.courseCell))
                     .background(pal.container)
             )
             // 占位格也要能点：点开详情才能撤销；长按仍是二级菜单

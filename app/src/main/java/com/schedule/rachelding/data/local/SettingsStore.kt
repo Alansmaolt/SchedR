@@ -97,6 +97,7 @@ data class AppSettings(
     val predictiveBack: Boolean = false,
     /** 外观：system / light / dark */
     val themeMode: String = "system",
+    val styleMode: String = "lively",
     /**
      * 小组件外观：深浅。system / light / dark
      *
@@ -319,6 +320,7 @@ class SettingsStore(private val context: Context) {
         val rememberPassword = booleanPreferencesKey("remember_password")
         val predictiveBack = booleanPreferencesKey("predictive_back")
     val themeMode = stringPreferencesKey("theme_mode")
+        val styleMode = stringPreferencesKey("style_mode")
         val widgetDarkMode = stringPreferencesKey("widget_dark_mode")
         val welcomeInitialized = booleanPreferencesKey("welcome_initialized")
         val welcomeCompleted = booleanPreferencesKey("welcome_completed")
@@ -379,6 +381,7 @@ class SettingsStore(private val context: Context) {
             rememberPassword = p[Keys.rememberPassword] ?: true,
             predictiveBack = p[Keys.predictiveBack] ?: false,
             themeMode = p[Keys.themeMode] ?: "system",
+        styleMode = p[Keys.styleMode] ?: "lively",
             widgetDarkMode = p[Keys.widgetDarkMode] ?: "system",
             welcomeInitialized = p[Keys.welcomeInitialized] ?: false,
             welcomeCompleted = p[Keys.welcomeCompleted] ?: false,
@@ -525,6 +528,7 @@ class SettingsStore(private val context: Context) {
     }
     suspend fun setPredictiveBack(value: Boolean) = context.dataStore.edit { it[Keys.predictiveBack] = value }
     suspend fun setThemeMode(value: String) = context.dataStore.edit { it[Keys.themeMode] = value }
+    suspend fun setStyleMode(value: String) = context.dataStore.edit { it[Keys.styleMode] = value }
 
     suspend fun setWidgetDarkMode(value: String) =
         context.dataStore.edit { it[Keys.widgetDarkMode] = value }

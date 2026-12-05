@@ -2,6 +2,7 @@ package com.schedule.rachelding.ui.friends
 
 import androidx.compose.animation.AnimatedContent
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
+import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -38,18 +39,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -223,7 +224,7 @@ fun FriendsScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.ArrowBack, "返回",
+                    Icons.Rounded.ArrowBack, "返回",
                     tint = InkDark, modifier = Modifier.size(20.dp),
                 )
             }
@@ -246,7 +247,7 @@ fun FriendsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Outlined.Add, "添加好友",
+                        Icons.Rounded.Add, "添加好友",
                         tint = BrandGreen, modifier = Modifier.size(22.dp),
                     )
                 }
@@ -435,7 +436,7 @@ private fun MyCodeCard(code: String, onCopy: () -> Unit) {
                     .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
             ) {
                 Icon(
-                    Icons.Outlined.ContentCopy, "复制好友码",
+                    Icons.Rounded.ContentCopy, "复制好友码",
                     tint = InkGray, modifier = Modifier.size(16.dp),
                 )
             }
@@ -462,19 +463,13 @@ private fun EmptyFriends(onAdd: () -> Unit) {
             .padding(vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Outlined.People, null, tint = InkGray, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(CdsSpace.sm))
-        Text("还没有好友", fontSize = CdsType.body, color = InkDark)
-        Spacer(Modifier.height(CdsSpace.xs))
-        Text(
-            "加好友需要对方的教务账号，\n添加后可以看他的课表、找双方都空的时间",
-            fontSize = CdsType.caption,
-            lineHeight = 16.sp,
-            color = InkGray,
-            textAlign = TextAlign.Center,
+        CdsEmptyState(
+            title = "还没有好友",
+            subtitle = "加好友需要对方的教务账号，添加后可以看他的课表、找双方都空的时间",
+            action = {
+                TextButton(onClick = onAdd) { Text("添加好友", color = BrandGreen) }
+            },
         )
-        Spacer(Modifier.height(CdsSpace.md))
-        TextButton(onClick = onAdd) { Text("添加好友", color = BrandGreen) }
     }
 }
 
@@ -560,7 +555,7 @@ private fun FriendRow(
         Spacer(Modifier.width(CdsSpace.xs))
         // 星标：把这个人放进首页「常用应用」，再点一次移出
         Icon(
-            imageVector = if (pinned) Icons.Outlined.Check else Icons.Outlined.StarBorder,
+            imageVector = if (pinned) Icons.Rounded.Check else Icons.Rounded.StarBorder,
             contentDescription = if (pinned) "移出常用应用" else "加入常用应用",
             tint = if (pinned) BrandGreen else InkGray,
             modifier = Modifier
@@ -661,7 +656,7 @@ private fun FriendDetail(
                     )
                 } else {
                     Icon(
-                        Icons.Outlined.Refresh, "刷新课表",
+                        Icons.Rounded.Refresh, "刷新课表",
                         tint = BrandGreen,
                         modifier = Modifier.size(18.dp),
                     )
@@ -797,7 +792,7 @@ private fun WeekStepper(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         NavArrow(
-            icon = Icons.Outlined.ChevronLeft,
+            icon = Icons.Rounded.ChevronLeft,
             enabled = week > 1,
         ) { onChange(week - 1) }
         if (onOpenFreeTime != null) {
@@ -825,7 +820,7 @@ private fun WeekStepper(
             )
         }
         NavArrow(
-            icon = Icons.Outlined.ChevronRight,
+            icon = Icons.Rounded.ChevronRight,
             enabled = week < max,
         ) { onChange(week + 1) }
     }

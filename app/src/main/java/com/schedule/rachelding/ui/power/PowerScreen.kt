@@ -35,9 +35,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -434,7 +434,7 @@ fun PowerScreen(onBack: () -> Unit) {
                         }
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(21.dp)) }
+            ) { Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(21.dp)) }
 
             Text(
                 "电费",
@@ -457,7 +457,7 @@ fun PowerScreen(onBack: () -> Unit) {
                     if (loading) {
                         CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = InkMid)
                     } else {
-                        Icon(Icons.Outlined.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Rounded.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -727,7 +727,7 @@ private fun NodeRow(node: PowerApi.Node, index: Int, onClick: () -> Unit) {
     ) {
         Text(node.name, fontSize = CdsType.title, color = InkDark, modifier = Modifier.weight(1f))
         Icon(
-            Icons.Outlined.ChevronRight,
+            Icons.Rounded.ChevronRight,
             null,
             tint = InkGray,
             modifier = Modifier.size(18.dp),
@@ -968,7 +968,7 @@ private fun DetailPane(
                     .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
             Icon(
-                Icons.Outlined.ChevronRight,
+                Icons.Rounded.ChevronRight,
                 null,
                 tint = InkGray,
                 modifier = Modifier

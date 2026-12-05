@@ -34,7 +34,7 @@ object CdsShadow {
      */
     fun sm(shape: Shape = RoundedCornerShape(CdsRadius.lg)): Modifier =
         Modifier.shadow(
-            elevation = 2.dp,
+            elevation = com.schedule.rachelding.ui.theme.StylePreference.pick(2.dp, 1.dp, 4.dp, 4.dp),
             shape = shape,
             ambientColor = Color.Black.copy(alpha = darkBoost * 0.6f),
             spotColor = Color.Black.copy(alpha = darkBoost),
@@ -46,7 +46,7 @@ object CdsShadow {
      */
     fun md(shape: Shape = RoundedCornerShape(CdsRadius.panel)): Modifier =
         Modifier.shadow(
-            elevation = 6.dp,
+            elevation = com.schedule.rachelding.ui.theme.StylePreference.pick(6.dp, 2.dp, 10.dp, 10.dp),
             shape = shape,
             ambientColor = Color.Black.copy(alpha = darkBoost * 0.7f),
             spotColor = Color.Black.copy(alpha = darkBoost),
@@ -58,7 +58,7 @@ object CdsShadow {
      */
     fun lg(shape: Shape = RoundedCornerShape(CdsRadius.xl)): Modifier =
         Modifier.shadow(
-            elevation = 12.dp,
+            elevation = com.schedule.rachelding.ui.theme.StylePreference.pick(12.dp, 6.dp, 16.dp, 16.dp),
             shape = shape,
             ambientColor = Color.Black.copy(alpha = darkBoost * 0.8f),
             spotColor = Color.Black.copy(alpha = darkBoost),
@@ -70,7 +70,7 @@ object CdsShadow {
      */
     fun popover(shape: Shape = RoundedCornerShape(CdsRadius.xxl)): Modifier =
         Modifier.shadow(
-            elevation = 24.dp,
+            elevation = com.schedule.rachelding.ui.theme.StylePreference.pick(24.dp, 16.dp, 28.dp, 28.dp),
             shape = shape,
             ambientColor = Color.Black.copy(alpha = darkBoost * 1.2f),
             spotColor = Color.Black.copy(alpha = darkBoost * 1.5f),

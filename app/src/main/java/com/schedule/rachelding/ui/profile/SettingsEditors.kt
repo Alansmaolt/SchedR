@@ -202,6 +202,18 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                         Text(mode.label, fontSize = CdsType.title, color = InkDark)
                     }
                 }
+                Spacer(Modifier.height(CdsSpace.md))
+                Text("风格", fontSize = CdsType.bodySm, color = InkDark)
+                com.schedule.rachelding.ui.theme.StyleMode.entries.forEach { style ->
+                    Row(Modifier.fillMaxWidth().clickable { model.setStyleMode(style); dismiss() }
+                        .padding(vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = com.schedule.rachelding.ui.theme.StyleMode.of(settings.styleMode) == style,
+                            onClick = { model.setStyleMode(style); dismiss() },
+                        )
+                        Text(style.label, fontSize = CdsType.title, color = InkDark)
+                    }
+                }
             }
         }, confirmButton = { TextButton(onClick = dismiss) { Text("关闭") } }, containerColor = CardWhite)
     }

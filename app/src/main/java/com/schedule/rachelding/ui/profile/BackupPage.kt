@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -102,7 +102,7 @@ internal fun BackupPage() {
         SettingsSection("立即备份") {
             SettingsItem(
                 "新建备份",
-                Icons.Outlined.CloudUpload,
+                Icons.Rounded.CloudUpload,
                 subtitle = entries.firstOrNull()?.let {
                     "最近：${BackupManager.formatTime(it.createdAt)} · ${BackupManager.formatSize(it.sizeBytes)}"
                 } ?: "还没有备份，先来一份",
@@ -120,7 +120,7 @@ internal fun BackupPage() {
             }
             SettingsItem(
                 "从文件导入",
-                Icons.Outlined.FileOpen,
+                Icons.Rounded.FileOpen,
                 subtitle = "选一个 zip（聊天收到的、从旧手机拷出来的）直接恢复",
                 enabled = !busy,
                 divider = true,
@@ -129,7 +129,7 @@ internal fun BackupPage() {
             }
             SettingsSwitchItem(
                 "每天自动备份",
-                Icons.Outlined.Archive,
+                Icons.Rounded.Archive,
                 "打开 App 时检查，一天最多留一份，只保留最近 8 份",
                 autoEnabled,
                 { on ->
@@ -141,7 +141,7 @@ internal fun BackupPage() {
             )
             SettingsSwitchItem(
                 "包含账户与设置",
-                Icons.Outlined.Share,
+                Icons.Rounded.Share,
                 "关掉就只备份课表、笔记、收藏这些；设置与登录态在 datastore 里，会整块跳过",
                 includeAccounts,
                 { includeAccounts = it },
@@ -155,7 +155,7 @@ internal fun BackupPage() {
             if (entries.isEmpty()) {
                 SettingsItem(
                     "还没有备份",
-                    Icons.Outlined.Archive,
+                    Icons.Rounded.Archive,
                     subtitle = "点上面「新建备份」，或者等自动备份跑一次",
                     enabled = false,
                 ) {}
@@ -163,7 +163,7 @@ internal fun BackupPage() {
                 entries.forEachIndexed { i, e ->
                     SettingsItem(
                         e.title,
-                        Icons.Outlined.Restore,
+                        Icons.Rounded.Restore,
                         subtitle = buildString {
                             append(BackupManager.formatTime(e.createdAt))
                             append(" · ")

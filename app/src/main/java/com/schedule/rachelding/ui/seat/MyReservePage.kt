@@ -30,8 +30,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -59,6 +59,7 @@ import com.schedule.rachelding.ui.theme.appBackground
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
 
 /**
  * 我的预约（独立页，不再用弹窗）。
@@ -100,7 +101,7 @@ fun MyReservePage(
                     .emilTap(onTap = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text(
@@ -129,7 +130,7 @@ fun MyReservePage(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Refresh,
+                    Icons.Rounded.Refresh,
                     "刷新",
                     tint = if (busy) BrandGreen else InkGray,
                     modifier = Modifier
@@ -150,11 +151,10 @@ fun MyReservePage(
                 Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("还没有预约记录", fontSize = CdsType.body, color = InkMid)
-                    Spacer(Modifier.height(CdsSpace.xs))
-                    Text("每天 22:00 之后开放次日预约", fontSize = CdsType.bodySm, color = InkGray)
-                }
+                CdsEmptyState(
+                    title = "还没有预约记录",
+                    subtitle = "每天 22:00 之后开放次日预约",
+                )
             }
             else -> LazyColumn(
                 // 列表吃满剩余高度；底部多留 96dp 给悬浮玻璃底栏，最后一张卡能滑到它上面

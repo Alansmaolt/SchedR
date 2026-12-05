@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccessTime
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,7 +56,7 @@ internal fun ClassReminderSettings(viewModel: MainViewModel) {
     SettingsSection("上课提醒") {
         SettingsSwitchItem(
             "开启上课提醒",
-            Icons.Outlined.NotificationsActive,
+            Icons.Rounded.NotificationsActive,
             "课前与上课时通过通知提醒",
             s.classReminderEnabled,
             viewModel::setClassReminderEnabled,
@@ -65,7 +65,7 @@ internal fun ClassReminderSettings(viewModel: MainViewModel) {
         if (s.classReminderEnabled) {
             SettingsSwitchItem(
                 "课前提醒",
-                Icons.Outlined.AccessTime,
+                Icons.Rounded.AccessTime,
                 "提前 ${s.classReminderAdvanceMinutes} 分钟提醒",
                 s.classReminderBefore,
                 viewModel::setClassReminderBefore,
@@ -73,7 +73,7 @@ internal fun ClassReminderSettings(viewModel: MainViewModel) {
             )
             SettingsSwitchItem(
                 "上课提醒",
-                Icons.Outlined.NotificationsActive,
+                Icons.Rounded.NotificationsActive,
                 "上课时刻提醒",
                 s.classReminderOnStart,
                 viewModel::setClassReminderOnStart,
@@ -81,7 +81,7 @@ internal fun ClassReminderSettings(viewModel: MainViewModel) {
             )
             SettingsSwitchItem(
                 "下课提醒",
-                Icons.Outlined.AccessTime,
+                Icons.Rounded.AccessTime,
                 "下课时提醒",
                 s.classReminderOnEnd,
                 viewModel::setClassReminderOnEnd,

@@ -21,19 +21,19 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.EventSeat
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.EventSeat
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -373,21 +373,21 @@ private fun QuickAppCell(
 }
 
 internal fun iconOf(id: String): ImageVector = when (id) {
-    QuickAppId.TIMETABLE -> Icons.Outlined.CalendarMonth
-    QuickAppId.GRADES -> Icons.Outlined.EmojiEvents
-    QuickAppId.EXAMS -> Icons.Outlined.School
-    QuickAppId.UJING -> Icons.Outlined.WaterDrop
-    QuickAppId.CET -> Icons.Outlined.DateRange
-    QuickAppId.KAOYAN -> Icons.Outlined.TrendingUp
-    QuickAppId.BACK_HOME -> Icons.Outlined.Home
-    QuickAppId.NOTICES -> Icons.Outlined.Notifications
-    QuickAppId.FRIENDS -> Icons.Outlined.People
-    QuickAppId.POWER -> Icons.Outlined.Bolt
-    QuickAppId.SEAT -> Icons.Outlined.EventSeat
+    QuickAppId.TIMETABLE -> Icons.Rounded.CalendarMonth
+    QuickAppId.GRADES -> Icons.Rounded.EmojiEvents
+    QuickAppId.EXAMS -> Icons.Rounded.School
+    QuickAppId.UJING -> Icons.Rounded.WaterDrop
+    QuickAppId.CET -> Icons.Rounded.DateRange
+    QuickAppId.KAOYAN -> Icons.Rounded.TrendingUp
+    QuickAppId.BACK_HOME -> Icons.Rounded.Home
+    QuickAppId.NOTICES -> Icons.Rounded.Notifications
+    QuickAppId.FRIENDS -> Icons.Rounded.People
+    QuickAppId.POWER -> Icons.Rounded.Bolt
+    QuickAppId.SEAT -> Icons.Rounded.EventSeat
     // 取件：身份码用扫码图标，待取列表用包裹图标
-    QuickAppId.PDD_CODE, QuickAppId.TB_CODE -> Icons.Outlined.QrCodeScanner
-    QuickAppId.PDD_PENDING, QuickAppId.TB_PENDING -> Icons.Outlined.Inventory2
+    QuickAppId.PDD_CODE, QuickAppId.TB_CODE -> Icons.Rounded.QrCodeScanner
+    QuickAppId.PDD_PENDING, QuickAppId.TB_PENDING -> Icons.Rounded.Inventory2
     // 好友快捷入口：用人物图标，跟固定入口区分开
-    else -> if (QuickAppId.isFriendEntry(id)) Icons.Outlined.People
-    else Icons.Outlined.CalendarMonth
+    else -> if (QuickAppId.isFriendEntry(id)) Icons.Rounded.People
+    else Icons.Rounded.CalendarMonth
 }

@@ -24,7 +24,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,7 +82,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                     Modifier.size(44.dp).clip(RoundedCornerShape(CdsRadius.xl)).background(UJingSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.PhoneAndroid, null, tint = UJingInk, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.PhoneAndroid, null, tint = UJingInk, modifier = Modifier.size(22.dp))
                 }
             }
             Spacer(Modifier.height(CdsSpace.md))

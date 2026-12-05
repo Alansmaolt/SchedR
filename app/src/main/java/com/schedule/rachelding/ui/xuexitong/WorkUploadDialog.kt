@@ -26,8 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -442,7 +442,7 @@ fun WorkUploadDialog(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            Icons.Outlined.Close, null,
+                                            Icons.Rounded.Close, null,
                                             tint = Color.White,
                                             modifier = Modifier.size(11.dp),
                                         )
@@ -463,7 +463,7 @@ fun WorkUploadDialog(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        Icons.Outlined.AddPhotoAlternate, "选择图片",
+                                        Icons.Rounded.AddPhotoAlternate, "选择图片",
                                         tint = NoticeBlue, modifier = Modifier.size(20.dp),
                                     )
                                 }

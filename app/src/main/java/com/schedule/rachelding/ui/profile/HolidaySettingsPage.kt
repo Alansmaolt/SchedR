@@ -2,9 +2,9 @@ package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +53,7 @@ internal fun HolidaySettingsPage(s: AppSettings, viewModel: MainViewModel) {
         SettingsSection {
             SettingsSwitchItem(
                 title = "法定节假日标注",
-                icon = Icons.Outlined.Event,
+                icon = Icons.Rounded.Event,
                 subtitle = "元旦 / 春节 / 清明等放假日在课表标红",
                 checked = s.holidayMark,
                 onChange = viewModel::setHolidayMark,
@@ -61,7 +61,7 @@ internal fun HolidaySettingsPage(s: AppSettings, viewModel: MainViewModel) {
             )
             SettingsSwitchItem(
                 title = "调休标注",
-                icon = Icons.Outlined.Work,
+                icon = Icons.Rounded.Work,
                 subtitle = "补班日（周末上课）标「班」",
                 checked = s.holidayRestMark,
                 onChange = viewModel::setHolidayRestMark,
@@ -69,7 +69,7 @@ internal fun HolidaySettingsPage(s: AppSettings, viewModel: MainViewModel) {
             )
             SettingsItem(
                 "重新获取 $yearNow 年安排",
-                Icons.Outlined.Refresh,
+                Icons.Rounded.Refresh,
                 subtitle = if (loading) "获取中…"
                 else "${holidays.count { it.off }} 天假 · ${holidays.count { !it.off }} 天调休",
             ) { reload(true) }
@@ -83,7 +83,7 @@ internal fun HolidaySettingsPage(s: AppSettings, viewModel: MainViewModel) {
                     val marked = h.date !in s.holidayHidden
                     SettingsItem(
                         if (h.off) h.name else "调休 · ${h.name}",
-                        if (h.off) Icons.Outlined.Event else Icons.Outlined.Work,
+                        if (h.off) Icons.Rounded.Event else Icons.Rounded.Work,
                         subtitle = h.date,
                         value = if (marked) "标注中" else "已取消",
                         divider = i != holidays.lastIndex,

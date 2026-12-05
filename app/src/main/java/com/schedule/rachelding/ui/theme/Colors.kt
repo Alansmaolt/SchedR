@@ -62,10 +62,19 @@ fun updateThemeDark(dark: Boolean) {
 val SageBg: Color get() = if (themeDark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1)  // ux:ignore
 
 /** 卡片 = CDS Surface 2：明 #ffffff / 暗 #1A1A19 */
-val CardWhite: Color get() = if (themeDark) Color(0xFF242426) else Color(0xFFFBFBFD)  // ux:ignore
+val CardWhite: Color get() = when {
+    themeDark -> Color(0xFF242426)
+    StylePreference.texture -> Color(0xFFFFFFFF)
+    else -> Color(0xFFFBFBFD)
+}  // ux:ignore
 
 /** 发丝边 = CDS hairline：高分屏 0.5dp 补偿，比原来淡得多 */
-val Hairline: Color get() = if (themeDark) Color(0x2BFFFFFF) else Color(0x28000000)  // ux:ignore
+val Hairline: Color get() = when {
+    themeDark -> if (StylePreference.texture) Color(0x38FFFFFF) else Color(0x2BFFFFFF)
+    StylePreference.minimal -> Color(0x1F000000)
+    StylePreference.texture -> Color(0x33000000)
+    else -> Color(0x28000000)
+}  // ux:ignore
 
 // ── 文字三档：明色指深灰、暗色指浅灰（反相别名机制）──
 
@@ -154,20 +163,17 @@ data class CoursePalette(
  * 因为深色下高饱和会「发光」。
  */
 private fun macaronLight(h: Float) = CoursePalette(
-    // 底色从 L=0.90 降到 0.86：课程卡在课表里占屏幅最大，
-    // 原来的 0.90 接近纯白，整屏看过去「白花花一片」。
-    // 降到 0.86 既保留马卡龙的轻盈，又不至于抢戏。
-    container = Color.hsl(h, 0.64f, 0.86f),
-    title = Color.hsl(h, 0.54f, 0.34f),
-    body = Color.hsl(h, 0.48f, 0.40f),
-    dot = Color.hsl(h, 0.54f, 0.34f),
+    container = Color.hsl(h, StylePreference.pick(0.64f, 0.30f, 0.64f, 0.80f), StylePreference.pick(0.86f, 0.97f, 0.86f, 0.87f)),
+    title = Color.hsl(h, StylePreference.pick(0.54f, 0.66f, 0.54f, 0.70f), StylePreference.pick(0.34f, 0.38f, 0.34f, 0.36f)),
+    body = Color.hsl(h, StylePreference.pick(0.48f, 0.30f, 0.48f, 0.62f), StylePreference.pick(0.40f, 0.44f, 0.40f, 0.42f)),
+    dot = Color.hsl(h, StylePreference.pick(0.54f, 0.72f, 0.54f, 0.70f), StylePreference.pick(0.34f, 0.45f, 0.34f, 0.36f)),
 )
 
 private fun macaronDark(h: Float) = CoursePalette(
-    container = Color.hsl(h, 0.42f, 0.22f),
-    title = Color.hsl(h, 0.62f, 0.76f),
-    body = Color.hsl(h, 0.48f, 0.62f),
-    dot = Color.hsl(h, 0.62f, 0.70f),
+    container = Color.hsl(h, StylePreference.pick(0.42f, 0.24f, 0.42f, 0.52f), StylePreference.pick(0.22f, 0.16f, 0.22f, 0.24f)),
+    title = Color.hsl(h, StylePreference.pick(0.62f, 0.60f, 0.62f, 0.72f), StylePreference.pick(0.76f, 0.74f, 0.76f, 0.78f)),
+    body = Color.hsl(h, StylePreference.pick(0.48f, 0.30f, 0.48f, 0.58f), StylePreference.pick(0.62f, 0.60f, 0.62f, 0.66f)),
+    dot = Color.hsl(h, StylePreference.pick(0.62f, 0.66f, 0.62f, 0.72f), StylePreference.pick(0.70f, 0.68f, 0.70f, 0.72f)),
 )
 
 private fun macaron(h: Float) = if (themeDark) macaronDark(h) else macaronLight(h)

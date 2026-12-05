@@ -12,7 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.rounded.Notifications
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.rememberEmilEnter
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,13 +41,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Air
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.LocalLaundryService
-import androidx.compose.material.icons.outlined.Shower
-import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.LocalLaundryService
+import androidx.compose.material.icons.rounded.Shower
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -101,7 +101,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
     // 设备选择
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.WaterDrop, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.WaterDrop, null, tint = UJingInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(CdsSpace.sm))
             // 设备槽由扫码绑定，不再写死楼栋与机器
             Text("饮水机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
@@ -123,7 +123,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
-                            Icons.Outlined.QrCodeScanner, null,
+                            Icons.Rounded.QrCodeScanner, null,
                             tint = UJingInk, modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.height(CdsSpace.xs))
@@ -226,7 +226,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
         Spacer(Modifier.height(CdsSpace.md))
         UJingCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(CdsSpace.sm))
                 Text(s.waterStatusText, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
             }
@@ -317,7 +317,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
     // 状态卡
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Shower, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Shower, null, tint = UJingInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 if (sh.active) "洗浴进行中" else "未激活",
@@ -527,7 +527,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
 
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Air, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Air, null, tint = UJingInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(CdsSpace.sm))
             Text("吹风机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Spacer(Modifier.weight(1f))
@@ -767,7 +767,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
     if (s.washerRunning != null) {
         UJingCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
                     Text("洗衣进行中", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
@@ -817,7 +817,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
 
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.LocationOn, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.LocationOn, null, tint = UJingInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(CdsSpace.sm))
             Text("全校洗衣房", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Spacer(Modifier.weight(1f))
@@ -1031,7 +1031,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
 
     UJingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.LocalLaundryService, null, tint = UJingInk, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(CdsSpace.sm))
             Text("洗衣机", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
         }
@@ -1174,7 +1174,7 @@ private fun WasherStoreRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                androidx.compose.material.icons.Icons.Outlined.Notifications,
+                androidx.compose.material.icons.Icons.Rounded.Notifications,
                 "盯这家",
                 tint = if (watching) UJingInk else InkGray.copy(alpha = 0.7f),
                 modifier = Modifier.size(15.dp),
