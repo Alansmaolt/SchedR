@@ -141,37 +141,29 @@ jobs:
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
-          set -euo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          set -uo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          if [ -z "${APK:-}" ]; then echo "没有产物，跳过"; exit 0; fi
+          API="https://gitee.com/api/v5/repos/A3238267611/SchedR"
           TAG="v${APP_VERSION}"
-          echo "APK=$APK TAG=$TAG"
 
-          # 建 release；已存在时接口会报错，这里退回按 tag 查 id
-          RID=$(curl -s -X POST "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases" \
+          RID=$(curl -s -X POST "$API/releases" \
             -d "access_token=$GITEE_TOKEN" \
             -d "tag_name=$TAG" \
             -d "name=SchedR $APP_VERSION" \
             -d "body=自动构建自 $GITHUB_SHA" \
-            -d "target_commitish=main" \
-            | python3 -c "import json,sys
-try:
-    d=json.load(sys.stdin); print(d.get('id') or '')
-except Exception: print('')")
+            -d "target_commitish=main" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 
-          if [ -z "$RID" ]; then
-            RID=$(curl -s "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/tags/$TAG?access_token=$GITEE_TOKEN" \
-              | python3 -c "import json,sys
-try:
-    d=json.load(sys.stdin); print(d.get('id') or '')
-except Exception: print('')")
+          if [ -z "${RID:-}" ]; then
+            RID=$(curl -s "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
           fi
 
-          if [ -z "$RID" ]; then
+          if [ -z "${RID:-}" ]; then
             echo "Gitee release 建不出来，跳过附件上传"
             exit 0
           fi
 
-          curl -s -X POST "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/$RID/attach_files?access_token=$GITEE_TOKEN" \
+          curl -s -X POST "$API/releases/$RID/attach_files?access_token=$GITEE_TOKEN" \
             -F "file=@$APK" -w "\nattach HTTP %{http_code}\n"
 
       - name: 更新 Gitee nightly
@@ -185,13 +177,9 @@ except Exception: print('')")
           APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
           if [ -z "${APK:-}" ]; then echo "没有产物，跳过"; exit 0; fi
           API="https://gitee.com/api/v5/repos/A3238267611/SchedR"
-          JQID='import json,sys
-try:
-    d=json.load(sys.stdin); print(d.get("id") or "")
-except Exception: print("")'
 
-          OLD=$(curl -s "$API/releases/tags/nightly?access_token=$GITEE_TOKEN" | python3 -c "$JQID")
-          if [ -n "$OLD" ]; then
+          OLD=$(curl -s "$API/releases/tags/nightly?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+          if [ -n "${OLD:-}" ]; then
             curl -s -X DELETE "$API/releases/$OLD?access_token=$GITEE_TOKEN" -o /dev/null -w "删旧 nightly=%{http_code}\n" || true
             sleep 2
           fi
@@ -202,9 +190,9 @@ except Exception: print("")'
             -d "name=SchedR nightly（最新构建）" \
             -d "body=每次推送到 main 自动覆盖，不是正式版本。正式版看 v2.1.x。" \
             -d "target_commitish=main" \
-            -d "prerelease=true" | python3 -c "$JQID")
+            -d "prerelease=true" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
 
-          if [ -z "$RID" ]; then echo "nightly release 没建出来，跳过"; exit 0; fi
+          if [ -z "${RID:-}" ]; then echo "nightly release 没建出来，跳过"; exit 0; fi
 
           curl -s -X POST "$API/releases/$RID/attach_files?access_token=$GITEE_TOKEN" \
             -F "file=@$APK" -w "\n上传 HTTP %{http_code}\n"
