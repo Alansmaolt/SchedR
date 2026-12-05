@@ -1,0 +1,278 @@
+package com.schedule.rachelding.ui.homework
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.schedule.rachelding.TimetableApp
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkError
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkException
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkGuard
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkItem
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkRepositoryFactory
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkSnapshot
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * 作业页状态。
+ *
+ * [phase] 就是 UI 的 7 种状态映射依据，别在 Composable 里靠一堆布尔组合推断。
+ */
+data class HomeworkUiState(
+    val phase: Phase = Phase.LOADING,
+    val snapshot: HomeworkSnapshot = HomeworkSnapshot(),
+    val refreshing: Boolean = false,
+    val detail: HomeworkDetail? = null,
+    val detailLoading: Boolean = false,
+    val submitting: Boolean = false,
+    val message: String? = null,
+    val messageIsError: Boolean = false,
+    /** 从通知/顶部卡带进来的定位目标。列表到位后由 UI 消费一次。 */
+    val focusKey: String? = null,
+    /** 上传完成事件：UI 消费后把 [html] 拼进对应题的答案。 */
+    val attachmentEvent: AttachmentEvent? = null,
+) {
+    /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
+    data class AttachmentEvent(val questionId: String, val html: String)
+    enum class Phase { LOADING, READY, EMPTY, ERROR, OFFLINE }
+
+    val items: List<HomeworkItem> get() = snapshot.items
+}
+
+class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val container = (app as TimetableApp).container
+    private val store = HomeworkStore(app)
+    private val repo = HomeworkRepositoryFactory.create(app, container.xuexitong.sessionJar())
+
+    private val _state = MutableStateFlow(HomeworkUiState())
+    val state = _state.asStateFlow()
+
+    /** 标记「定位到之后直接进作答页」，用于通知卡长按直达。 */
+    private var autoOpenKey: String? = null
+
+    /**
+     * 首次进入：先给缓存立刻有内容，再后台刷新。
+     *
+     * @param focusKey  要定位的 key（workId / taskrefId）
+     * @param autoOpen  定位到之后是否直接打开作答页（通知卡长按用）
+     */
+    fun enter(focusKey: String? = null, autoOpen: Boolean = false) {
+        autoOpenKey = if (autoOpen) focusKey else null
+        _state.update { it.copy(focusKey = focusKey) }
+        val cached = repo.cached()
+        if (cached != null && cached.hasItems) {
+            _state.update {
+                it.copy(phase = HomeworkUiState.Phase.READY, snapshot = cached)
+            }
+        }
+        refresh(force = false)
+    }
+
+    fun refresh(force: Boolean = true) {
+        if (_state.value.refreshing) return
+        _state.update {
+            it.copy(
+                refreshing = true,
+                phase = if (it.items.isEmpty()) HomeworkUiState.Phase.LOADING else it.phase,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val snapshot = repo.refresh(force)
+                _state.update { s ->
+                    val phase = when {
+                        snapshot.hasItems -> HomeworkUiState.Phase.READY
+                        snapshot.error == HomeworkError.OFFLINE -> HomeworkUiState.Phase.OFFLINE
+                        snapshot.error != HomeworkError.NONE -> HomeworkUiState.Phase.ERROR
+                        else -> HomeworkUiState.Phase.EMPTY
+                    }
+                    s.copy(
+                        refreshing = false,
+                        snapshot = snapshot,
+                        phase = phase,
+                        message = snapshot.message.takeIf { it.isNotBlank() },
+                        messageIsError = snapshot.error != HomeworkError.NONE,
+                    )
+                }
+                // 通知卡长按进来：列表一到就直接开那一份的作答页
+                val want = autoOpenKey
+                if (want != null && _state.value.detail == null) {
+                    autoOpenKey = null
+                    val target = snapshot.items.firstOrNull {
+                        it.key == want || it.workId == want
+                    }
+                    if (target != null) openDetail(target)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val kind = (e as? HomeworkException)?.kind ?: HomeworkError.STRUCTURE
+                _state.update { s ->
+                    s.copy(
+                        refreshing = false,
+                        phase = if (s.items.isEmpty()) HomeworkUiState.Phase.ERROR
+                        else HomeworkUiState.Phase.READY,
+                        message = e.message ?: "刷新失败",
+                        messageIsError = true,
+                    )
+                }
+                if (kind == HomeworkError.NEED_LOGIN) HomeworkGuard.reset()
+            }
+        }
+    }
+
+    /** 打开作答页。 */
+    fun openDetail(item: HomeworkItem) {
+        if (_state.value.detailLoading) return
+        _state.update { it.copy(detailLoading = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val detail = repo.detail(item)
+                _state.update { it.copy(detailLoading = false, detail = detail) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        detailLoading = false,
+                        message = e.message ?: "打开作业失败",
+                        messageIsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeDetail() = _state.update { it.copy(detail = null) }
+
+    /** 暂存。这一段永远是默认路径：先证明能写，再交卷。 */
+    fun saveDraft(answers: Map<String, String>) = doSubmit(answers, submit = false)
+
+    fun submitNow(answers: Map<String, String>) = doSubmit(answers, submit = true)
+
+    private fun doSubmit(answers: Map<String, String>, submit: Boolean) {
+        val detail = _state.value.detail ?: return
+        if (_state.value.submitting) return
+        _state.update { it.copy(submitting = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val result = repo.submit(detail, answers, submit)
+                _state.update {
+                    it.copy(
+                        submitting = false,
+                        message = if (result.ok) {
+                            val base = if (submit) "已提交" else "已暂存"
+                            val rb = result.readback
+                            if (rb != null && rb.checked > 0) {
+                                val head = "$base（写入 ${result.savedQuestionCount} 题 · " +
+                                    "回读核对 ${rb.matched}/${rb.checked}）"
+                                if (rb.allMatched) head
+                                else head + "　有 ${rb.missing.size} 题对不上：" +
+                                    rb.samples.firstOrNull().orEmpty()
+                            } else {
+                                "$base（写入 ${result.savedQuestionCount} 题）"
+                            }
+                        } else {
+                            result.message.ifBlank { "提交失败" }
+                        },
+                        messageIsError = !result.ok,
+                    )
+                }
+                if (result.ok) refresh(force = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        submitting = false,
+                        message = e.message ?: "提交失败",
+                        messageIsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 上传一张图并把它拼进指定题目的答案。
+     *
+     * 拼法照抄网页编辑器：`<p><img src="..."></p>`。
+     * 上传失败只提示，不动答案。
+     */
+    fun uploadImage(questionId: String, bytes: ByteArray, fileName: String = "answer.jpg") {
+        val detail = _state.value.detail ?: return
+        if (!detail.upload.ready) {
+            _state.update {
+                it.copy(message = "页面没提供上传凭证，请重新打开这道作业", messageIsError = true)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(submitting = false, message = "上传中…", messageIsError = false) }
+            try {
+                val result = repo.uploadImage(detail.upload, bytes, fileName)
+                if (result.ok) {
+                    val html = "<p><img src=\"" + result.url + "\"></p>"
+                    _state.update {
+                        it.copy(
+                            message = "图片已插入",
+                            messageIsError = false,
+                            attachmentEvent = HomeworkUiState.AttachmentEvent(questionId, html),
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            message = result.message.ifBlank { "上传失败" },
+                            messageIsError = true,
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "上传失败", messageIsError = true) }
+            }
+        }
+    }
+
+    fun consumeAttachment() = _state.update { it.copy(attachmentEvent = null) }
+
+    /**
+     * 重做：把这份作业的重做端点打一次，成功后关掉详情回列表。
+     *
+     * 重做会让 answerId 变掉，所以不复用旧的作答页，让用户重新点一次更稳。
+     */
+    fun redo() {
+        val d = _state.value.detail ?: return
+        if (_state.value.refreshing) return
+        viewModelScope.launch {
+            try {
+                repo.redo(
+                    HomeworkItem(
+                        courseId = d.courseId,
+                        classId = d.classId,
+                        workId = d.workId,
+                        answerId = d.answerId,
+                    ),
+                )
+                _state.update { it.copy(detail = null, message = "已重置，可以重新作答", messageIsError = false) }
+                refresh(force = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "重做失败", messageIsError = true) }
+            }
+        }
+    }
+
+    fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    fun consumeFocus() = _state.update { it.copy(focusKey = null) }
+}

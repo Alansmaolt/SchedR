@@ -1,0 +1,553 @@
+package com.schedule.rachelding.data.xuexitong.homework
+
+import org.json.JSONObject
+
+/**
+ * 作业四条请求。
+ *
+ * 接口形态 1:1 照抄口袋微工具箱（它踩过的参数坑都在这了）：
+ *   ① interaction 取凭证  cpi / stuenc / t / workEnc
+ *   ② work/list    拉清单
+ *   ③ work/task    拉作答页（必须带 enc_task，否则给的是只读详情页）
+ *   ④ addStudentWorkNewWeb 提交（pyFlag 空=交卷，1=暂存）
+ *
+ * 与它的区别只有一处：本类不做缓存、不做重试，那些在 repository 层。
+ * 这里只负责「一次请求 + 一次判定」，好测也好替换。
+ */
+class HomeworkApi(private val session: HomeworkSession) {
+
+    /** 取课程凭证。`courseId` + `classId` 已知时直接给；`cpi` 有时要先从 URL 拿。 */
+    fun credential(courseId: String, classId: String, cpiFromUrl: String = ""): HomeworkCredential {
+        HomeworkGuard.ensure()
+        val url = "$INTERACTION?courseId=${HomeworkSession.encode(courseId)}" +
+            "&classId=${HomeworkSession.encode(classId)}" +
+            (if (cpiFromUrl.isNotBlank()) "&cpi=${HomeworkSession.encode(cpiFromUrl)}" else "")
+
+        val raw = session.get(url, referer = "$BASE/")
+        val err = HomeworkGuard.classify(raw.code, raw.body)
+        if (err != HomeworkError.NONE) {
+            HomeworkGuard.onFailure(err)
+            throw HomeworkException(
+                messageFor(err),
+                err,
+                detail = "interaction code=${raw.code} len=${raw.body.length}",
+            )
+        }
+
+        val body = raw.body
+        val cpi = HomeworkParser.param(body, "cpi")
+            .ifBlank { jsVar(body, "cpi") }
+            .ifBlank { cpiFromUrl }
+        val workEnc = HomeworkParser.param(body, "workEnc")
+            .ifBlank { jsVar(body, "workEnc") }
+        val stuenc = HomeworkParser.param(body, "stuenc").ifBlank { jsVar(body, "stuenc") }
+        val t = HomeworkParser.param(body, "t").ifBlank { jsVar(body, "t") }
+
+        val cred = HomeworkCredential(courseId, classId, cpi, stuenc, t, workEnc)
+        if (!cred.usable) {
+            throw HomeworkException(
+                "课程凭证不足（缺 cpi 或 workEnc）：可能未登录，或这门课需要先过人脸验证。",
+                HomeworkError.STRUCTURE,
+                detail = "len=${body.length} 含interaction=${body.contains("interaction", true)} " +
+                    "含workEnc=${body.contains("workEnc", true)} 含cpi=${body.contains("cpi=")}",
+            )
+        }
+        HomeworkGuard.onSuccess()
+        return cred
+    }
+
+    /** 拉某门课的作业清单。 */
+    fun list(cred: HomeworkCredential, page: Int = 1): List<HomeworkItem> {
+        HomeworkGuard.ensure()
+        val url = "$BASE/mooc2/work/list?courseId=${cred.courseId}" +
+            "&classId=${cred.classId}" +
+            "&cpi=${HomeworkSession.encode(cred.cpi)}" +
+            "&ut=s" +
+            "&t=${HomeworkSession.encode(cred.t)}" +
+            "&stuenc=${HomeworkSession.encode(cred.stuenc)}" +
+            "&enc=${HomeworkSession.encode(cred.workEnc)}" +
+            (if (page > 1) "&pageNum=$page" else "")
+
+        val raw = session.get(url, referer = "$BASE/mooc2/work/list")
+        val looksLikeList = raw.body.contains("goTask") || raw.body.contains("enc_task")
+        val err = HomeworkGuard.classify(raw.code, raw.body, looksLikeList)
+        if (err != HomeworkError.NONE) {
+            HomeworkGuard.onFailure(err)
+            throw HomeworkException(
+                messageFor(err), err,
+                detail = "list code=${raw.code} len=${raw.body.length} " +
+                    "goTask=${raw.body.contains("goTask")}",
+            )
+        }
+
+        val items = HomeworkParser.parseList(
+            html = raw.body,
+            courseId = cred.courseId,
+            classId = cred.classId,
+        )
+
+        if (items.isEmpty() && !looksLikeList) {
+            throw HomeworkException(
+                "拿到的不是作业列表页，可能结构变了或被跳转。",
+                HomeworkError.STRUCTURE,
+                detail = "len=${raw.body.length} digest=${digest(raw.body)}",
+            )
+        }
+        if (items.isEmpty() && looksLikeList) {
+            // 有骨架但解析出 0 条：这是解析器要修，不是网络问题。带回 digest 方便定位。
+            throw HomeworkException(
+                "找到列表骨架但解析出 0 条，可能是页面结构变了。",
+                HomeworkError.STRUCTURE,
+                detail = "len=${raw.body.length} digest=${digest(raw.body)}",
+            )
+        }
+        HomeworkGuard.onSuccess()
+        return items
+    }
+
+    /** 打开作答页。`encTask` 为空时会退化成只读详情页，这里提前拦住。 */
+    fun detail(item: HomeworkItem, cpiFallback: String = ""): HomeworkDetail {
+        HomeworkGuard.ensure()
+        if (item.workId.isBlank()) {
+            throw HomeworkException("这条作业没有 workId，无法打开作答页。", HomeworkError.STRUCTURE)
+        }
+        val cpi = item.cpi.ifBlank { cpiFallback }
+        val url = "$BASE/mooc-ans/mooc2/work/task" +
+            "?courseId=${item.courseId}" +
+            "&classId=${item.classId}" +
+            "&cpi=${HomeworkSession.encode(cpi)}" +
+            "&workId=${HomeworkSession.encode(item.workId)}" +
+            "&answerId=${HomeworkSession.encode(item.answerId)}" +
+            "&ut=s" +
+            "&enc=${HomeworkSession.encode(item.encTask)}"
+
+        val raw = session.get(url, referer = "$BASE/mooc2/work/list")
+        val err = HomeworkGuard.classify(raw.code, raw.body, raw.body.contains("question", true))
+        if (err != HomeworkError.NONE) {
+            HomeworkGuard.onFailure(err)
+            throw HomeworkException(messageFor(err), err, detail = "task code=${raw.code}")
+        }
+
+        val detail = HomeworkParser.parseDetail(raw.body, url)
+        if (detail.faceRequired) {
+            throw HomeworkException(
+                "这门课要求先过人脸验证。请用学习通 App 或电脑网页打开一次这门课、过一次脸，再回来重试。",
+                HomeworkError.FACE,
+                detail = "startface",
+            )
+        }
+        if (!detail.hasStructure && detail.fallbackText.isBlank()) {
+            throw HomeworkException(
+                "作答页没有解析出题目（可能被跳到详情页）。",
+                HomeworkError.STRUCTURE,
+                detail = "len=${raw.body.length} enc=${item.encTask.take(12)}",
+            )
+        }
+        HomeworkGuard.onSuccess()
+        return detail
+    }
+
+    /**
+     * 提交 / 暂存。
+     *
+     * @param submit true = 正式交卷（pyFlag 空）；false = 暂存（pyFlag=1）。
+     *        **默认交 false**：暂存是幂等的，先用它验证链路，再让人点正式交卷。
+     */
+    fun submit(
+        detail: HomeworkDetail,
+        answers: Map<String, String>,
+        submit: Boolean = false,
+    ): HomeworkSubmitResult {
+        HomeworkGuard.ensure()
+        if (!detail.canSubmit) {
+            throw HomeworkException(
+                if (detail.readOnly) "这是只读详情页，没有提交表单，无法在这里交卷。"
+                else "缺少 enc_work，无法提交（请重新打开作答页）。",
+                HomeworkError.STRUCTURE,
+            )
+        }
+
+        val fields = buildSubmitFields(detail, answers, submit)
+        val url = buildSubmitUrl(detail, submit)
+
+        val raw = session.postForm(url, fields, referer = detail.pageUrl.ifBlank { "$BASE/" })
+        val json = runCatching { JSONObject(raw.body) }.getOrNull()
+
+        val ok = json != null && (
+            json.optBoolean("status", false) ||
+                json.optInt("status", 0) == 1 ||
+                json.optString("status") == "true"
+            )
+        val rejected = json != null && (
+            json.optString("status") == "false" || json.optInt("status", 1) == 0
+            )
+
+        if (!ok) {
+            val err = HomeworkGuard.classify(raw.code, raw.body)
+            if (err != HomeworkError.NONE) HomeworkGuard.onFailure(err)
+            return HomeworkSubmitResult(
+                ok = false,
+                rejected = rejected,
+                statusCode = raw.code,
+                message = json?.optString("msg").orEmpty()
+                    .ifBlank { json?.optString("message").orEmpty() }
+                    .ifBlank { "学习通没有返回成功（HTTP ${raw.code}）" },
+                savedQuestionCount = countAnswered(fields),
+            )
+        }
+        HomeworkGuard.onSuccess()
+        return HomeworkSubmitResult(
+            ok = true,
+            statusCode = raw.code,
+            message = json?.optString("msg").orEmpty().ifBlank { if (submit) "已提交" else "已暂存" },
+            savedQuestionCount = countAnswered(fields),
+        )
+    }
+
+
+    // ── 上传 / 回读 / 重做 ────────────────────────────────────────
+
+    /**
+     * 上传一张图。
+     *
+     * 字段名先 `upfile` 再 `file`：超星不同版本 ueditor 部署两种都见过，
+     * 一次失败换另一个比让用户重试便宜。
+     */
+    fun uploadImage(
+        ticket: HomeworkUploadTicket,
+        bytes: ByteArray,
+        fileName: String = "answer.jpg",
+        contentType: String = "image/jpeg",
+    ): HomeworkUploadResult = upload(ticket, bytes, fileName, contentType, isImage = true)
+
+    /** 上传一个附件（非图片）。 */
+    fun uploadFile(
+        ticket: HomeworkUploadTicket,
+        bytes: ByteArray,
+        fileName: String,
+        contentType: String = "application/octet-stream",
+    ): HomeworkUploadResult = upload(ticket, bytes, fileName, contentType, isImage = false)
+
+    private fun upload(
+        ticket: HomeworkUploadTicket,
+        bytes: ByteArray,
+        fileName: String,
+        contentType: String,
+        isImage: Boolean,
+    ): HomeworkUploadResult {
+        HomeworkGuard.ensure()
+        if (!ticket.ready) {
+            throw HomeworkException(
+                "页面没提供上传凭证（enc2 缺失），请重新打开作业再试。",
+                HomeworkError.STRUCTURE,
+            )
+        }
+        if (bytes.isEmpty()) {
+            throw HomeworkException("文件内容为空。", HomeworkError.STRUCTURE)
+        }
+        val url = if (isImage) ticket.imageUrl else ticket.fileUrl
+        if (url.isBlank()) throw HomeworkException("上传地址缺失。", HomeworkError.STRUCTURE)
+
+        val errors = ArrayList<String>()
+        for (field in listOf("upfile", "file")) {
+            val raw = session.postMultipart(
+                url = url,
+                bytes = bytes,
+                fileName = fileName,
+                contentType = contentType,
+                fieldName = field,
+                referer = "$BASE/mooc-ans/mooc2/work/dowork",
+            )
+            val parsed = parseUploadResponse(raw.body)
+            if (parsed.ok) {
+                HomeworkGuard.onSuccess()
+                return parsed
+            }
+            errors += "[" + field + "] " + (parsed.message.ifBlank { "HTTP " + raw.code })
+        }
+        HomeworkGuard.onFailure(HomeworkGuard.classify(200, errors.joinToString(" ")))
+        return HomeworkUploadResult(ok = false, message = errors.joinToString(" / "))
+    }
+
+    private fun parseUploadResponse(body: String): HomeworkUploadResult {
+        val json = runCatching { JSONObject(body) }.getOrNull()
+            ?: runCatching {
+                val m = Regex("\\{[\\s\\S]*\\}").find(body) ?: return@runCatching null
+                JSONObject(m.value)
+            }.getOrNull()
+            ?: return HomeworkUploadResult(ok = false, message = "上传返回不是 JSON：" + body.take(120))
+
+        val state = json.optString("state").ifBlank { json.optString("STATE") }
+        val url = json.optString("url").ifBlank { json.optString("URL") }.trim()
+        val ok = state.contains("success", true) && url.isNotBlank()
+        return HomeworkUploadResult(
+            ok = ok,
+            url = url,
+            objectId = json.optString("objectId")
+                .ifBlank { json.optString("objectid") }
+                .ifBlank { json.optString("objectID") },
+            name = json.optString("original").ifBlank { json.optString("title") },
+            message = if (ok) "" else "state=" + state,
+        )
+    }
+
+    /**
+     * 回读校验：重新拉一次作答页，把已提交的答案逐题比一遍。
+     *
+     * 提交接口只回 `{"status":true}` 不能证明内容真的写进去了，
+     * 所以这里再拉一次页面自己核对。比对失败不报错，只报告差在哪。
+     */
+    fun readback(detail: HomeworkDetail, answers: Map<String, String>): HomeworkReadback {
+        if (detail.pageUrl.isBlank()) return HomeworkReadback()
+        val raw = session.get(detail.pageUrl, referer = "$BASE/mooc2/work/list")
+        if (raw.blank) return HomeworkReadback()
+        val fresh = HomeworkParser.parseDetail(raw.body, detail.pageUrl)
+        if (fresh.questions.isEmpty()) return HomeworkReadback()
+
+        var checked = 0
+        var matched = 0
+        val missing = ArrayList<String>()
+        val samples = ArrayList<String>()
+
+        detail.questions.forEach { q ->
+            val want = (answers[q.questionId] ?: q.existingAnswer).trim()
+            if (want.isBlank()) return@forEach
+            val got = fresh.questions.firstOrNull { it.questionId == q.questionId }
+            checked++
+            val gotText = got?.existingAnswer.orEmpty().trim()
+            val hit = gotText.isNotEmpty() && (
+                gotText.contains(want) || want.contains(gotText) ||
+                    normalize(q, gotText, detail.randomOptions) ==
+                    normalize(q, want, detail.randomOptions)
+                )
+            if (hit) matched++ else {
+                missing += q.questionId
+                if (samples.size < 3) {
+                    samples += "第${q.index}题 期望「" + want.take(24) + "」回读「" +
+                        gotText.take(24) + "」"
+                }
+            }
+        }
+        return HomeworkReadback(
+            checked = checked,
+            matched = matched,
+            missing = missing,
+            samples = samples,
+        )
+    }
+
+    /**
+     * 重做（老师允许时才有）。
+     *
+     * 端点：`/work/phone/redo?workId&classId&courseId&workAnswerId`，
+     * 判据是 JSON `status == 1`。
+     */
+    fun redo(item: HomeworkItem): Boolean {
+        HomeworkGuard.ensure()
+        if (item.workId.isBlank()) {
+            throw HomeworkException("这条作业没有 workId，无法重做。", HomeworkError.STRUCTURE)
+        }
+        val url = "$BASE/work/phone/redo?workId=" + HomeworkSession.encode(item.workId) +
+            "&classId=" + HomeworkSession.encode(item.classId) +
+            "&courseId=" + HomeworkSession.encode(item.courseId) +
+            "&workAnswerId=" + HomeworkSession.encode(item.answerId)
+        val raw = session.get(
+            url,
+            referer = "$BASE/mooc-ans/work/phone/doHomeWork",
+            extraHeaders = mapOf("X-Requested-With" to "XMLHttpRequest"),
+        )
+        val json = runCatching { JSONObject(raw.body) }.getOrNull()
+            ?: throw HomeworkException(
+                "重做端点返回的不是 JSON。", HomeworkError.STRUCTURE, detail = raw.body.take(120),
+            )
+        val ok = json.optInt("status", 0) == 1
+        if (!ok) {
+            throw HomeworkException(
+                json.optString("msg").ifBlank { "老师没有开启重做，或次数已用完。" },
+                HomeworkError.READ_ONLY,
+            )
+        }
+        return true
+    }
+
+    // ── 提交体构造 ────────────────────────────────────────────────
+
+    /**
+     * 提交字段。
+     *
+     * 三条硬规则：
+     *   1. 页面 hidden 全量回传（少一个都可能被判参数错误，包括没听说过的字段）；
+     *   2. `answerwqbid` 末尾**必须带逗号**，网页就是这么发的；
+     *   3. 多空填空逐字段发 `answerEditor{qid}{n}`，单空才发 `answer{qid}`。
+     */
+    fun buildSubmitFields(
+        detail: HomeworkDetail,
+        answers: Map<String, String>,
+        submit: Boolean,
+    ): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>(detail.hiddenPairs.size + detail.questions.size * 3 + 8)
+
+        // ① hidden 原样回传，但把我们要重写的字段先剔掉
+        val skip = HashSet<String>()
+        detail.questions.forEach {
+            skip += "answer${it.questionId}"
+            skip += "answertype${it.questionId}"
+            skip += "answers${it.questionId}"
+        }
+        detail.hiddenPairs.forEach { (k, v) ->
+            if (k in skip) return@forEach
+            if (k.startsWith("answerEditor")) return@forEach
+            out += k to v
+        }
+
+        // ② 一些页面不一定带、但服务端要的字段
+        if (out.none { it.first == "pyFlag" }) out += "pyFlag" to (if (submit) "" else "1")
+        if (out.none { it.first == "randomOptions" }) {
+            out += "randomOptions" to (if (detail.randomOptions) "true" else "false")
+        }
+        if (out.none { it.first == "totalQuestionNum" }) {
+            out += "totalQuestionNum" to detail.totalQuestionNum
+        }
+        if (out.none { it.first == "answerwqbid" }) {
+            out += "answerwqbid" to (detail.questions.joinToString(",") { it.questionId } + ",")
+        }
+
+        // ③ 逐题写入
+        val grouped = LinkedHashMap<String, MutableList<HomeworkQuestion>>()
+        detail.questions.forEach { q ->
+            if (q.groupId.isNotBlank() && q.kind != QuestionKind.GROUP) {
+                grouped.getOrPut(q.groupId) { ArrayList() } += q
+            } else {
+                writeOne(out, q, answers[q.questionId] ?: q.existingAnswer, detail.randomOptions)
+            }
+        }
+
+        // ④ 分组大题：answer{groupId} = [ { itemId: {type, answer} } ]
+        grouped.forEach { (groupId, children) ->
+            val array = org.json.JSONArray()
+            val row = JSONObject()
+            children.forEach { q ->
+                val value = answers[q.questionId] ?: q.existingAnswer
+                row.put(
+                    q.questionId,
+                    JSONObject().apply {
+                        put("type", q.typeValue.toIntOrNull() ?: 0)
+                        put("answer", normalize(q, value, detail.randomOptions))
+                    },
+                )
+            }
+            array.put(row)
+            out += "answertype$groupId" to (children.firstOrNull()?.typeValue ?: "15")
+            out += "answer$groupId" to array.toString()
+        }
+
+        return out
+    }
+
+    private fun writeOne(
+        out: MutableList<Pair<String, String>>,
+        q: HomeworkQuestion,
+        rawAnswer: String,
+        randomOptions: Boolean,
+    ) {
+        if (q.typeValue.isNotBlank()) out += "answertype${q.questionId}" to q.typeValue
+        val value = rawAnswer.trim()
+
+        // 多空填空：逐编辑器字段发
+        if (q.kind == QuestionKind.FILL && q.editorFields.size > 1) {
+            val parts = value.split("|")
+            q.editorFields.forEachIndexed { i, field ->
+                out += field to (parts.getOrNull(i)?.trim() ?: "")
+            }
+            return
+        }
+
+        // 单空填空 / 简答：包一层 HTML，网页端也是这么发的
+        val payload = when (q.kind) {
+            QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
+                normalize(q, value, randomOptions)
+            QuestionKind.ESSAY, QuestionKind.FILL ->
+                "<p>" + value.replace("&", "&amp;").replace("<", "&lt;") + "</p>"
+            else -> value
+        }
+        out += "answer${q.questionId}" to payload
+    }
+
+    /** 客观题规范化：去分隔符、多选排序、判断转 true/false。 */
+    private fun normalize(q: HomeworkQuestion, value: String, randomOptions: Boolean): String {
+        val compact = value.replace(Regex("[,\\s、，]"), "")
+        return when (q.kind) {
+            QuestionKind.SINGLE -> compact.take(4)
+            QuestionKind.MULTI -> {
+                val letters = compact.takeIf { it.isNotEmpty() }?.split("")
+                    ?.filter { it.isNotBlank() }?.distinct()?.sorted() ?: emptyList()
+                if (randomOptions) letters.joinToString("") else letters.joinToString("")
+            }
+            QuestionKind.JUDGE -> when {
+                compact.equals("true", true) || compact == "对" || compact == "正确" || compact == "T" -> "true"
+                compact.equals("false", true) || compact == "错" || compact == "错误" || compact == "F" -> "false"
+                compact == "A" -> "true"
+                compact == "B" -> "false"
+                else -> ""
+            }
+            else -> value
+        }
+    }
+
+    private fun buildSubmitUrl(detail: HomeworkDetail, submit: Boolean): String {
+        val tail = "&pyFlag=" + (if (submit) "" else "1") +
+            "&ua=pc&formType=post&saveStatus=1&version=1"
+        // 页面上给了完整 action 就用它（含 totalQuestionNum 等页面级参数）
+        if (detail.formAction.isNotBlank()) {
+            val action = if (detail.formAction.startsWith("http")) detail.formAction
+            else "$BASE" + detail.formAction.let { if (it.startsWith("/")) it else "/$it" }
+            return action + tail
+        }
+        return "$BASE/work/addStudentWorkNewWeb" +
+            "?_classId=${detail.classId}" +
+            "&courseid=${detail.courseId}" +
+            "&token=${HomeworkSession.encode(detail.encWork)}" +
+            "&totalQuestionNum=${HomeworkSession.encode(detail.totalQuestionNum)}" +
+            "&wMicroNodeId=" + tail
+    }
+
+    private fun countAnswered(fields: List<Pair<String, String>>): Int =
+        fields.count { (k, v) -> Regex("^answer\\d+$").matches(k) && v.isNotBlank() }
+
+    // ── 辅助 ──────────────────────────────────────────────────────
+
+    /** 从 HTML/JS 里取 `var name = "value"` 或 `"name":"value"`。 */
+    private fun jsVar(html: String, name: String): String {
+        val patterns = listOf(
+            Regex("(?:var|let|const)?\\s*$name\\s*[:=]\\s*[\"']([^\"']{1,200})[\"']"),
+            Regex("\"$name\"\\s*:\\s*\"([^\"]{1,200})\""),
+        )
+        for (p in patterns) {
+            p.find(html)?.groupValues?.get(1)?.let { return it }
+        }
+        return ""
+    }
+
+    /** 页面摘要：解析失败时写进日志/错误里，改版时一眼能看出是哪一版。 */
+    private fun digest(html: String): String {
+        val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1)
+            ?.let { HomeworkParser.htmlToText(it) } ?: ""
+        val body = HomeworkParser.htmlToText(html).take(140)
+        return "title=${title.take(40)} body=${body}"
+    }
+
+    private fun messageFor(err: HomeworkError): String = when (err) {
+        HomeworkError.NEED_LOGIN -> "学习通登录已失效，请到「我的 → 学习通账号」重新登录。"
+        HomeworkError.FORBIDDEN -> "超星拒绝了访问（403）：可能需要先在网页端打开一次作业页面。"
+        HomeworkError.CAPTCHA -> "超星要求输入图片验证码（9010），请用浏览器打开一次作业页面完成验证。"
+        HomeworkError.FREQ -> "访问过于频繁，已触发风控，稍后再试。"
+        HomeworkError.OFFLINE -> "网络不通，检查连接后重试。"
+        HomeworkError.COOLING -> "刚刚被超星挡住，已暂停自动请求，稍后再试。"
+        else -> "请求失败，请重试。"
+    }
+
+    companion object {
+        const val BASE = "https://mooc1.chaoxing.com"
+        const val INTERACTION = "https://mooc2-ans.chaoxing.com/mooc2-ans/visit/interaction"
+    }
+}

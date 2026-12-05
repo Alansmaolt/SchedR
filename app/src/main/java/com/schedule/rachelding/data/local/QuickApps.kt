@@ -67,6 +67,7 @@ object QuickAppId {
     const val TIMETABLE = "timetable"   // 课程表
     const val GRADES = "grades"         // 成绩
     const val EXAMS = "exams"           // 考试
+    const val HOMEWORK = "homework"      // 学习通作业
     const val UJING = "ujing"           // U净
     const val CET = "cet"               // 六级
     const val KAOYAN = "kaoyan"         // 考研
@@ -82,7 +83,7 @@ object QuickAppId {
     const val TB_PENDING = "tb_pending"     // 淘宝待取
 
     val ALL = listOf(
-        TIMETABLE, GRADES, EXAMS, UJING, POWER, SEAT, CET, KAOYAN, BACK_HOME, NOTICES, FRIENDS,
+        TIMETABLE, GRADES, EXAMS, HOMEWORK, UJING, POWER, SEAT, CET, KAOYAN, BACK_HOME, NOTICES, FRIENDS,
         PDD_CODE, PDD_PENDING, TB_CODE, TB_PENDING,
     )
 
@@ -92,6 +93,7 @@ object QuickAppId {
             TIMETABLE -> "课程表"
             GRADES -> "成绩"
             EXAMS -> "考试"
+            HOMEWORK -> "作业"
             UJING -> "U净"
             CET -> "六级"
             KAOYAN -> "考研"

@@ -66,10 +66,11 @@ fun TaskCard(
     task: TaskItem,
     courses: List<CourseBlock>,
     now: Long,
-    onOpenChaoxing: (TaskItem) -> Unit,
     onToggle: () -> Unit = {},
     done: Boolean = false,
     onToggleDone: () -> Unit = {},
+    /** 长按：进作业页并直接打开这一份的作答页。 */
+    onOpenWork: (TaskItem) -> Unit = {},
 ) {
     val visual = remember(task.courseName, courses) {
         courseVisual(NoticeFormat.shortCourse(task.courseName).ifBlank { task.title })
@@ -89,14 +90,9 @@ fun TaskCard(
                 if (done) Color.Transparent else if (IsDark) NoticeHairline else Color.White,
                 RoundedCornerShape(CdsRadius.composer),
             )
-            // 长按：直达该作业的学习通作答/提交页（点按仍是展开）
-            // 注意：这里不能再传 enabled = !closed。
-            // 旧写法把「已过截止」的卡片整体禁用，连带长按一起失效，
-            // 结果已完成的作业反而打不开详情页——而那恰恰是最需要回看的一次。
-            // 长按只是「打开网页」，对已结束的作业同样成立，因此恒为可用。
             .liquidPress(
                 pressedScale = 1f,
-                onLongClick = { onOpenChaoxing(task) },
+                onLongClick = { onOpenWork(task) },
                 onClick = onToggle,
             )
     ) {
@@ -257,7 +253,6 @@ private fun StatusTag(
 fun ChangeCard(
     change: ScheduleChange,
     onApply: () -> Unit,
-    onOpenChaoxing: () -> Unit,
     applied: Boolean = false,
 ) {
     var showRaw by remember(change.noticeId) { mutableStateOf(false) }

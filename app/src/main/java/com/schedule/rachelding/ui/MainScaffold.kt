@@ -326,6 +326,7 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.TIMETABLE -> viewModel.setTab(0)
             Q.GRADES -> viewModel.openStudy(0)
             Q.EXAMS -> viewModel.openStudy(1)
+            Q.HOMEWORK -> com.schedule.rachelding.ui.homework.HomeworkActivity.start(context)
             Q.CET -> viewModel.openStudy(2)
             Q.KAOYAN -> viewModel.openStudy(3)
             Q.BACK_HOME -> if (com.schedule.rachelding.data.local.DevFlagsState.showHome) viewModel.openStudy(4)
@@ -357,6 +358,7 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.TIMETABLE -> "回到本周课表"
             Q.GRADES -> "期末成绩 · 绩点"
             Q.EXAMS -> "考试安排与倒计时"
+            Q.HOMEWORK -> "未交作业 · 截止提醒"
             Q.UJING -> "饮水 · 吹风 · 洗衣"
             Q.CET -> "六级备考"
             Q.KAOYAN -> "考研计划与分数"

@@ -240,6 +240,14 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:theme="@style/Theme.Timetable" />
 
+        <!-- 作业页（列表 + 作答），长按顶部卡 / 常用应用进入 -->
+        <activity
+            android:name=".ui.homework.HomeworkActivity"
+            android:exported="false"
+            android:label="作业"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Timetable" />
+
         <!-- 学习通作业/通知的内置浏览器（App 内打开，不外跳） -->
         <activity
             android:name=".ui.xuexitong.XuexitongWebActivity"

@@ -77,7 +77,10 @@ import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.schedule.rachelding.ui.homework.HomeworkActivity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +128,6 @@ import com.schedule.rachelding.ui.common.ServiceMessage
 import com.schedule.rachelding.ui.xuexitong.NextClassUi
 import com.schedule.rachelding.ui.xuexitong.NoticeCenterSheet
 import com.schedule.rachelding.ui.xuexitong.SmartNoticeCard
-import com.schedule.rachelding.ui.xuexitong.XuexitongLauncher
 import com.schedule.rachelding.ui.xuexitong.XuexitongLogin
 import com.schedule.rachelding.ui.xuexitong.XuexitongViewModel
 import com.kyant.backdrop.Backdrop
@@ -169,6 +171,7 @@ fun ScheduleScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val xuexitong by xuexitongModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     var showWeekSheet by remember { mutableStateOf(false) }
@@ -419,6 +422,11 @@ fun ScheduleScreen(
                 backdrop = scheduleBackdrop,
                 onOpenCenter = { showNoticeCenter = true },
                 onConnect = { showXuexitongLogin = true },
+                // 长按整卡进作业页：点击仍是通知中心，长按是另一条路
+                onOpenHomework = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    HomeworkActivity.start(context)
+                },
             )
         }
 
@@ -558,29 +566,19 @@ fun ScheduleScreen(
                 showNoticeCenter = false
                 showXuexitongLogin = true
             },
-            onOpenChaoxing = { task, rawUrl ->
-                // 长按打开作业：URL 可能来自待办卡（task.latest）或通知原文（rawUrl）
-                val url = task?.latest?.attachmentUrl?.takeIf { it.isNotBlank() }
-                    ?: rawUrl.trim()
-                val isHomework = task == null ||
-                    task.kind == com.schedule.rachelding.data.xuexitong.TaskKind.HOMEWORK ||
-                    task.kind == com.schedule.rachelding.data.xuexitong.TaskKind.EXAM
-                if (isHomework && url.isNotBlank()) {
-                    XuexitongLauncher.openWork(
-                        context = context,
-                        attachmentUrl = url,
-                        courseId = XuexitongLauncher.extractParam(url, "courseId")
-                            .ifBlank { XuexitongLauncher.extractParam(url, "courseid") },
-                        clazzId = XuexitongLauncher.extractParam(url, "clazzid")
-                            .ifBlank { XuexitongLauncher.extractParam(url, "clazzId") },
-                        workId = XuexitongLauncher.extractWorkId(url)
-                            .ifBlank { XuexitongLauncher.extractWorkId(task?.latest?.content.orEmpty()) },
-                        // 原生作业页要复用已保存的 Cookie 才能免登录抓取
-                        cookieJson = xuexitongModel.cookieJson(),
-                    )
-                } else {
-                    XuexitongLauncher.open(context)
-                }
+            // 长按通知中心的作业卡：进作业页并直接开这份的作答页。
+            // workId 从通知附件 URL 里抠；抠不到就让作业页停在列表，用户自己点。
+            onOpenWork = { task ->
+                val url = task.latest.attachmentUrl
+                val workId = Regex("[?&](?:workId|taskrefId)=([^&]+)")
+                    .find(url)?.groupValues?.get(1).orEmpty()
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                showNoticeCenter = false
+                HomeworkActivity.start(
+                    context = context,
+                    focusKey = workId.ifBlank { null },
+                    autoOpen = true,
+                )
             },
             now = nowMillis,
             onApplyChange = { change ->

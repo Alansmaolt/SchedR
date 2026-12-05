@@ -151,7 +151,8 @@ fun NoticeCenterSheet(
     onArchiveRead: () -> Unit,
     onTaskDone: (String, Boolean) -> Unit,
     onConnect: () -> Unit,
-    onOpenChaoxing: (com.schedule.rachelding.data.xuexitong.TaskItem?, String) -> Unit,
+    /** 长按作业卡：进作业页并直达作答。 */
+    onOpenWork: (com.schedule.rachelding.data.xuexitong.TaskItem) -> Unit = {},
     onApplyChange: (ScheduleChange) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -439,8 +440,8 @@ fun NoticeCenterSheet(
                                 courses = courses,
                                 now = now,
                                 done = done,
-                                onOpenChaoxing = { onOpenChaoxing(task, "") },
                                 onToggleDone = { onTaskDone(task.key, !done) },
+                                onOpenWork = { onOpenWork(task) },
                             )
                         }
                         item {
@@ -475,7 +476,6 @@ fun NoticeCenterSheet(
                             ChangeCard(
                                 change = change,
                                 onApply = { onApplyChange(change) },
-                                onOpenChaoxing = { onOpenChaoxing(null, "") },
                             )
                         }
                         item {
@@ -529,7 +529,6 @@ fun NoticeCenterSheet(
                             onMarkRead = { onMarkRead(notice.id) },
                             onArchive = { onArchive(notice.id) },
                             onUnarchive = { onUnarchive(notice.id) },
-                            onOpenChaoxing = { _, url -> onOpenChaoxing(null, url) },
                         )
                     }
                     item {
@@ -657,7 +656,6 @@ private fun NoticeItemCard(
     onMarkRead: () -> Unit,
     onArchive: () -> Unit,
     onUnarchive: () -> Unit,
-    onOpenChaoxing: (com.schedule.rachelding.data.xuexitong.TaskItem?, String) -> Unit,
 ) {
     val visual = noticeCourseVisual(notice, courses)
     val shape = RoundedCornerShape(CdsRadius.xxl)
@@ -673,12 +671,8 @@ private fun NoticeItemCard(
             .clip(shape)
             .background(NoticeCard)
             .animateContentSize()
-            // 长按：这条通知本身若带作业链接，直接打开作答页；否则进学习通
             .liquidPress(
                 pressedScale = 0.985f,
-                onLongClick = {
-                    onOpenChaoxing(null, notice.attachmentUrl.ifBlank { notice.content })
-                },
                 onClick = onToggle,
             )
     ) {

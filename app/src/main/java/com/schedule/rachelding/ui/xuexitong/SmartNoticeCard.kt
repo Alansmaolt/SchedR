@@ -118,6 +118,8 @@ fun SmartNoticeCard(
     backdrop: Backdrop,
     onOpenCenter: () -> Unit,
     onConnect: () -> Unit,
+    /** 长按整张卡：打开作业页。点击仍是通知中心，两者互不影响。 */
+    onOpenHomework: () -> Unit = {},
 ) {
     val autoFocus = nextClass?.autoFocus == true
     val canToggle = nextClass != null
@@ -208,7 +210,8 @@ fun SmartNoticeCard(
             ) {
                 ModeCard(backdrop, entering, unread, visual, unreadCount, loggedIn,
                     sessionExpired, lastFetchAt, nextClass, tasks, now, changesCount, active = pull > 0.5f,
-                    onBodyClick, onToggleMode = { advance(scope, pos) }, onOpenCenter)
+                    onBodyClick, onToggleMode = { advance(scope, pos) }, onOpenCenter,
+                    onLongClick = onOpenHomework)
             }
             Box(
                 Modifier.graphicsLayer {
@@ -233,7 +236,8 @@ fun SmartNoticeCard(
                 )
                 ModeCard(backdrop, topIndex, unread, visual, unreadCount, loggedIn,
                     sessionExpired, lastFetchAt, nextClass, tasks, now, changesCount, active = pull < 0.5f,
-                    onBodyClick, onToggleMode = { advance(scope, pos) }, onOpenCenter)
+                    onBodyClick, onToggleMode = { advance(scope, pos) }, onOpenCenter,
+                    onLongClick = onOpenHomework)
             }
         }
     }
@@ -315,6 +319,7 @@ private fun ModeCard(
     onBodyClick: () -> Unit,
     onToggleMode: () -> Unit,
     onOpenCenter: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     if (index == 1 && nextClass != null) {
         ClassMode(
@@ -324,6 +329,7 @@ private fun ModeCard(
             active = active,
             onBodyClick = onOpenCenter,
             onToggleMode = onToggleMode,
+            onLongClick = onLongClick,
         )
     } else {
         NoticeMode(
@@ -342,6 +348,7 @@ private fun ModeCard(
             onBodyClick = onBodyClick,
             onToggleMode = onToggleMode,
             onOpenCenter = onOpenCenter,
+            onLongClick = onLongClick,
         )
     }
 }
@@ -476,6 +483,7 @@ private fun NoticeMode(
     onBodyClick: () -> Unit,
     onToggleMode: () -> Unit,
     onOpenCenter: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     // 这一面说的是「最要紧的那件事」：优先当前通知所属的待办，找不到才退回最紧急的一件。
     // 否则会出现「标题写 A 作业、倒计时写 B 作业」的错位。
@@ -503,7 +511,7 @@ private fun NoticeMode(
     }
 
     GlassModeCard(backdrop = backdrop) {
-        Box(Modifier.fillMaxWidth().then(if (active) Modifier.liquidPress { onBodyClick() } else Modifier)) {
+        Box(Modifier.fillMaxWidth().then(if (active) Modifier.liquidPress(onLongClick = onLongClick) { onBodyClick() } else Modifier)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -605,9 +613,10 @@ private fun ClassMode(
     active: Boolean,
     onBodyClick: () -> Unit,
     onToggleMode: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     GlassModeCard(backdrop = backdrop) {
-        Box(Modifier.fillMaxWidth().then(if (active) Modifier.liquidPress { onBodyClick() } else Modifier)) {
+        Box(Modifier.fillMaxWidth().then(if (active) Modifier.liquidPress(onLongClick = onLongClick) { onBodyClick() } else Modifier)) {
             Column(
                 Modifier
                     .fillMaxWidth()

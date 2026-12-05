@@ -364,6 +364,7 @@ internal fun iconOf(id: String): ImageVector = when (id) {
     QuickAppId.TIMETABLE -> CdsIcons.CalendarMonth
     QuickAppId.GRADES -> CdsIcons.EmojiEvents
     QuickAppId.EXAMS -> CdsIcons.School
+    QuickAppId.HOMEWORK -> CdsIcons.Description
     QuickAppId.UJING -> CdsIcons.WaterDrop
     QuickAppId.CET -> CdsIcons.DateRange
     QuickAppId.KAOYAN -> CdsIcons.TrendingUp

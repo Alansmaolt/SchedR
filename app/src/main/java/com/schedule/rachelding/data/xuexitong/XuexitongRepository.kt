@@ -32,6 +32,16 @@ class XuexitongRepository(context: Context) {
 
     private val store = XuexitongStore(context)
     private val cookieJar = XuexitongCookieJar(store.cookies()) { store.saveCookies(it) }
+
+    /**
+     * 作业链路复用的活会话。
+     *
+     * 旧实现每次拿 `cookieJson()` 快照新建一个 jar，服务端下发的 Set-Cookie
+     * 只写进那个临时对象，用完就丢 —— 会话续期拿不到，用得越久越容易掉登录。
+     * 作业要连续发 interaction / work.list / work.task 三条请求，对会话连续性
+     * 比单次拉详情敏感，所以这里把登录模块那个活 jar 直接借出去。
+     */
+    fun sessionJar(): XuexitongCookieJar = cookieJar
     private val api = XuexitongApi(cookieJar = cookieJar)
     private val mutex = Mutex()
 
