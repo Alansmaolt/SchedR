@@ -230,8 +230,9 @@ fun WzzyScoreSection(
 
     LaunchedEffect(mode) { load() }
 
-    Column(
-        modifier
+    Column(modifier) {
+        Column(
+            Modifier
             .padding(horizontal = 20.dp)
             .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
@@ -293,7 +294,11 @@ fun WzzyScoreSection(
                     .fillMaxWidth()
                     .padding(vertical = CdsSpace.xs)
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+                    // 底色与天津成绩页同一支：之前用黑色 6%，在白卡上是灰扑扑一片，看着比天津宽
+                .background(
+                    if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.10f)
+                    else CdsPalette.studyScoreSectionBgBlue
+                )
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -453,6 +458,8 @@ fun WzzyScoreSection(
                 }
             }
         }
+
+        }   // 白卡结束
 
         if (exam) {
             Spacer(Modifier.height(20.dp))
