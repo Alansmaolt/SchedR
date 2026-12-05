@@ -370,6 +370,8 @@ fun StudyScreen(
                             pollEnd = wzzyPollEnd,
                             onPollStartChange = onWzzyPollStartChange,
                             onPollEndChange = onWzzyPollEndChange,
+                            notes = notes,
+                            haptic = haptic,
                         )
                     }
                     else -> UnsupportedSection("成绩查询", school?.name ?: "当前学校")
@@ -395,6 +397,8 @@ fun StudyScreen(
                             pollEnd = wzzyPollEnd,
                             onPollStartChange = onWzzyPollStartChange,
                             onPollEndChange = onWzzyPollEndChange,
+                            notes = notes,
+                            haptic = haptic,
                         )
                     }
                     else -> UnsupportedSection("考试安排", school?.name ?: "当前学校")
@@ -634,6 +638,8 @@ private fun SchoolHeader(
                 fontSize = CdsType.display,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(CdsSpace.hairline))
             Text(
@@ -642,6 +648,8 @@ private fun SchoolHeader(
                 fontWeight = FontWeight.Medium,
                 color = InkGray,
                 letterSpacing = 0.6.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
