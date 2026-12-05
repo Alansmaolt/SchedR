@@ -70,6 +70,9 @@ object PocketColor {
     /** 已交色条 #00b45a */
     val barDone = Color(0xFF00B45A)
 
+    /** 警告 #f5a623（与未交色条同值） */
+    val warn = Color(0xFFF5A623)
+
     /** 危险 #e5484d */
     val danger = Color(0xFFE5484D)
 
