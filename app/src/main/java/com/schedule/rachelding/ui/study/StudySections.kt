@@ -933,7 +933,7 @@ private fun LoadingRow(text: String) {
 }
 
 @Composable
-private fun HintBlock(
+internal fun HintBlock(
     title: String,
     desc: String,
     action: String,
