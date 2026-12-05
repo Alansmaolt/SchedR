@@ -431,9 +431,17 @@ private fun ChoiceAnswers(
                         onClick = {
                             if (editable) {
                                 if (question.kind == QuestionKind.MULTI) {
-                                    val set = selected.toSet().toMutableSet()
-                                    if (checked) set.remove(opt.key) else set.add(opt.key.first())
-                                    onChange(set.sorted().joinToString(""))
+                                    val letter = opt.key.firstOrNull()
+                                    if (letter != null) {
+                                        val merged = if (checked) {
+                                            selected.filterNot { it == letter }
+                                        } else {
+                                            selected + letter
+                                        }
+                                        onChange(
+                                            merged.toSet().sorted().joinToString(""),
+                                        )
+                                    }
                                 } else {
                                     onChange(opt.key)
                                 }
