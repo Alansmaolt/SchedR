@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,25 +60,25 @@ internal fun KaoyanPage(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             listOf("推荐", "目录", "规划", "便签").forEachIndexed { i, label ->
                 val on = i == tab
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (on) BrandGreen else CardWhite)
                         .clickable {
                             haptic()
                             tab = i
                         }
-                        .padding(vertical = 9.dp),
+                        .padding(vertical = CdsSpace.sm),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (on) Color.White else InkMid,
                     )
@@ -83,7 +86,7 @@ internal fun KaoyanPage(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         when (tab) {
             0 -> KaoyanRecommendPage(
@@ -130,27 +133,27 @@ private fun KaoyanSchoolTab(
                 val on = i == mode
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(if (on) InkDark.copy(alpha = 0.06f) else Color.Transparent)
                         .clickable {
                             haptic()
                             mode = i
                         }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                 ) {
                     Text(
                         label,
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (on) InkDark else InkGray,
                     )
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("数据：研招网 2026", fontSize = 10.sp, color = InkGray)
+            Text("数据：研招网 2026", fontSize = CdsType.caption, color = InkGray)
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (mode == 0) KaoyanSchoolPage(repo = repo, haptic = haptic)
         else KaoyanSchoolListPage(repo = repo, haptic = haptic)

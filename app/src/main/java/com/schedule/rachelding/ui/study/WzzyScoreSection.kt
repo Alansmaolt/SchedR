@@ -1,6 +1,11 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,8 +102,8 @@ fun WzzyScoreSection(
     modifier: Modifier = Modifier,
 ) {
     if (repo == null) {
-        Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("成绩模块不可用", fontSize = 13.sp, color = InkGray)
+        Box(modifier.fillMaxWidth().padding(CdsSpace.xl), contentAlignment = Alignment.Center) {
+            Text("成绩模块不可用", fontSize = CdsType.body, color = InkGray)
         }
         return
     }
@@ -221,29 +226,29 @@ fun WzzyScoreSection(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (!exam) MODES.forEach { (key, label) ->
                 val on = key == mode
                 Text(
                     label,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = if (on) Color.White else InkMid,
                     fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (on) Color(0xFF174B8E) else CardWhite)
+                        .clip(RoundedCornerShape(CdsRadius.panel))
+                        .background(if (on) CdsBrand.fill else CardWhite)
                         .liquidPress(pressedScale = 0.985f) { if (!on) mode = key }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
             }
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.panel))
                     // loading 时按钮不再自己转圈：整页只保留内容区那一个加载动画，
                     // 两个圈同时转会让人以为是两件事。这里只把图标压暗并拦住重复点击。
                     .liquidPress(pressedScale = 0.985f) {
@@ -268,15 +273,15 @@ fun WzzyScoreSection(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(if (keepAliveEnabled) Color(0x1400A87A) else Color(0x0F000000))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
-                    .size(32.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(50))
                     .emilTap(onTap = { showKeepAlivePage = true }),
                 contentAlignment = Alignment.Center,
@@ -288,19 +293,19 @@ fun WzzyScoreSection(
                     modifier = Modifier.size(19.dp),
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Column(Modifier.weight(1f)) {
-                Text("后台保持登录", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                Spacer(Modifier.height(2.dp))
+                Text("后台保持登录", fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium, color = InkDark)
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     if (keepAliveEnabled) "已开启：每小时检查新成绩，会话过期会自动重登"
                     else "开启后每小时检查新成绩，有更新就通知你",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 14.sp,
                     color = InkGray,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             androidx.compose.material3.Switch(
                 checked = keepAliveEnabled,
                 onCheckedChange = { onToggleKeepAlive(it) },
@@ -311,10 +316,10 @@ fun WzzyScoreSection(
         error?.let {
             Text(
                 it,
-                fontSize = 12.sp,
-                color = Color(0xFFD8402F),
+                fontSize = CdsType.bodySm,
+                color = CdsRole.danger,
                 lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = CdsSpace.xs),
             )
             // 报错时也给一个能点的出口：锁号要换账号，凭据解不开（备份带来的）
             // 要重新输一次密码 —— 没按钮时用户只能看到一行红字，无处下手。
@@ -324,15 +329,15 @@ fun WzzyScoreSection(
                 // 锁着的时候刷新按钮是废的，唯一有意义的两件事：换账号 / 等。
                 Text(
                     if (locked) "换一个账号" else "重新登录",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = FontWeight.Medium,
                     color = Color.White,
                     modifier = Modifier
-                        .padding(start = 20.dp, top = 2.dp)
+                        .padding(start = 20.dp, top = CdsSpace.hairline)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF174B8E))
+                        .background(CdsBrand.fill)
                         .emilTap(onTap = onChangeAccount)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                 )
             }
         }
@@ -346,7 +351,7 @@ fun WzzyScoreSection(
             rows.isEmpty() && error == null -> Box(
                 Modifier.fillMaxWidth().padding(top = 40.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(emptyHint.ifBlank { "暂无成绩" }, fontSize = 13.sp, color = InkGray) }
+            ) { Text(emptyHint.ifBlank { "暂无成绩" }, fontSize = CdsType.body, color = InkGray) }
 
             else -> {
                 val nameIdx = colIndex(headers, "课程名", "课程", "科目")
@@ -358,21 +363,21 @@ fun WzzyScoreSection(
                 val termIdx = if (exam) colIndex(headers, "座位", "形式")
                               else colIndex(headers, "学期", "学年")
 
-                Column(Modifier.padding(horizontal = 16.dp)) {
+                Column(Modifier.padding(horizontal = CdsSpace.lg)) {
                     rows.forEachIndexed { i, row ->
-                        if (i == 0) Spacer(Modifier.height(4.dp))
+                        if (i == 0) Spacer(Modifier.height(CdsSpace.xs))
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(CdsRadius.xl))
                                 .background(CardWhite)
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     row.getOrNull(nameIdx)?.ifBlank { "—" } ?: row.firstOrNull().orEmpty(),
-                                    fontSize = 14.sp,
+                                    fontSize = CdsType.body,
                                     color = InkDark,
                                     fontWeight = FontWeight.Medium,
                                 )
@@ -382,15 +387,15 @@ fun WzzyScoreSection(
                                     row.getOrNull(termIdx)?.takeIf { it.isNotBlank() },
                                 ).joinToString(" · ")
                                 if (sub.isNotBlank()) {
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(sub, fontSize = 11.sp, color = InkGray)
+                                    Spacer(Modifier.height(CdsSpace.xs))
+                                    Text(sub, fontSize = CdsType.caption, color = InkGray)
                                 }
                             }
                             val score = row.getOrNull(scoreIdx).orEmpty()
                             if (score.isNotBlank()) {
                                 Text(
                                     score,
-                                    fontSize = 18.sp,
+                                    fontSize = CdsType.titleLg,
                                     fontWeight = FontWeight.Bold,
                                     color = scoreColor(score),
                                 )
@@ -399,9 +404,9 @@ fun WzzyScoreSection(
                             if (gpa.isNotBlank()) {
                                 Text(
                                     gpa,
-                                    fontSize = 11.sp,
+                                    fontSize = CdsType.caption,
                                     color = InkGray,
-                                    modifier = Modifier.padding(start = 8.dp),
+                                    modifier = Modifier.padding(start = CdsSpace.sm),
                                 )
                             }
                         }
@@ -409,7 +414,7 @@ fun WzzyScoreSection(
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp)
+                                    .padding(horizontal = CdsSpace.md)
                                     .height(1.dp)
                                     .background(Hairline),
                             )
@@ -431,8 +436,8 @@ private fun colIndex(headers: List<String>, vararg keys: String): Int {
 private fun scoreColor(score: String): Color {
     val v = score.toDoubleOrNull() ?: return InkDark
     return when {
-        v < 60 -> Color(0xFFD8402F)
-        v < 75 -> Color(0xFFC8811B)
+        v < 60 -> CdsRole.danger
+        v < 75 -> CdsRole.warning
         else -> InkDark
     }
 }

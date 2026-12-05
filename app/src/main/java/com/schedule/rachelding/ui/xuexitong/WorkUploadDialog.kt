@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -281,7 +284,7 @@ fun WorkUploadDialog(
         title = {
             Text(
                 if (submittedAlready) "修改图片答案" else "上传图片作答",
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 color = NoticeInk,
             )
@@ -297,26 +300,26 @@ fun WorkUploadDialog(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(NoticeDangerBg)
-                            .padding(11.dp),
+                            .padding(CdsSpace.md),
                     ) {
                         Text(
                             "缺作答参数（" +
                                 (page?.missing()?.takeIf { it.isNotBlank() } ?: "uploadUid / uploadEnc") +
                                 "）。这些只有作答页里才有，App 直连会被服务端拒。",
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             lineHeight = 17.sp,
                             color = NoticeDangerFg,
                         )
-                        Spacer(Modifier.height(9.dp))
+                        Spacer(Modifier.height(CdsSpace.sm))
                         // 一键获取：自己打开作答页、抄完自动回来刷新，不用用户记流程
                         Row(
                             Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(CdsRadius.panel))
                                 .background(NoticeBlue)
                                 .clickable(enabled = !harvesting) { harvestSign() }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (harvesting) {
@@ -325,24 +328,24 @@ fun WorkUploadDialog(
                                     strokeWidth = 2.dp,
                                     color = Color.White,
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(CdsSpace.xs))
                             }
                             Text(
                                 if (harvesting) "正在获取…" else "自动获取签名",
-                                fontSize = 12.sp,
+                                fontSize = CdsType.bodySm,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(CdsSpace.xs))
                         Text(
                             "会自动打开作答页，等题目加载出来后返回即可。",
-                            fontSize = 10.sp,
+                            fontSize = CdsType.caption,
                             lineHeight = 15.sp,
                             color = NoticeFaint,
                         )
                     }
-                    Spacer(Modifier.height(11.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
                 }
 
                 Text(
@@ -352,54 +355,54 @@ fun WorkUploadDialog(
                     else
                         "填写哪几道题就传哪几道题的图片；提交是整份作业一起交，" +
                             "没填的题按空答案处理。",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 17.sp,
                     color = NoticeMeta,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
 
                 questions.forEach { q ->
                     val uris = picked[q.index].orEmpty()
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(NoticeBg)
-                            .border(1.dp, NoticeHairline, RoundedCornerShape(12.dp))
-                            .padding(11.dp),
+                            .border(1.dp, NoticeHairline, RoundedCornerShape(CdsRadius.xl))
+                            .padding(CdsSpace.md),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "第 ${q.index} 题",
-                                fontSize = 12.sp,
+                                fontSize = CdsType.bodySm,
                                 fontWeight = FontWeight.Bold,
                                 color = NoticeInk,
                             )
                             if (q.type.isNotBlank()) {
-                                Spacer(Modifier.width(6.dp))
-                                Text(q.type, fontSize = 10.sp, color = NoticeMeta)
+                                Spacer(Modifier.width(CdsSpace.xs))
+                                Text(q.type, fontSize = CdsType.caption, color = NoticeMeta)
                             }
                             Spacer(Modifier.weight(1f))
                             Text(
                                 if (uris.isEmpty()) "未选" else "${uris.size} 张",
-                                fontSize = 10.sp,
+                                fontSize = CdsType.caption,
                                 color = if (uris.isEmpty()) NoticeFaint else NoticeBlue,
                             )
                         }
 
                         if (q.stem.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(CdsSpace.xs))
                             Text(
                                 q.stem,
-                                fontSize = 11.sp,
+                                fontSize = CdsType.caption,
                                 lineHeight = 16.sp,
                                 color = NoticeSub,
                                 maxLines = 3,
                             )
                         }
 
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Spacer(Modifier.height(CdsSpace.sm))
+                        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                             uris.forEach { uri ->
                                 Box {
                                     // 注意：这里不能直接用 remember(uri) 缓存 Bitmap —— 
@@ -414,7 +417,7 @@ fun WorkUploadDialog(
                                     Box(
                                         Modifier
                                             .size(54.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(CdsRadius.lg))
                                             .background(NoticeCapsule),
                                     ) {
                                         if (bmp != null) {
@@ -430,7 +433,7 @@ fun WorkUploadDialog(
                                         Modifier
                                             .align(Alignment.TopEnd)
                                             .size(17.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(RoundedCornerShape(CdsRadius.panel))
                                             .background(Color(0xCC000000))
                                             .clickable {
                                                 picked[q.index] =
@@ -451,7 +454,7 @@ fun WorkUploadDialog(
                                 Box(
                                     Modifier
                                         .size(54.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(CdsRadius.lg))
                                         .background(NoticeCapsule)
                                         .clickable {
                                             pendingQuestion = q.index
@@ -467,18 +470,18 @@ fun WorkUploadDialog(
                             }
                         }
                     }
-                    Spacer(Modifier.height(9.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                 }
 
                 if (status.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(status, fontSize = 11.sp, color = NoticeBlue)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(status, fontSize = CdsType.caption, color = NoticeBlue)
                 }
                 if (error != null) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         error.orEmpty(),
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 16.sp,
                         color = NoticeDangerFg,
                     )
@@ -493,11 +496,11 @@ fun WorkUploadDialog(
                         strokeWidth = 2.dp,
                         color = NoticeBlue,
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                 }
                 Text(
                     if (submitting) "提交中…" else "提交",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                     color = if (submitting) NoticeFaint else NoticeBlue,
                 )
@@ -505,7 +508,7 @@ fun WorkUploadDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !submitting) {
-                Text("取消", fontSize = 13.sp, color = NoticeMeta)
+                Text("取消", fontSize = CdsType.body, color = NoticeMeta)
             }
         },
     )

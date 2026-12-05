@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.runtime.LaunchedEffect
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,11 +86,11 @@ internal val ScheduleHeaderHeight = HeaderHeight
 
 /** 今日强调（示例图的暖红） */
 private val TodayAccent: Color
-    get() = if (IsDark) Color(0xFFF08A8A) else Color(0xFFD95F5F)
+    get() = if (IsDark) CdsRole.danger else CdsRole.danger
 
 /** 当前时间线：比今日强调再亮一点，压在课程卡上也看得清 */
 private val NowLineColor: Color
-    get() = if (IsDark) Color(0xFFFF8A80) else Color(0xFFE5484D)
+    get() = if (IsDark) CdsRole.danger else CdsRole.danger
 
 private fun nowMinuteOfDay(): Int {
     val now = LocalTime.now()
@@ -345,7 +346,7 @@ fun ScheduleGrid(
                             },
                             fontWeight = if (holidayInk != null) FontWeight.Bold else FontWeight.Normal,
                         )
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(CdsSpace.hairline))
                         if (hol != null && holidayInk != null) {
                             // 节假日小胶囊：法定写节日名前两个字，调休写「班」
                             val enter = rememberEmilEnter(day, key = hol.date)
@@ -359,7 +360,7 @@ fun ScheduleGrid(
                                     }
                                     .clip(RoundedCornerShape(CdsRadius.xs))
                                     .background(holidayInk)
-                                    .padding(horizontal = 3.dp),
+                                    .padding(horizontal = CdsSpace.hairline),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -415,7 +416,7 @@ fun ScheduleGrid(
                                     fontWeight = FontWeight.Bold,
                                     color = InkDark,
                                 )
-                                Spacer(Modifier.height(1.dp))
+                                Spacer(Modifier.height(CdsSpace.hairline))
                                 // 上课 / 下课时间紧凑排列
                                 Text(
                                     pt?.startText() ?: " ",
@@ -470,7 +471,7 @@ fun ScheduleGrid(
                                     modifier = Modifier
                                         .offset(y = top)
                                         .height(cardHeight)
-                                        .padding(horizontal = 2.dp),
+                                        .padding(horizontal = CdsSpace.hairline),
                                     onClick = { onCourseClick(course) },
                                     onLongClick = { onCourseLongClick(course) },
                                     placeholderNote = placeholderNotes[course.stableKey],
@@ -494,7 +495,7 @@ fun ScheduleGrid(
                                 modifier = Modifier
                                     .offset(y = top)
                                     .height(cardHeight)
-                                    .padding(horizontal = 2.dp),
+                                    .padding(horizontal = CdsSpace.hairline),
                             )
                         }
                     }
@@ -608,7 +609,7 @@ private fun GhostCard(
                 color = ink.copy(alpha = if (active) 0.95f else 0.45f),
                 shape = RoundedCornerShape(CdsRadius.panel),
             )
-            .padding(horizontal = 2.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -642,7 +643,7 @@ private fun GhostCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.sm))
                     .background(Color.White.copy(alpha = 0.55f))
-                    .padding(horizontal = 2.dp, vertical = 1.dp),
+                    .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 textAlign = TextAlign.Center,
             )
         }
@@ -713,10 +714,10 @@ private fun CourseCard(
                     color = pal.title,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 2.dp, top = 2.dp)
+                        .padding(end = CdsSpace.hairline, top = CdsSpace.hairline)
                         .clip(RoundedCornerShape(CdsRadius.xs))
                         .background(pal.title.copy(alpha = 0.18f))
-                        .padding(horizontal = 2.dp),
+                        .padding(horizontal = CdsSpace.hairline),
                 )
             }
         }
@@ -727,7 +728,7 @@ private fun CourseCard(
                 Modifier
                     .fillMaxWidth()
                     .background(if (IsDark) Color(0xFF303037) else Color(0xFFE2E2E8))
-                    .padding(horizontal = 3.dp, vertical = 3.dp),
+                    .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -754,7 +755,7 @@ private fun CourseCard(
                         if (IsDark) Color.Black.copy(alpha = 0.32f)
                         else Color.White.copy(alpha = 0.5f)
                     )
-                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                    .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (course.teacher.isNotBlank()) {

@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,34 +153,34 @@ fun WzzyPollPage(
 
     Column(Modifier.fillMaxWidth().background(appBackground())) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable { onBack() },
+                Modifier.size(40.dp).clip(RoundedCornerShape(CdsRadius.xl)).clickable { onBack() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(4.dp))
-            Text("后台保持登录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.width(CdsSpace.xs))
+            Text("后台保持登录", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
         }
 
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-            Spacer(Modifier.height(4.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg)) {
+            Spacer(Modifier.height(CdsSpace.xs))
 
             // ① 总开关
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("开启后台保持登录", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                        Spacer(Modifier.height(3.dp))
+                        Text("开启后台保持登录", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                        Spacer(Modifier.height(CdsSpace.hairline))
                         Text(
                             "每小时检查一次新成绩，发布时通知你；会话过期会自动替你登录一次",
-                            fontSize = 10.sp, lineHeight = 14.sp, color = InkGray,
+                            fontSize = CdsType.caption, lineHeight = 14.sp, color = InkGray,
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     Switch(
                         checked = enabled,
                         onCheckedChange = onToggle,
@@ -186,53 +189,53 @@ fun WzzyPollPage(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // ② 轮询时段
             Card {
                 Column {
-                    Text("轮询时段", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                    Spacer(Modifier.height(2.dp))
-                    Text("只在时段内跑，过了自动停；跨零点也可以（如 22:00–06:00）", fontSize = 10.sp, color = InkGray)
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("轮询时段", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                    Spacer(Modifier.height(CdsSpace.hairline))
+                    Text("只在时段内跑，过了自动停；跨零点也可以（如 22:00–06:00）", fontSize = CdsType.caption, color = InkGray)
+                    Spacer(Modifier.height(CdsSpace.sm))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                         TimeRow("开始", pollStart, Modifier.weight(1f)) { editStart = true }
                         TimeRow("结束", pollEnd, Modifier.weight(1f)) { editEnd = true }
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // ③ 运行状态
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("上次检查", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                        Spacer(Modifier.height(3.dp))
-                        Text(fmt(state.checkedAt), fontSize = 11.sp, color = InkMid)
+                        Text("上次检查", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
+                        Spacer(Modifier.height(CdsSpace.hairline))
+                        Text(fmt(state.checkedAt), fontSize = CdsType.caption, color = InkMid)
                         if (state.note.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(state.note, fontSize = 10.sp, lineHeight = 15.sp, color = InkGray)
+                            Spacer(Modifier.height(CdsSpace.hairline))
+                            Text(state.note, fontSize = CdsType.caption, lineHeight = 15.sp, color = InkGray)
                         }
                     }
                     // 会话过期时，光"检查"没有意义 —— 必须真正登录一次。
                     if (state.result == "expired" || state.result == "no_account") {
                         Text(
                             if (state.result == "no_account") "去填账号" else "去登录一次",
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             fontWeight = FontWeight.Medium,
                             color = androidx.compose.ui.graphics.Color.White,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(BrandGreen)
                                 .emilTap(onTap = onGoLogin)
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(CdsSpace.sm))
                     }
                     Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(50))
+                        Modifier.size(48.dp).clip(RoundedCornerShape(50))
                             .emilTap(enabled = !checking, onTap = { runOnce() }),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -246,17 +249,17 @@ fun WzzyPollPage(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // ④ 运行日志
             Card {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("运行日志", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
+                        Text("运行日志", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
                         Spacer(Modifier.weight(1f))
                         Text(
                             "清空",
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             color = InkMid,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -264,15 +267,15 @@ fun WzzyPollPage(
                                     runCatching { java.io.File(ctx.filesDir, "wzzy_poll_log.txt").delete() }
                                     logText = ""
                                 }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         logText.ifBlank {
                             "暂无日志。\n开启开关后每小时写一条，能看到每轮是否在时段内、会话是否还在、抓到几门。"
                         },
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 16.sp,
                         color = InkGray,
                         modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
@@ -280,12 +283,12 @@ fun WzzyPollPage(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Text(
                 "说明：每一轮先探活再抓取，会话过期会用你保存的账号自动登录一次。" +
                     "只有「账号被锁」或「密码错误」时才会自动暂停并通知你 —— " +
                     "这两种情况下继续重试只会把锁定时间拖长。",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkGray,
             )
@@ -305,9 +308,9 @@ fun WzzyPollPage(
 private fun Card(content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
     ) { content() }
 }
 
@@ -315,14 +318,14 @@ private fun Card(content: @Composable () -> Unit) {
 private fun TimeRow(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(Color0F)
             .emilTap(onTap = onClick)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
-        Text(label, fontSize = 10.sp, color = InkGray)
-        Spacer(Modifier.height(2.dp))
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = InkDark)
+        Text(label, fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(value, fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = InkDark)
     }
 }
 
@@ -340,9 +343,9 @@ private fun TimeDialog(
     var m by remember { mutableStateOf(initial.substringAfter(":", "0").ifBlank { "0" }) }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold) },
         text = {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 OutlinedTextField(
                     value = h, onValueChange = { h = it.filter { c -> c.isDigit() }.take(2) },
                     label = { Text("时") }, singleLine = true,

@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -25,8 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.ui.theme.*
 
-internal val DangerBg: Color get() = if (IsDark) Color(0x33C0392B) else com.schedule.rachelding.ui.theme.TintDangerSoft
-internal val DangerFg: Color get() = if (IsDark) Color(0xFFFF9B95) else Color(0xFFD64541)
+internal val DangerBg: Color get() = if (IsDark) CdsRole.danger.copy(alpha = 0.2f) else com.schedule.rachelding.ui.theme.TintDangerSoft
+internal val DangerFg: Color get() = if (IsDark) Color(0xFFFF9B95) else CdsRole.danger
 
 @Composable
 internal fun SettingsTheme(content: @Composable () -> Unit) {
@@ -37,8 +41,8 @@ internal fun SettingsTheme(content: @Composable () -> Unit) {
 @Composable
 internal fun SettingsPage(title: String, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().background(appBackground()).statusBarsPadding().imePadding()
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 116.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        .verticalScroll(rememberScrollState()).padding(horizontal = CdsSpace.lg).padding(top = CdsSpace.sm, bottom = 116.dp),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.lg)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
@@ -52,9 +56,9 @@ internal fun SettingsPage(title: String, onBack: (() -> Unit)? = null, content: 
 @Composable
 internal fun SettingsSection(title: String? = null, danger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column {
-        if (title != null) Text(title, color = InkGray, fontSize = 13.sp,
-            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (danger) DangerBg else CardWhite), content = content)
+        if (title != null) Text(title, color = InkGray, fontSize = CdsType.body,
+            modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.xs, bottom = CdsSpace.sm))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xxl)).background(if (danger) DangerBg else CardWhite), content = content)
     }
 }
 
@@ -67,13 +71,13 @@ internal fun SettingsItem(title: String, icon: ImageVector, subtitle: String? = 
         if (value != null) Text(
             value,
             color = valueColor,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 15.sp,
             textAlign = TextAlign.End,
             maxLines = 2,
             modifier = Modifier.widthIn(max = 148.dp),
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(CdsSpace.hairline))
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = if (danger) DangerFg else InkGray, modifier = Modifier.size(20.dp))
     }
     if (divider) SettingsDivider()
@@ -93,8 +97,8 @@ internal fun AccountItem(title: String, icon: ImageVector, account: String, logg
     SettingsRow(title, icon, account.ifBlank { "未登录" }, true, false, onClick) {
         val tint = if (loggedIn) BrandGreen else InkGray
         if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = BrandGreen)
-        else Text(if (loggedIn) "已登录" else "未登录", color = tint, fontSize = 11.sp,
-            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(tint.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 5.dp))
+        else Text(if (loggedIn) "已登录" else "未登录", color = tint, fontSize = CdsType.caption,
+            modifier = Modifier.clip(RoundedCornerShape(CdsRadius.composer)).background(tint.copy(alpha = 0.10f)).padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs))
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = InkGray, modifier = Modifier.size(20.dp))
     }
     if (divider) SettingsDivider()
@@ -109,12 +113,12 @@ private fun SettingsRow(title: String, icon: ImageVector, subtitle: String?, ena
             if (onLongClick != null) base.combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             else base.clickable(enabled = enabled, onClick = onClick)
         }.heightIn(min = if (subtitle == null) 56.dp else 72.dp)
-        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
         Icon(icon, null, tint = (if (danger) DangerFg else iconTint).copy(alpha = if (enabled) 1f else .4f), modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (danger) DangerFg else InkDark)
-            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 12.sp, lineHeight = 17.sp, color = subtitleColor, modifier = Modifier.padding(top = 3.dp))
+            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = if (danger) DangerFg else InkDark)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = CdsType.bodySm, lineHeight = 17.sp, color = subtitleColor, modifier = Modifier.padding(top = CdsSpace.hairline))
         }
         trailing()
     }
@@ -125,9 +129,9 @@ internal fun SettingsDivider() { HorizontalDivider(Modifier.padding(start = 52.d
 
 @Composable
 internal fun SettingsValue(label: String, value: String, valueColor: Color = InkGray) {
-    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, color = InkMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(value.ifBlank { "暂无信息" }, color = valueColor, fontSize = 13.sp, modifier = Modifier.weight(1.5f))
+    Row(Modifier.fillMaxWidth().padding(CdsSpace.lg), horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
+        Text(label, color = InkMid, fontSize = CdsType.body, modifier = Modifier.weight(1f))
+        Text(value.ifBlank { "暂无信息" }, color = valueColor, fontSize = CdsType.body, modifier = Modifier.weight(1.5f))
     }
 }
 
@@ -140,18 +144,18 @@ internal fun SettingsHint(text: String, error: Boolean = false) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(
                 if (error) MaterialTheme.colorScheme.errorContainer.copy(alpha = .35f)
                 else if (IsDark) Color(0xFF232326) else com.schedule.rachelding.ui.theme.FillRaised
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             text,
             color = if (error) MaterialTheme.colorScheme.error else InkGray,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 19.sp,
             modifier = Modifier.fillMaxWidth(),
         )

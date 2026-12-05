@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.common
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -68,22 +71,22 @@ internal fun ServiceMessage(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(
                 if (error) MaterialTheme.colorScheme.errorContainer
                 else MaterialTheme.colorScheme.primaryContainer
             )
-            .padding(14.dp),
+            .padding(CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             message,
             color = if (error) MaterialTheme.colorScheme.error
             else MaterialTheme.colorScheme.onPrimaryContainer,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             modifier = Modifier.weight(1f),
         )
-        if (retry) TextButton(onClick = onRetry, enabled = !busy) { Text("重试", fontSize = 12.sp) }
+        if (retry) TextButton(onClick = onRetry, enabled = !busy) { Text("重试", fontSize = CdsType.bodySm) }
     }
 }
 

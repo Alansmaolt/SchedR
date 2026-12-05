@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
@@ -549,7 +550,7 @@ fun MainScaffold(viewModel: MainViewModel) {
                     modifier = Modifier
                         .padding(horizontal = 20.dp)
                         .navigationBarsPadding()
-                        .padding(bottom = 10.dp),
+                        .padding(bottom = CdsSpace.sm),
                 )
 
                 // ★ 底栏中央上滑把手。
@@ -892,7 +893,7 @@ private fun GlassBottomBar(
                             translationX = panelOffset
                             colorFilter = ColorFilter.tint(Color(0xFF4E6EF2))
                         }
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = CdsSpace.xs)
                         .fillMaxWidth()
                         .height(PillHeight),
                     verticalAlignment = Alignment.CenterVertically,

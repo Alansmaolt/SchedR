@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.welcome
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -216,31 +219,31 @@ private fun WelcomeLayout(
     Column(Modifier.fillMaxSize().background(appBackground())
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 if (onBack != null) IconButton(onClick = onBack, enabled = backEnabled) {
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, "上一步", tint = InkDark)
                 }
             }
-            Text("初次设置", color = InkMid, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${step.ordinal + 1} / ${WelcomeStep.entries.size}", color = InkMid, fontSize = 12.sp)
+            Text("初次设置", color = InkMid, fontSize = CdsType.body, modifier = Modifier.weight(1f))
+            Text("${step.ordinal + 1} / ${WelcomeStep.entries.size}", color = InkMid, fontSize = CdsType.bodySm)
         }
         WelcomeProgressBar(step)
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 16.dp)) {
-            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
-                modifier = Modifier.padding(bottom = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = CdsSpace.sm, bottom = CdsSpace.lg)) {
+            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = CdsType.bodySm,
+                modifier = Modifier.padding(bottom = CdsSpace.sm))
             Button(onClick = onNext, enabled = nextEnabled, interactionSource = interaction,
                 modifier = Modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-                shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandGreen)) {
+                shape = RoundedCornerShape(CdsRadius.xxl), colors = ButtonDefaults.buttonColors(containerColor = BrandGreen)) {
                 if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                 else {
                     AnimatedContent(nextLabel, transitionSpec = {
                         fadeIn(tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSnap)) togetherWith fadeOut(tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durFast))
                     }, label = "welcome-action-label") { label ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.width(10.dp))
+                            Text(label, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(CdsSpace.sm))
                             Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
                         }
                     }
@@ -255,7 +258,7 @@ private fun WelcomeLayout(
                         step == WelcomeStep.READY -> "之后可在“我的”中修改设置"
                         else -> null
                     }
-                    if (hint != null) Text(hint, color = InkMid, fontSize = 12.sp)
+                    if (hint != null) Text(hint, color = InkMid, fontSize = CdsType.bodySm)
                 }
             }
         }
@@ -265,10 +268,10 @@ private fun WelcomeLayout(
 @Composable
 private fun WelcomeProgressBar(step: WelcomeStep) {
     val position by animateFloatAsState(step.ordinal.toFloat(), tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSheet, easing = FastOutSlowInEasing), label = "welcome-step-marker")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = (maxWidth - 24.dp) / WelcomeStep.entries.size
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 WelcomeStep.entries.forEach { _ ->
                     Box(Modifier.width(width).height(3.dp).clip(CircleShape).background(Hairline))
                 }
@@ -276,10 +279,10 @@ private fun WelcomeProgressBar(step: WelcomeStep) {
             Box(Modifier.offset(x = (width + 6.dp) * position).width(width).height(3.dp)
                 .clip(CircleShape).background(BrandGreen))
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = CdsSpace.sm), horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             WelcomeStep.entries.forEach { item -> Text(item.label, Modifier.weight(1f),
                 color = if (item == step) BrandGreen else InkMid, textAlign = TextAlign.Center,
-                fontSize = 12.sp, fontWeight = if (item == step) FontWeight.SemiBold else FontWeight.Normal) }
+                fontSize = CdsType.bodySm, fontWeight = if (item == step) FontWeight.SemiBold else FontWeight.Normal) }
         }
     }
 }
@@ -290,16 +293,16 @@ private fun WelcomeBody(step: WelcomeStep, title: String, subtitle: String, isSe
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val centered = !isService && step == WelcomeStep.INTRO
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xl),
             verticalArrangement = Arrangement.spacedBy(20.dp, if (centered) Alignment.CenterVertically else Alignment.Top)) {
-            if (step != WelcomeStep.INTRO) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (step != WelcomeStep.INTRO) Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
                     Text(title, color = InkDark, fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f))
-                    if (step == WelcomeStep.SERVICES && !isService) Text("可选", color = BrandGreen, fontSize = 12.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(BrandGreenSoft).padding(horizontal = 10.dp, vertical = 5.dp))
+                    if (step == WelcomeStep.SERVICES && !isService) Text("可选", color = BrandGreen, fontSize = CdsType.bodySm,
+                        modifier = Modifier.clip(RoundedCornerShape(CdsRadius.composer)).background(BrandGreenSoft).padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs))
                 }
-                Text(subtitle, color = InkMid, fontSize = 13.sp, lineHeight = 22.sp)
+                Text(subtitle, color = InkMid, fontSize = CdsType.body, lineHeight = 22.sp)
             }
             content()
         }
@@ -315,10 +318,10 @@ private fun WelcomeIntro() {
     }
     IntroReveal(70) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(WelcomeStep.INTRO.title, color = InkDark, fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+            Text(WelcomeStep.INTRO.title, color = InkDark, fontSize = CdsType.numLg, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            Text(WelcomeStep.INTRO.subtitle, color = InkMid, fontSize = 13.sp, lineHeight = 22.sp,
+            Text(WelcomeStep.INTRO.subtitle, color = InkMid, fontSize = CdsType.body, lineHeight = 22.sp,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
     }
@@ -350,11 +353,11 @@ private fun IntroReveal(delayMillis: Long, scale: Boolean = false, content: @Com
 
 @Composable
 private fun WelcomeFeature(title: String, detail: String, icon: ImageVector) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
         Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(22.dp))
-        Text(title, color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text(detail, color = InkMid, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+        Text(title, color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.Medium)
+        Text(detail, color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp, modifier = Modifier.weight(1f))
     }
 }
 
@@ -362,30 +365,30 @@ private fun WelcomeFeature(title: String, detail: String, icon: ImageVector) {
 private fun TeachingSetup(state: MainUiState, model: MainViewModel) {
     when {
         state.firstFetchActive -> WelcomeCard {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = BrandGreen, strokeWidth = 2.dp)
                 Text("正在登录并同步课程", color = InkDark, fontWeight = FontWeight.Medium)
             }
-            Spacer(Modifier.height(12.dp))
-            Text(state.fetchLogs.lastOrNull() ?: "正在连接教务系统…", color = InkMid, fontSize = 13.sp, lineHeight = 20.sp)
+            Spacer(Modifier.height(CdsSpace.md))
+            Text(state.fetchLogs.lastOrNull() ?: "正在连接教务系统…", color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp)
         }
         state.loggedIn && !state.firstFetchFailed -> {
             WelcomeCard {
                 Icon(Icons.Outlined.CheckCircle, null, tint = BrandGreen, modifier = Modifier.size(36.dp))
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 Text(if (state.schedule != null) "教务账户已连接" else "教务账户已保存",
-                    color = InkDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    color = InkDark, fontSize = CdsType.display, fontWeight = FontWeight.Bold)
                 Text(state.schedule?.student?.name?.takeIf { it.isNotBlank() } ?: maskAccount(state.settings.account),
-                    color = InkMid, modifier = Modifier.padding(top = 6.dp))
+                    color = InkMid, modifier = Modifier.padding(top = CdsSpace.xs))
                 Text(if (state.schedule != null) "课表已同步，点击下一步继续设置。" else "稍后可在“我的 → 同步与数据”中获取课程。",
-                    color = InkGray, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+                    color = InkGray, fontSize = CdsType.bodySm, lineHeight = 18.sp, modifier = Modifier.padding(top = CdsSpace.sm))
             }
         }
         else -> {
             if (state.firstFetchFailed) WelcomeCard {
                 Text("课表暂未获取成功", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
-                Text(state.fetchLogs.lastOrNull() ?: "请检查网络和教务账户后重试", color = InkMid, fontSize = 12.sp,
-                    lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
+                Text(state.fetchLogs.lastOrNull() ?: "请检查网络和教务账户后重试", color = InkMid, fontSize = CdsType.bodySm,
+                    lineHeight = 18.sp, modifier = Modifier.padding(top = CdsSpace.sm))
                 Row {
                     TextButton(onClick = model::retryFirstFetch) { Text("重试同步") }
                     TextButton(onClick = model::skipFirstFetch) { Text("稍后同步") }
@@ -400,22 +403,22 @@ private fun TeachingSetup(state: MainUiState, model: MainViewModel) {
 @Composable
 private fun SetupAccountItem(title: String, icon: ImageVector, subtitle: String,
     connected: Boolean, busy: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = !connected && !busy, onClick = onClick).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = !connected && !busy, onClick = onClick).padding(CdsSpace.lg),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
         Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(26.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = InkDark, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = InkMid, fontSize = 13.sp, lineHeight = 20.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+            Text(title, color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp)
         }
         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         else if (connected) Icon(Icons.Outlined.CheckCircle, "已登录", tint = BrandGreen, modifier = Modifier.size(22.dp))
-        else Text("登录", color = BrandGreen, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        else Text("登录", color = BrandGreen, fontSize = CdsType.body, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 private fun ReadyMark() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(vertical = CdsSpace.sm), contentAlignment = Alignment.Center) {
         Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
             Image(painterResource(R.drawable.ic_app_logo), null, modifier = Modifier.size(64.dp))
             Icon(Icons.Outlined.CheckCircle, "设置完成", tint = BrandGreen,
@@ -426,8 +429,8 @@ private fun ReadyMark() {
 
 @Composable
 private fun SetupStatus(title: String, status: String, connected: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = InkDark, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text(status, color = if (connected) BrandGreen else InkMid, fontSize = 13.sp)
+    Row(Modifier.fillMaxWidth().padding(CdsSpace.lg), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = InkDark, fontSize = CdsType.body, modifier = Modifier.weight(1f))
+        Text(status, color = if (connected) BrandGreen else InkMid, fontSize = CdsType.body)
     }
 }

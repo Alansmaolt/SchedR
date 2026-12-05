@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
@@ -12,7 +15,7 @@ import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.paletteFor
 
 // 设计稿强调色：科技蓝
-val NoticeBlue: Color get() = if (IsDark) Color(0xFF8EC3F0) else Color(0xFF2B6CB0)
+val NoticeBlue: Color get() = if (IsDark) Color(0xFF8EC3F0) else CdsBrand.ink
 val NoticeBlueSoft: Color get() = if (IsDark) Color(0xFF17324D) else com.schedule.rachelding.ui.theme.TintInfo
 val NoticeBg: Color get() = if (IsDark) Color(0xFF0A0A0D) else Color(0xFFF7F8FA)
 val NoticeCard: Color get() = if (IsDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)
@@ -30,7 +33,7 @@ val NoticeMeta: Color get() = if (IsDark) Color(0xFF98A0AE) else Color(0xFF66708
 val NoticeFaint: Color get() = if (IsDark) Color(0xFF737B89) else Color(0xFFA0AEC0)
 
 // 作业红：原来的 #E53E3E 落在 #FFF5F5 上只有 3.86:1，#C53030 是 5.11:1。
-val NoticeDangerFg: Color get() = if (IsDark) Color(0xFFF3A0A0) else Color(0xFFC53030)
+val NoticeDangerFg: Color get() = if (IsDark) Color(0xFFF3A0A0) else CdsRole.danger
 val NoticeDangerBg: Color get() = if (IsDark) Color(0xFF3A1F1F) else com.schedule.rachelding.ui.theme.TintDangerSoft
 val NoticeDangerBorder: Color get() = if (IsDark) Color(0xFF7C3A3A) else Color(0xFFFEB2B2)
 val NoticeNeutral: Color get() = if (IsDark) Color(0xFF56606E) else Color(0xFFCBD5E0)
@@ -38,7 +41,7 @@ val NoticeNeutral: Color get() = if (IsDark) Color(0xFF56606E) else Color(0xFFCB
 /** 玻璃卡外缘描边：白卡落在浅灰背景上，需要一点冷灰对比才看得出玻璃边 */
 val GlassEdgeShadow: Color get() = if (IsDark) Color(0xFF11131A) else Color(0x1A2B3441)
 
-val NoticeCardShape = RoundedCornerShape(20.dp)
+val NoticeCardShape = RoundedCornerShape(CdsRadius.composer)
 val NoticeSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 data class NoticeCourseVisual(

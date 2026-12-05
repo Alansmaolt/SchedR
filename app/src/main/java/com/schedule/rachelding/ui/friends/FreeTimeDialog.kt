@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,33 +133,33 @@ fun FreeTimeDialog(
         Column(
             Modifier
                 .fillMaxWidth(0.94f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("共同空闲", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
+                    Text("共同空闲", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
                     Text(
                         "第 $currentWeek 周 · 左右滑动换周 · 绿格是所有人都没课的时间",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
-                TextButton(onClick = onDismiss) { Text("关闭", fontSize = 13.sp, color = InkMid) }
+                TextButton(onClick = onDismiss) { Text("关闭", fontSize = CdsType.body, color = InkMid) }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             // ── 选人
             Column(
                 Modifier
                     .heightIn(max = 132.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.xs),
             ) {
                 friends.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                         row.forEach { f ->
                             val on = f.id in friendIds
                             val disabled = !on && 1 + friendIds.size >= MAX_PEOPLE
@@ -174,26 +177,26 @@ fun FreeTimeDialog(
                     }
                 }
                 if (friends.isEmpty()) {
-                    Text("先添加好友并抓一份对方的课表", fontSize = 11.sp, color = InkGray)
+                    Text("先添加好友并抓一份对方的课表", fontSize = CdsType.caption, color = InkGray)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             // ── 周标题（列固定，不随页滑动）
             Row(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.width(26.dp))
+                Spacer(Modifier.width(CdsSpace.xl))
                 listOf("一", "二", "三", "四", "五", "六", "日").forEach { d ->
                     Text(
                         d,
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             HorizontalPager(
                 state = pagerState,
@@ -207,7 +210,7 @@ fun FreeTimeDialog(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             val freeCount = remember(currentWeek, groups, rowCount, myAdjustments) {
                 countFree(currentWeek, groups, rowCount, myAdjustments)
             }
@@ -217,7 +220,7 @@ fun FreeTimeDialog(
                 } else {
                     "第 $currentWeek 周共 $freeCount 个共同空闲节次（${picked.size + 1} 人）"
                 },
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkMid,
             )
         }
@@ -269,12 +272,12 @@ private fun FreeGrid(
         occupiedOf(weekNumber, groups, adjustments)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.hairline)) {
         for (p in 1..rowCount) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "$p",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width(26.dp),
@@ -335,12 +338,12 @@ private fun PersonChip(
             .clip(RoundedCornerShape(50))
             .background(if (selected) BrandGreen else Color(0x0F000000))
             .emilTap(enabled = enabled, onTap = onTap)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = when {
@@ -350,10 +353,10 @@ private fun PersonChip(
             },
         )
         if (hint.isNotBlank()) {
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 hint,
-                fontSize = 9.sp,
+                fontSize = CdsType.caption,
                 color = if (selected) Color.White.copy(alpha = 0.8f) else InkGray,
             )
         }

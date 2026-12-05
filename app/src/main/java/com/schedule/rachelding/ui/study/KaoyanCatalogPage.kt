@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,10 +73,10 @@ internal fun KaoyanCatalogPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -82,22 +85,22 @@ internal fun KaoyanCatalogPage(
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
             )
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             StudyTextField(
                 value = keyword,
                 onValueChange = { keyword = it },
                 placeholder = "专业 / 院校 / 省份，如「机械」「北京」",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // ── 层次筛选（可取消）
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
         ) {
             TierChip("全部", tier == null) {
                 haptic()
@@ -111,26 +114,26 @@ internal fun KaoyanCatalogPage(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
-        Text("${rows.size} 条", fontSize = 11.sp, color = InkGray)
+        Text("${rows.size} 条", fontSize = CdsType.caption, color = InkGray)
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (rows.isEmpty()) {
             Text(
                 if (keyword.isBlank()) "没有数据" else "没找到「$keyword」，试试「机械」「计算机」「北京」",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 18.sp,
                 color = InkGray,
-                modifier = Modifier.padding(vertical = 30.dp),
+                modifier = Modifier.padding(vertical = CdsSpace.xxl),
             )
         } else {
             // 用普通 Column：外层 StudyScreen 已 verticalScroll，
             // 这里再放 LazyColumn 会触发无限高度约束闪退（踩过）。
             Column(
                 Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 rows.take(200).forEach { s ->
                     CatalogCard(s)
@@ -146,14 +149,14 @@ internal fun KaoyanCatalogPage(
 private fun TierChip(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (on) BrandGreen else CardWhite)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = if (on) Color.White else InkMid,
             fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
         )
@@ -166,15 +169,15 @@ private fun CatalogCard(s: SchoolItem) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(14.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 s.name,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
@@ -182,48 +185,48 @@ private fun CatalogCard(s: SchoolItem) {
             if (s.tierRaw.isNotBlank()) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .background(tierBg(s.tier))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 ) {
-                    Text(s.tier.label, fontSize = 10.sp, color = tierFg(s.tier))
+                    Text(s.tier.label, fontSize = CdsType.caption, color = tierFg(s.tier))
                 }
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "${s.majorCode} ${s.majorName}",
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = InkMid,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
         Text(
             s.province + if (s.city.isNotBlank() && s.city != s.province) " · ${s.city}" else "",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
         )
 
-        Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.lg)) {
             SmallStat("去年校线", if (s.scoreLast > 0) "${s.scoreLast}" else "—")
             SmallStat("招生名额", if (s.quota > 0) "${s.quota}" else "—")
             SmallStat("报考人数", if (s.applicants > 0) "${s.applicants}" else "—")
         }
 
         if (s.tagList.isNotEmpty()) {
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Spacer(Modifier.height(CdsSpace.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 s.tagList.forEach { tag ->
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(CdsRadius.md))
                             .background(if (tag.contains("自划线")) Color(0x14D14343) else BrandGreenSoft)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
-                            fontSize = 9.sp,
+                            fontSize = CdsType.caption,
                             color = if (tag.contains("自划线")) Color(0xFFD14343) else BrandGreen,
                         )
                     }
@@ -236,8 +239,8 @@ private fun CatalogCard(s: SchoolItem) {
 @Composable
 private fun SmallStat(label: String, value: String) {
     Column {
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-        Text(label, fontSize = 9.sp, color = InkGray)
+        Text(value, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+        Text(label, fontSize = CdsType.caption, color = InkGray)
     }
 }
 

@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,12 +81,12 @@ fun TaskCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(if (done) NoticeCapsule else NoticeCard)
             .border(
                 1.dp,
                 if (done) Color.Transparent else if (IsDark) NoticeHairline else Color.White,
-                RoundedCornerShape(20.dp),
+                RoundedCornerShape(CdsRadius.composer),
             )
             // 长按：直达该作业的学习通作答/提交页（点按仍是展开）
             // 注意：这里不能再传 enabled = !closed。
@@ -95,7 +99,7 @@ fun TaskCard(
                 onClick = onToggle,
             )
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(CdsSpace.md)) {
             // ── ① 课程归属 ＋ 倒计时
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -104,11 +108,11 @@ fun TaskCard(
                         .clip(CircleShape)
                         .background(if (done || closed) NoticeFaint else visual.base)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     visual.courseName.ifBlank { "学习通" },
                     color = if (done) NoticeMeta else NoticeSub,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -120,21 +124,21 @@ fun TaskCard(
                 )
                 // 「考试」这种类型才单独打标；「作业」是绝大多数，每张卡都打一遍就是噪音
                 if (!done && !closed && task.kind == TaskKind.EXAM) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         "考试",
                         color = NoticeBlue,
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(CdsRadius.md))
                             .background(NoticeBlueSoft)
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     )
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 when {
                     // 已完成状态只由标题行尾那颗按钮表达，这里不再重复一个「✓ 已完成」胶囊
                     done -> Unit
@@ -148,13 +152,13 @@ fun TaskCard(
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             // ── ② 标题
             Text(
                 task.title.ifBlank { "学习通任务" },
                 color = if (done) NoticeFaint else NoticeInk,
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
                 maxLines = 2,
@@ -163,7 +167,7 @@ fun TaskCard(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // ── ③ 截止时间（左）｜ 标记完成（右）
             // 按钮必须待在这一行：它是这张卡唯一的操作，占满标题行右端会把
@@ -172,14 +176,14 @@ fun TaskCard(
                 Text(
                     TaskFormat.deadlineText(task),
                     color = NoticeFaint,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 DoneToggle(done, onToggleDone)
             }
         }
@@ -199,7 +203,7 @@ private fun DoneToggle(done: Boolean, onToggle: () -> Unit) {
     Text(
         if (done) "✓ 已完成" else "标记完成",
         color = if (done) Color.White else Color(0xFF1560BD),
-        fontSize = 12.sp,
+        fontSize = CdsType.bodySm,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
@@ -208,7 +212,7 @@ private fun DoneToggle(done: Boolean, onToggle: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(if (done) NoticeBlue else com.schedule.rachelding.ui.theme.TintInfo)
             .liquidPress(pressedScale = 0.92f, onClick = onToggle)
-            .padding(horizontal = 13.dp, vertical = 6.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
     )
 }
 
@@ -223,7 +227,7 @@ private fun StatusTag(
     Text(
         text,
         color = fg,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
@@ -235,7 +239,7 @@ private fun StatusTag(
                 if (borderColor != null) Modifier.border(1.dp, borderColor, RoundedCornerShape(50))
                 else Modifier
             )
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     )
 }
 
@@ -265,7 +269,7 @@ fun ChangeCard(
     }
     val (badgeText, accent) = when (change.kind) {
         ChangeKind.MOVE -> "调课" to NoticeBlue
-        ChangeKind.SWAP -> "互调" to Color(0xFFB7791F)
+        ChangeKind.SWAP -> "互调" to CdsRole.warning
         ChangeKind.CANCEL -> "停课" to NoticeDangerFg
         ChangeKind.SYNC_HINT -> "待确认" to NoticeMeta
     }
@@ -273,11 +277,11 @@ fun ChangeCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(NoticeCard)
-            .border(1.dp, if (IsDark) NoticeHairline else Color.White, RoundedCornerShape(20.dp))
+            .border(1.dp, if (IsDark) NoticeHairline else Color.White, RoundedCornerShape(CdsRadius.composer))
     ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(CdsSpace.md)) {
             // ── ① 课程色圆点 + 课程名 + 异动类型（左）｜ 发布日期（右）
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -286,22 +290,22 @@ fun ChangeCard(
                         .clip(CircleShape)
                         .background(visual.base)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     visual.courseName,
                     color = NoticeSub,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     badgeText,
                     color = accent,
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -310,13 +314,13 @@ fun ChangeCard(
                         .clip(RoundedCornerShape(50))
                         .background(accent.copy(alpha = 0.10f))
                         .border(1.dp, accent.copy(alpha = 0.20f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     NoticeFormat.relativeTime(change.notice.timeMillis),
                     color = NoticeFaint,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -324,13 +328,13 @@ fun ChangeCard(
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             // ── ② 大标题
             Text(
                 changeHeadline(change),
                 color = NoticeInk,
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 22.sp,
                 maxLines = 2,
@@ -338,7 +342,7 @@ fun ChangeCard(
             )
 
             // ── ③ 变更对比块 / 待确认横幅
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             when (change.kind) {
                 ChangeKind.MOVE -> CompareBlock(
                     oldLabel = "原定安排",
@@ -359,21 +363,21 @@ fun ChangeCard(
                 ChangeKind.SYNC_HINT -> Text(
                     "⚠︎ ${change.excerpt.ifBlank { "原文未给出具体时间，需到教务系统确认" }}",
                     color = Color(0xFF92400E),
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(com.schedule.rachelding.ui.theme.TintWarning)
-                        .border(1.dp, Color(0x33B7791F), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .border(1.dp, CdsRole.warning.copy(alpha = 0.2f), RoundedCornerShape(CdsRadius.xl))
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // ── ④ 查看原文（左）｜ 改课表（右，始终是主操作）
             // 「看原文」以前直接跳浏览器，把用户扔出 App；现在是就地弹一层面板，
@@ -383,7 +387,7 @@ fun ChangeCard(
                 Text(
                     "查看原文",
                     color = NoticeBlue,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -392,13 +396,13 @@ fun ChangeCard(
                         .clip(RoundedCornerShape(50))
                         .background(NoticeBlueSoft)
                         .liquidPress(pressedScale = 0.94f, onClick = { showRaw = true })
-                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (applied) "✓ 已写入课表" else "改课表",
                     color = if (applied) Color(0xFF047857) else Color.White,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -410,7 +414,7 @@ fun ChangeCard(
                             if (applied) Modifier
                             else Modifier.liquidPress(pressedScale = 0.94f, onClick = onApply)
                         )
-                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                 )
             }
         }
@@ -437,22 +441,22 @@ private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(horizontal = CdsSpace.xl)
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 // ★ 深色适配：原来写死白底，深色下 NoticeInk 会是浅色文字，看不见
                 .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s2)
-                .padding(18.dp),
+                .padding(CdsSpace.lg),
         ) {
             Text(
                 NoticeFormat.cleanTitle(notice.title, notice.category).ifBlank { "通知原文" },
                 color = NoticeInk,
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "${notice.sender} · ${NoticeFormat.relativeTime(notice.timeMillis)}",
                 color = NoticeMeta,
@@ -461,13 +465,13 @@ private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             // 原文可选中复制：用户常常要拿作业要求去别处粘贴
             SelectionContainer {
                 Text(
                     NoticeFormat.cleanContent(notice.content, notice.title).ifBlank { "（原文为空）" },
                     color = NoticeSub,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     lineHeight = 20.sp,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -475,12 +479,12 @@ private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
                         .verticalScroll(rememberScrollState()),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
                     "关闭",
                     color = NoticeBlue,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -489,7 +493,7 @@ private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(50))
                         .background(NoticeBlueSoft)
                         .liquidPress(pressedScale = 0.94f, onClick = onDismiss)
-                        .padding(horizontal = 18.dp, vertical = 7.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 )
             }
         }
@@ -507,25 +511,25 @@ private fun CompareBlock(    oldLabel: String,
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) NoticeCapsule else Color(0xFFF5F7FA))
-            .padding(10.dp),
+            .padding(CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 oldLabel,
                 color = NoticeFaint,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 oldTime.ifBlank { "未给出" },
                 color = NoticeFaint,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
@@ -535,35 +539,35 @@ private fun CompareBlock(    oldLabel: String,
         }
         Box(
             Modifier
-                .padding(horizontal = 6.dp)
+                .padding(horizontal = CdsSpace.xs)
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(if (IsDark) NoticeCard else Color.White),
             contentAlignment = Alignment.Center,
         ) {
-            Text("➔", color = NoticeFaint, fontSize = 11.sp, lineHeight = 13.sp)
+            Text("➔", color = NoticeFaint, fontSize = CdsType.caption, lineHeight = 13.sp)
         }
         Column(
             Modifier
                 .weight(1.45f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(if (IsDark) Color(0xFF16324F) else Color(0xFFEFF6FF))
-                .border(1.dp, NoticeBlue.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 8.dp, vertical = 7.dp),
+                .border(1.dp, NoticeBlue.copy(alpha = 0.22f), RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
         ) {
             Text(
                 newLabel,
                 color = NoticeBlue,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 newTime.ifBlank { "见原文" },
                 color = NoticeInk,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -572,7 +576,7 @@ private fun CompareBlock(    oldLabel: String,
             Text(
                 newPlace,
                 color = if (IsDark) NoticeBlueSoft else Color(0xFF1D4ED8),
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -588,28 +592,28 @@ private fun CancelBlock(change: ScheduleChange) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (IsDark) NoticeCapsule else Color(0xFFF5F7FA))
-            .padding(10.dp),
+            .padding(CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 "受影响场次",
                 color = NoticeFaint,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 buildString {
                     append(change.oldTimeText().ifBlank { "本周" })
                     if (change.place.isNotBlank()) append(" · ${change.place}")
                 },
                 color = NoticeSub,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -617,20 +621,20 @@ private fun CancelBlock(change: ScheduleChange) {
                 textDecoration = TextDecoration.LineThrough,
             )
         }
-        Text("➔", color = NoticeFaint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        Text("➔", color = NoticeFaint, fontSize = CdsType.bodySm, modifier = Modifier.padding(horizontal = CdsSpace.sm))
         Text(
             "暂停一次",
             color = NoticeDangerFg,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(NoticeDangerBg)
-                .border(1.dp, NoticeDangerFg.copy(alpha = 0.20f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .border(1.dp, NoticeDangerFg.copy(alpha = 0.20f), RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         )
     }
 }

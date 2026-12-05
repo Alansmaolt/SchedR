@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,24 +47,24 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             Column(
                 Modifier
                     .fillMaxWidth(0.94f)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(CdsRadius.composer))
                     // ★ 深色适配：原来写死白底，深色模式下弹窗仍是纯白，
                     //   里面的 InkDark 文字（暗色下是浅色）就看不见了。
                     .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s2)
                     .padding(20.dp),
             ) {
-                Text("底栏排序与显示", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                Spacer(Modifier.height(4.dp))
+                Text("底栏排序与显示", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     "长按拖动调整顺序，把入口拖出底栏即可隐藏",
-                    fontSize = 12.sp, color = InkGray,
+                    fontSize = CdsType.bodySm, color = InkGray,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 BottomBarEditor(
                     config = cfg,
                     onChange = { model.updateBottomBar(it) },
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = dismiss) { Text("完成", color = BrandGreen) }
                 }
@@ -88,11 +91,11 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             text = {
                 Column {
                     TimePicker(picker)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                     Text(
                         if (isFirst) "当天第 1、2 小节（第一大节）有课，就在这个时间响铃"
                         else "第一大节没课、第 3、4 小节（第二大节）有课才用这个时间",
-                        fontSize = 12.sp, color = InkMid,
+                        fontSize = CdsType.bodySm, color = InkMid,
                     )
                 }
             },
@@ -112,7 +115,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         DatePickerDialog(onDismissRequest = dismiss, confirmButton = {
             TextButton(onClick = { picker.selectedDateMillis?.let { model.setTermStartEpochDay(it / 86_400_000L) }; dismiss() }) { Text("确定") }
         }, dismissButton = { TextButton(onClick = dismiss) { Text("取消") } }) {
-            DatePicker(picker, title = { Text("第一周第一天", modifier = Modifier.padding(16.dp), color = InkDark) })
+            DatePicker(picker, title = { Text("第一周第一天", modifier = Modifier.padding(CdsSpace.lg), color = InkDark) })
         }
     }
     if (editor == "nickname") {
@@ -125,8 +128,8 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                     placeholder = { Text("留空则用教务姓名") },
                     supportingText = { Text("${value.length}/20") },
                 )
-                Spacer(Modifier.height(8.dp))
-                Text("留空时依次回落到教务姓名、学号。", fontSize = 12.sp, color = InkMid)
+                Spacer(Modifier.height(CdsSpace.sm))
+                Text("留空时依次回落到教务姓名、学号。", fontSize = CdsType.bodySm, color = InkMid)
             }
         }, confirmButton = {
             TextButton(onClick = { model.setNickname(value); dismiss() }) { Text("保存") }
@@ -144,13 +147,13 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             Column {
                 Text(
                     "默认跟随设备定位。也可以手动填写城市和坐标，定位不可用时用这里的值。",
-                    fontSize = 12.sp, color = InkMid,
+                    fontSize = CdsType.bodySm, color = InkMid,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 OutlinedTextField(city, { city = it }, singleLine = true,
                     label = { Text("城市名（仅用于显示）") })
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(CdsSpace.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     OutlinedTextField(lat, { lat = it }, singleLine = true,
                         label = { Text("纬度") }, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
@@ -193,10 +196,10 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             Column {
                 ThemeMode.entries.forEach { mode ->
                     Row(Modifier.fillMaxWidth().clickable { model.setThemeMode(mode); dismiss() }
-                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .padding(vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = ThemeMode.of(settings.themeMode) == mode,
                             onClick = { model.setThemeMode(mode); dismiss() })
-                        Text(mode.label, fontSize = 15.sp, color = InkDark)
+                        Text(mode.label, fontSize = CdsType.title, color = InkDark)
                     }
                 }
             }
@@ -215,7 +218,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                         Row(
                             Modifier.fillMaxWidth()
                                 .clickable { model.setWidgetDarkMode(mode) }
-                                .padding(vertical = 9.dp),
+                                .padding(vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
@@ -224,17 +227,17 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                                 onClick = { model.setWidgetDarkMode(mode) },
                             )
                             Column {
-                                Text(mode.label, fontSize = 15.sp, color = InkDark)
+                                Text(mode.label, fontSize = CdsType.title, color = InkDark)
                                 when (mode) {
                                     com.schedule.rachelding.widget.WidgetDarkMode.System ->
                                         Text("随系统夜间模式自动切换（默认）",
-                                            fontSize = 11.sp, color = InkGray)
+                                            fontSize = CdsType.caption, color = InkGray)
                                     com.schedule.rachelding.widget.WidgetDarkMode.Light ->
                                         Text("无论系统如何，始终用浅色卡片",
-                                            fontSize = 11.sp, color = InkGray)
+                                            fontSize = CdsType.caption, color = InkGray)
                                     com.schedule.rachelding.widget.WidgetDarkMode.Dark ->
                                         Text("无论系统如何，始终用深色卡片",
-                                            fontSize = 11.sp, color = InkGray)
+                                            fontSize = CdsType.caption, color = InkGray)
                                 }
                             }
                         }
@@ -259,12 +262,12 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                         minLines = 3,
                         placeholder = { Text("https://example.com/schedr.json") },
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "填一个可匿名访问的 JSON：\n" +
                             "{\"version\":\"2.1.17\",\"url\":\"APK 直链\",\"notes\":\"更新说明\"}\n" +
                             "也支持 GitHub Releases API 的原始返回。",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
@@ -307,10 +310,10 @@ internal fun PeriodEditorDialog(
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for (i in starts.indices) {
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("第${i + 1}节", fontSize = 13.sp, color = InkMid, modifier = Modifier.width(52.dp))
+                        Text("第${i + 1}节", fontSize = CdsType.body, color = InkMid, modifier = Modifier.width(52.dp))
                         OutlinedTextField(
                             value = starts[i],
                             onValueChange = { starts[i] = it },
@@ -318,7 +321,7 @@ internal fun PeriodEditorDialog(
                             modifier = Modifier.width(80.dp),
                             textStyle = MaterialTheme.typography.bodySmall,
                         )
-                        Text("  –  ", fontSize = 13.sp, color = InkGray)
+                        Text("  –  ", fontSize = CdsType.body, color = InkGray)
                         OutlinedTextField(
                             value = ends[i],
                             onValueChange = { ends[i] = it },
@@ -335,7 +338,7 @@ internal fun PeriodEditorDialog(
                                 }
                             },
                             enabled = starts.size > 1,
-                        ) { Text("删", fontSize = 12.sp, color = InkGray) }
+                        ) { Text("删", fontSize = CdsType.bodySm, color = InkGray) }
                     }
                 }
                 TextButton(onClick = {
@@ -347,10 +350,10 @@ internal fun PeriodEditorDialog(
                     val endMin = startMin + 40
                     starts.add("%02d:%02d".format((startMin / 60) % 24, startMin % 60))
                     ends.add("%02d:%02d".format((endMin / 60) % 24, endMin % 60))
-                }) { Text("＋ 增加一节", fontSize = 13.sp, color = BrandGreen) }
+                }) { Text("＋ 增加一节", fontSize = CdsType.body, color = BrandGreen) }
                 error?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(it, fontSize = CdsType.bodySm, color = MaterialTheme.colorScheme.error)
                 }
             }
         },
@@ -377,6 +380,6 @@ internal fun PeriodEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
         containerColor = CardWhite,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(CdsRadius.composer),
     )
 }

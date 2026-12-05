@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.Manifest
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,9 +72,9 @@ internal fun XuexitongLogin(
     var showPassword by rememberSaveable { mutableStateOf(false) }
     LifeCard {
         if (showHeading) {
-            Text("连接学习通", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(6.dp))
-            Text("自动汇总作业、签到与课程公告", color = InkGray, fontSize = 12.sp)
+            Text("连接学习通", fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text("自动汇总作业、签到与课程公告", color = InkGray, fontSize = CdsType.bodySm)
             Spacer(Modifier.height(20.dp))
         }
         OutlinedTextField(
@@ -83,7 +86,7 @@ internal fun XuexitongLogin(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         OutlinedTextField(
             value = state.loginPassword,
             onValueChange = model::password,
@@ -102,12 +105,12 @@ internal fun XuexitongLogin(
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
         Button(
             onClick = model::login,
             enabled = !state.busy && state.loginAccount.isNotBlank() && state.loginPassword.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(CdsRadius.xxl),
             colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = Color.White),
         ) {
             if (state.busy) {
@@ -116,11 +119,11 @@ internal fun XuexitongLogin(
                 Text(submitLabel, fontWeight = FontWeight.SemiBold)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         Text(
             "仅读取通知，不执行签到或提交作业。账号密码经系统密钥加密后保存在本机。",
             color = InkGray,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 17.sp,
         )
     }
@@ -188,14 +191,14 @@ internal fun XuexitongAccountPage(state: XuexitongUiState, model: XuexitongViewM
             submitLabel = if (state.sessionExpired) "重新登录学习通" else "登录学习通",
         )
         if (state.loggedIn) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth().padding(top = CdsSpace.sm), horizontalArrangement = Arrangement.End) {
                 Text(
                     "退出学习通账户",
                     color = NoticeMeta,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     modifier = Modifier
                         .clickable(enabled = !state.busy) { model.logout() }
-                        .padding(8.dp),
+                        .padding(CdsSpace.sm),
                 )
             }
         }

@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.animation.AnimatedVisibility
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -212,7 +215,7 @@ fun NoticeCenterSheet(
         shape = NoticeSheetShape,
         scrimColor = Color(0x591A202C),
         dragHandle = {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(top = CdsSpace.sm, bottom = CdsSpace.hairline), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
                         .width(36.dp)
@@ -229,14 +232,14 @@ fun NoticeCenterSheet(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 4.dp),
+                    .padding(top = CdsSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
             ) {
                 Text(
                     "通知中心",
                     color = NoticeInk,
-                    fontSize = 17.sp,
+                    fontSize = CdsType.titleLg,
                     lineHeight = 24.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -258,7 +261,7 @@ fun NoticeCenterSheet(
                         Text(
                             "$unreadCount",
                             color = Color.White,
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             // 行盒必须显式给：继承 bodyLarge 的 24sp 会被 18dp 的方框裁掉
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -270,9 +273,9 @@ fun NoticeCenterSheet(
                 // 抓取时间：11.5px，紧贴「全部已读」左侧，永不参与折行
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .liquidPress(enabled = loggedIn && !busy, onClick = onRefresh)
-                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                        .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -283,7 +286,7 @@ fun NoticeCenterSheet(
                         maxLines = 1,
                         softWrap = false,
                     )
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(CdsSpace.hairline))
                     Icon(
                         Icons.Outlined.Refresh,
                         "刷新通知",
@@ -293,7 +296,7 @@ fun NoticeCenterSheet(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             // 关键字搜索：在分类之上再过滤一次（课程名 / 标题 / 正文 / 发送者 / 附件名）
             Row(
@@ -301,10 +304,10 @@ fun NoticeCenterSheet(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(NoticeCard)
-                    .border(1.dp, NoticeHairline, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 11.dp),
+                    .border(1.dp, NoticeHairline, RoundedCornerShape(CdsRadius.xl))
+                    .padding(horizontal = CdsSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -313,7 +316,7 @@ fun NoticeCenterSheet(
                     tint = NoticeFaint,
                     modifier = Modifier.size(16.dp),
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 // 自绘输入框：M3 TextField 有 56dp 最小高度，会被 40dp 容器裁掉文字
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
@@ -342,18 +345,18 @@ fun NoticeCenterSheet(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             // 三层视图切换：默认落在「待办」——用户要办的事，而不是通知流水
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(NoticeCard)
-                    .border(1.dp, NoticeHairline, RoundedCornerShape(12.dp))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    .border(1.dp, NoticeHairline, RoundedCornerShape(CdsRadius.xl))
+                    .padding(CdsSpace.hairline),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.hairline),
             ) {
                 SheetTab.entries.forEach { item ->
                     val selected = tab == item
@@ -365,11 +368,11 @@ fun NoticeCenterSheet(
                     Box(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .background(if (selected) NoticeBlueSoft else Color.Transparent)
                             // 分段控件属于玻璃体系：只要颜色切换，不要 MD 的灰 state layer
                             .liquidPress(pressedScale = 1f) { tab = item }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = CdsSpace.sm),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -388,13 +391,13 @@ fun NoticeCenterSheet(
 
             // 分类筛选只在「通知原文」有意义：待办与异动已经按类型组织过了
             if (tab == SheetTab.RAW) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
                 ) {
                     NoticeFilter.entries.forEach { item ->
                         FilterPill(
@@ -406,7 +409,7 @@ fun NoticeCenterSheet(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             when {
                 !loggedIn -> Box(Modifier.fillMaxWidth().weight(1f)) { ConnectState(onConnect = onConnect) }
@@ -425,7 +428,7 @@ fun NoticeCenterSheet(
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
                     ) {
                         if (sessionExpired) {
                             item { SessionExpiredBanner(onConnect = onConnect) }
@@ -464,7 +467,7 @@ fun NoticeCenterSheet(
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
                     ) {
                         if (sessionExpired) {
                             item { SessionExpiredBanner(onConnect = onConnect) }
@@ -503,7 +506,7 @@ fun NoticeCenterSheet(
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
                 ) {
                     if (sessionExpired) {
                         item { SessionExpiredBanner(onConnect = onConnect) }
@@ -549,28 +552,28 @@ private fun SessionExpiredBanner(onConnect: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(NoticeDangerBg)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "学习通登录已失效，通知可能不是最新的。",
             color = NoticeDangerFg,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 16.sp,
             modifier = Modifier.weight(1f),
         )
         Text(
             "重新登录",
             color = NoticeBlue,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .liquidPress(pressedScale = 0.94f, onClick = onConnect)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         )
     }
 }
@@ -580,9 +583,9 @@ private fun SheetFooter(text: String) {
     Text(
         text,
         color = NoticeMeta,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.xs, bottom = CdsSpace.sm),
     )
 }
 
@@ -602,7 +605,7 @@ private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
             .background(if (selected) NoticeBlue else NoticeCard)
             .border(1.dp, if (selected) NoticeBlue else NoticeHairline, shape)
             .liquidPress(pressedScale = 0.95f, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
     )
 }
 
@@ -613,12 +616,12 @@ private fun ConnectState(onConnect: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 36.dp),
         ) {
-            Text("还没有连接学习通", color = NoticeInk, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+            Text("还没有连接学习通", color = NoticeInk, fontSize = CdsType.titleLg, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 "登录后自动汇总作业、签到与课程公告，课表页也会显示最新通知。",
                 color = NoticeMeta,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 lineHeight = 20.sp,
             )
             Spacer(Modifier.height(20.dp))
@@ -637,10 +640,10 @@ private fun ConnectState(onConnect: () -> Unit) {
 private fun EmptyState(text: String, hint: String?) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text, color = NoticeSub, fontSize = 13.sp, lineHeight = 20.sp)
+            Text(text, color = NoticeSub, fontSize = CdsType.body, lineHeight = 20.sp)
             if (!hint.isNullOrBlank()) {
-                Spacer(Modifier.height(6.dp))
-                Text(hint, color = NoticeMeta, fontSize = 11.sp, lineHeight = 16.sp)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text(hint, color = NoticeMeta, fontSize = CdsType.caption, lineHeight = 16.sp)
             }
         }
     }
@@ -660,7 +663,7 @@ private fun NoticeItemCard(
     onOpenChaoxing: (com.schedule.rachelding.data.xuexitong.TaskItem?, String) -> Unit,
 ) {
     val visual = noticeCourseVisual(notice, courses)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     val content = remember(notice.content, notice.title, notice.attachmentName) {
         NoticeFormat.cleanContent(notice.content, notice.title, notice.attachmentName)
     }
@@ -694,39 +697,39 @@ private fun NoticeItemCard(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 13.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)
+                .padding(start = CdsSpace.md, end = CdsSpace.md, top = CdsSpace.md, bottom = CdsSpace.md)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CoursePill(visual)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 val sender = NoticeFormat.senderLabel(notice.sender).ifBlank { "学习通" }
                 val time = NoticeFormat.relativeTime(notice.timeMillis)
                 Text(
                     listOf(sender, time).filter { it.isNotBlank() }.joinToString(" · "),
                     color = NoticeMeta,
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 if (unread) {
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Box(Modifier.size(6.dp).clip(CircleShape).background(NoticeBlue))
                 }
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 title,
                 color = NoticeInk,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 21.sp,
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (content.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     content,
                     color = NoticeSub,
@@ -743,10 +746,10 @@ private fun NoticeItemCard(
                 enter = expandVertically(animationSpec = androidx.compose.animation.core.tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase)) + fadeIn(),
                 exit = shrinkVertically(animationSpec = androidx.compose.animation.core.tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase)) + fadeOut(),
             ) {
-                Box(Modifier.padding(top = 8.dp)) { DeadlineChip(notice.deadline.orEmpty()) }
+                Box(Modifier.padding(top = CdsSpace.sm)) { DeadlineChip(notice.deadline.orEmpty()) }
             }
             // 底部同行：左附件 / 右操作按钮，避免多占一行高度
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -761,17 +764,17 @@ private fun NoticeItemCard(
                             if (notice.attachmentSize.isNotBlank()) append("（${notice.attachmentSize}）")
                         },
                         color = NoticeBlue,
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 } else {
-                    Spacer(Modifier.width(0.dp))
+                    Spacer(Modifier.width(CdsSpace.hairline))
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 归档 / 已读是「整理」动作，用描边次级按钮；
@@ -794,7 +797,7 @@ private fun NoticeChipButton(label: String, onClick: () -> Unit) {
     Text(
         label,
         color = NoticeSub,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
         maxLines = 1,
         softWrap = false,
@@ -803,7 +806,7 @@ private fun NoticeChipButton(label: String, onClick: () -> Unit) {
             .background(NoticeCard)
             .border(1.dp, NoticeHairline, RoundedCornerShape(50))
             .liquidPress(pressedScale = 0.94f, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     )
 }
 
@@ -812,16 +815,16 @@ private fun CoursePill(visual: NoticeCourseVisual) {
     Text(
         visual.courseName.ifBlank { "学习通" },
         color = visual.pillText,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 14.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .widthIn(max = 160.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(visual.pillBg)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     )
 }
 
@@ -829,17 +832,17 @@ private fun CoursePill(visual: NoticeCourseVisual) {
 private fun DeadlineChip(deadline: String) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(NoticeDangerBg)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("⏰", fontSize = 11.sp, lineHeight = 16.sp)
-        Spacer(Modifier.width(5.dp))
+        Text("⏰", fontSize = CdsType.caption, lineHeight = 16.sp)
+        Spacer(Modifier.width(CdsSpace.xs))
         Text(
             "截止：$deadline",
             color = NoticeDangerFg,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,

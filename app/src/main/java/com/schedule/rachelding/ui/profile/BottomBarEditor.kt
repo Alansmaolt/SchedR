@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -139,17 +141,17 @@ fun BottomBarEditor(
                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.5.dp.toPx()),
                     )
                 }
-                .padding(horizontal = 10.dp, vertical = 12.dp),
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.md),
         ) {
             if (hidden.isEmpty()) {
                 Text(
                     "所有入口都在底栏上",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkGray,
-                    modifier = Modifier.padding(vertical = 10.dp),
+                    modifier = Modifier.padding(vertical = CdsSpace.sm),
                 )
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     hidden.forEachIndexed { index, id ->
                         val isDragging = draggingId == id
                         val scale by animateFloatAsState(
@@ -316,7 +318,7 @@ fun BottomBarEditor(
                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.5.dp.toPx()),
                     )
                 }
-                .padding(horizontal = 4.dp, vertical = 4.dp),
+                .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
         ) { measurables, constraints ->
             barWidthPx = constraints.maxWidth.toFloat()
             barHeightPx = constraints.maxHeight.toFloat()
@@ -340,21 +342,21 @@ fun BottomBarEditor(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             when {
                 draggingId == null -> "长按图标拾起后可自由拖动"
                 draggingFromBar -> "拖出底栏即隐藏，松手放在原位"
                 else -> "拖到下方底栏即可恢复显示"
             },
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = if (draggingId != null) BrandGreen else InkGray,
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "底栏至少要保留 ${BottomBarConfig.MIN_VISIBLE} 个入口",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
         )
     }
@@ -364,10 +366,10 @@ fun BottomBarEditor(
 private fun SectionLabel(text: String) {
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = CdsType.bodySm,
         fontWeight = FontWeight.Medium,
         color = InkMid,
-        modifier = Modifier.padding(bottom = 8.dp),
+        modifier = Modifier.padding(bottom = CdsSpace.sm),
     )
 }
 
@@ -394,7 +396,7 @@ private fun CandidateChip(
                 shape,
             )
             .clickable(interactionSource = null, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -403,10 +405,10 @@ private fun CandidateChip(
             tint = if (dragging) BrandGreen else InkGray,
             modifier = Modifier.size(18.dp),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(CdsSpace.xs))
         Text(
             TabId.label(id),
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = if (dragging) BrandGreen else InkMid,
             fontWeight = if (dragging) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -427,10 +429,10 @@ private fun PreviewTab(
             tint = tint,
             modifier = Modifier.size(21.dp),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(CdsSpace.xs))
         Text(
             TabId.label(id),
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = tint,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         )

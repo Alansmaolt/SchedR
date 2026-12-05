@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -120,12 +123,12 @@ fun ProfileScreen(
                             com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
                             RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl),
                         )
-                        .clickable { go(ProfilePage.ACCOUNT) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        .clickable { go(ProfilePage.ACCOUNT) }.padding(CdsSpace.lg), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
                         StudentAvatar(name)
                         Column(Modifier.weight(1f)) {
-                            Text(name, color = InkDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text(name, color = InkDark, fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold)
+                            Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = CdsType.bodySm, modifier = Modifier.padding(top = CdsSpace.xs))
                         }
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = InkGray)
                     }
@@ -144,11 +147,11 @@ fun ProfileScreen(
                     }
                 }
                 ProfilePage.ACCOUNT -> {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = CdsSpace.sm), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                         StudentAvatar(name, large = true)
-                        Text(name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                        Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = 13.sp)
+                        Text(name, fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
+                        Text("学号 ${studentId.ifBlank { "暂无信息" }}", color = InkGray, fontSize = CdsType.body)
                     }
                     SettingsSection {
                         SettingsItem("个人信息", Icons.Outlined.Person, divider = true) { go(ProfilePage.PERSONAL_INFO) }
@@ -344,7 +347,7 @@ fun ProfileScreen(
                         IconStylePicker(
                             current = currentIconStyle,
                             onPick = { picked -> viewModel.setIconStyle(picked) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
                         )
                         SettingsItem("欢迎与初次设置", Icons.Outlined.WavingHand,
                             "账户连接、课表偏好", divider = true, onClick = viewModel::reopenWelcome)
@@ -421,7 +424,7 @@ fun ProfileScreen(
             AppAlertDialog(
                 onDismissRequest = { showRootTip = false },
                 title = {
-                    Text("没有拿到 root 权限", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("没有拿到 root 权限", fontSize = CdsType.title, fontWeight = FontWeight.Bold)
                 },
                 text = {
                     Text(
@@ -431,7 +434,7 @@ fun ProfileScreen(
                             "· 在 KernelSU / Magisk 管理器里给 SchedR 授权\n" +
                             "· 授权后回来重新打开这个开关\n\n" +
                             "如果你确定已经授权、只是这次没探测到，可以点「仍然开启」。",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         lineHeight = 20.sp,
                         color = InkMid,
                     )

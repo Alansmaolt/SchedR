@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -359,7 +360,7 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEFEFF4))
+            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillSubtle)
             .padding(CdsSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
     ) {

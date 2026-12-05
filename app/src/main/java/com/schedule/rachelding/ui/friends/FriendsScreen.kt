@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -205,13 +209,13 @@ fun FriendsScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .clickable {
                         if (detail != null && !directEntry) detailId = null else onBack()
                     },
@@ -222,10 +226,10 @@ fun FriendsScreen(
                     tint = InkDark, modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 if (detail != null) detail.nickname.ifBlank { detail.account } else "好友",
-                fontSize = 18.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
                 maxLines = 1,
@@ -236,7 +240,7 @@ fun FriendsScreen(
                 Box(
                     Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { addMenu = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -270,21 +274,21 @@ fun FriendsScreen(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = CdsLayout.gutter),
             ) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 MyCodeCard(
                     code = myCode,
                     onCopy = { clipboard.setText(AnnotatedString(myCode)) },
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 Text(
                     "好友列表",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = FontWeight.SemiBold,
                     color = InkMid,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 if (friends.isEmpty()) {
                     EmptyFriends { adding = true }
                 } else {
@@ -403,31 +407,31 @@ private val Hairline = Color(0x28000000)
 
 @Composable
 private fun MyCodeCard(code: String, onCopy: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(CardWhite)
             .border(0.5.dp, Hairline, shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
     ) {
-        Text("我的好友码", fontSize = 12.sp, color = InkGray)
-        Spacer(Modifier.height(6.dp))
+        Text("我的好友码", fontSize = CdsType.bodySm, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.xs))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 code,
-                fontSize = 26.sp,
+                fontSize = CdsType.numLg,
                 fontWeight = FontWeight.Bold,
                 color = BrandGreen,
                 letterSpacing = 4.sp,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .clickable { onCopy() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy, "复制好友码",
@@ -435,10 +439,10 @@ private fun MyCodeCard(code: String, onCopy: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "报给好友用来互相认人。课表还是要用对方的教务账号登录一次才能拿到。",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 16.sp,
             color = InkGray,
         )
@@ -447,7 +451,7 @@ private fun MyCodeCard(code: String, onCopy: () -> Unit) {
 
 @Composable
 private fun EmptyFriends(onAdd: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     Column(
         Modifier
             .fillMaxWidth()
@@ -458,17 +462,17 @@ private fun EmptyFriends(onAdd: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Outlined.People, null, tint = InkGray, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(10.dp))
-        Text("还没有好友", fontSize = 14.sp, color = InkDark)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
+        Text("还没有好友", fontSize = CdsType.body, color = InkDark)
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "加好友需要对方的教务账号，\n添加后可以看他的课表、找双方都空的时间",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 16.sp,
             color = InkGray,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         TextButton(onClick = onAdd) { Text("添加好友", color = BrandGreen) }
     }
 }
@@ -498,7 +502,7 @@ private fun FriendRow(
         appear.animateTo(1f, tween(CdsReduceMotion.scale(140), easing = CdsMotion.EaseOut))
     }
 
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     Row(
         Modifier
             .fillMaxWidth()
@@ -508,7 +512,7 @@ private fun FriendRow(
                 alpha = appear.value
                 translationY = (1f - appear.value) * 6.dp.toPx()
             }
-            .padding(bottom = 8.dp)
+            .padding(bottom = CdsSpace.sm)
             .clip(shape)
             .background(CardWhite)
             .border(0.5.dp, Hairline, shape)
@@ -518,19 +522,19 @@ private fun FriendRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 friend.nickname.ifBlank { friend.account },
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 buildString {
                     append(schoolNameOf(friend.baseUrl))
@@ -541,7 +545,7 @@ private fun FriendRow(
                         append(friend.code)
                     }
                 },
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -549,10 +553,10 @@ private fun FriendRow(
         }
         Text(
             if (friend.hasSchedule()) "${friend.courses.size} 门" else "未抓取",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = if (friend.hasSchedule()) BrandGreen else InkGray,
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(CdsSpace.xs))
         // 星标：把这个人放进首页「常用应用」，再点一次移出
         Icon(
             imageVector = if (pinned) Icons.Outlined.Check else Icons.Outlined.StarBorder,
@@ -560,9 +564,9 @@ private fun FriendRow(
             tint = if (pinned) BrandGreen else InkGray,
             modifier = Modifier
                 .size(30.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .clickable { onTogglePin() }
-                .padding(6.dp),
+                .padding(CdsSpace.xs),
         )
     }
 }
@@ -602,13 +606,13 @@ private fun FriendDetail(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "第 $week 周",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
             )
@@ -621,8 +625,8 @@ private fun FriendDetail(
             )
             Box(
                 Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .clickable(enabled = !busy) {
                         val pwd = runCatching { Crypto.decrypt(friend.passwordEnc) }.getOrNull()
                         if (pwd.isNullOrBlank()) {
@@ -665,30 +669,30 @@ private fun FriendDetail(
         }
 
         if (busy) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().height(2.dp),
                     color = BrandGreen,
                     trackColor = BrandGreen.copy(alpha = 0.12f),
                 )
-                Spacer(Modifier.height(6.dp))
-                Text("正在获取她的课表…", fontSize = 11.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("正在获取她的课表…", fontSize = CdsType.caption, color = InkGray)
             }
         }
         error?.let {
             Text(
                 it,
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = CdsSpace.xs),
             )
         }
         if (okHint) {
             Text(
                 "已更新",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = BrandGreen,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = CdsSpace.xs),
             )
         }
 
@@ -752,13 +756,13 @@ private fun FriendDetail(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("还没有课表，点右上角刷新", fontSize = 13.sp, color = InkGray)
+                    Text("还没有课表，点右上角刷新", fontSize = CdsType.body, color = InkGray)
                 }
                 weekCourses.isEmpty() -> Box(
                     Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("第 $w 周没有课", fontSize = 13.sp, color = InkGray)
+                    Text("第 $w 周没有课", fontSize = CdsType.body, color = InkGray)
                 }
                 else -> Column(
                     Modifier
@@ -774,7 +778,7 @@ private fun FriendDetail(
                         showNowLine = w == initWeek,
                         onCourseClick = {},
                     )
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(CdsSpace.xl))
                 }
             }
         }
@@ -801,22 +805,22 @@ private fun WeekStepper(
             // 「她什么时候有空」。
             Text(
                 "共同空闲",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 fontWeight = FontWeight.Medium,
                 color = BrandGreen,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(BrandGreen.copy(alpha = 0.10f))
                     .emilTap(onTap = onOpenFreeTime)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
         } else {
             Text(
                 "第 $week 周",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 fontWeight = FontWeight.Medium,
                 color = InkMid,
-                modifier = Modifier.padding(horizontal = 2.dp),
+                modifier = Modifier.padding(horizontal = CdsSpace.hairline),
             )
         }
         NavArrow(
@@ -835,7 +839,7 @@ private fun NavArrow(
     Box(
         Modifier
             .size(26.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -857,11 +861,11 @@ private fun SegChip(text: String, selected: Boolean, onClick: () -> Unit) {
             .background(if (selected) BrandGreen else CardWhite)
             .border(0.5.dp, if (selected) BrandGreen else Hairline, shape)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             text,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) Color.White else InkMid,
         )
@@ -903,7 +907,7 @@ private fun AddFriendDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = CdsSpace.xl)
                 .graphicsLayer {
                     val p = enter.value
                     alpha = p
@@ -911,41 +915,41 @@ private fun AddFriendDialog(
                     scaleX = s
                     scaleY = s
                 }
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(22.dp))
-                .padding(18.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
-            Text("添加好友", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
+            Text("添加好友", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "用对方的教务账号登录一次，把他这学期的课表抓回来",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 SCHOOL_PRESETS.forEach { p ->
                     SegChip(p.short.ifBlank { p.name }, school == p) { school = p }
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             FriendField(account, { account = it }, "学号")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FriendField(password, { password = it }, "密码", password = true)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FriendField(nickname, { nickname = it }, "昵称（可空，默认用学号）")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FriendField(code, { code = it.uppercase() }, "对方好友码（可空）")
 
             error?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(CdsSpace.sm))
+                Text(it, fontSize = CdsType.caption, color = MaterialTheme.colorScheme.error)
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { if (!busy) onDismiss() }) {
                     Text("取消", color = InkMid)
@@ -990,7 +994,7 @@ private fun FriendField(
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label, fontSize = 11.sp, color = InkMid) },
+        label = { Text(label, fontSize = CdsType.caption, color = InkMid) },
         singleLine = true,
         shape = RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xl),
         visualTransformation = if (password) PasswordVisualTransformation()
@@ -1033,10 +1037,10 @@ private fun AddMenuDialog(
                     scaleX = s
                     scaleY = s
                 }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(20.dp))
-                .padding(vertical = 6.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(vertical = CdsSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             MenuAction("用对方教务账号添加", BrandGreen, onAccount)
@@ -1062,39 +1066,39 @@ private fun ShareTextDialog(text: String, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .padding(horizontal = CdsSpace.xl)
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(22.dp))
-                .padding(18.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
-            Text("分享我的课表", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
+            Text("分享我的课表", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "把下面这段发给好友，他粘贴到「导入好友分享的课表」就能看到你的课表。\n" +
                     "里面不含账号密码，也不含登录态。",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkGray,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Box(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 180.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(appBackground())
-                    .padding(10.dp),
+                    .padding(CdsSpace.sm),
             ) {
                 Text(
                     text,
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 14.sp,
                     color = InkMid,
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(text))
@@ -1126,43 +1130,43 @@ private fun ImportFriendDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .padding(horizontal = CdsSpace.xl)
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(22.dp))
-                .padding(18.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
-            Text("导入好友的课表", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
+            Text("导入好友的课表", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "粘贴好友发来的那段文本（以 SCHEDR1: 开头）",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it; error = null },
-                placeholder = { Text("SCHEDR1:…", fontSize = 11.sp, color = InkGray) },
-                shape = RoundedCornerShape(14.dp),
+                placeholder = { Text("SCHEDR1:…", fontSize = CdsType.caption, color = InkGray) },
+                shape = RoundedCornerShape(CdsRadius.xl),
                 minLines = 3,
                 maxLines = 6,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             TextButton(onClick = {
                 val clip = runCatching {
                     clipboard.getText()?.text.orEmpty()
                 }.getOrDefault("")
                 if (clip.isNotBlank()) text = clip
-            }) { Text("从剪贴板粘贴", fontSize = 12.sp, color = BrandGreen) }
+            }) { Text("从剪贴板粘贴", fontSize = CdsType.bodySm, color = BrandGreen) }
 
             error?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text(it, fontSize = CdsType.caption, color = MaterialTheme.colorScheme.error)
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("取消", color = InkMid) }
                 TextButton(
@@ -1214,17 +1218,17 @@ private fun FriendMenuDialog(
                     scaleX = s
                     scaleY = s
                 }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(20.dp))
-                .padding(vertical = 6.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(vertical = CdsSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 friend.nickname.ifBlank { friend.account },
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = InkGray,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.padding(vertical = CdsSpace.sm),
             )
             MenuAction("改昵称", BrandGreen, onRename)
             MenuAction("删除好友", androidx.compose.ui.graphics.Color(0xFFD14343), onDelete)
@@ -1238,10 +1242,10 @@ private fun MenuAction(text: String, color: Color, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(vertical = 14.dp),
+            .padding(vertical = CdsSpace.md),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 14.sp, color = color)
+        Text(text, fontSize = CdsType.body, color = color)
     }
 }
 
@@ -1263,7 +1267,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = CdsSpace.xxl)
                 .graphicsLayer {
                     val p = enter.value
                     alpha = p
@@ -1271,15 +1275,15 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
                     scaleX = s
                     scaleY = s
                 }
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, Hairline, RoundedCornerShape(22.dp))
-                .padding(18.dp),
+                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
-            Text("改昵称", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(10.dp))
+            Text("改昵称", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.sm))
             FriendField(name, { name = it }, "昵称")
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss) { Text("取消", color = InkMid) }
                 TextButton(onClick = { onConfirm(name.trim()) }) {

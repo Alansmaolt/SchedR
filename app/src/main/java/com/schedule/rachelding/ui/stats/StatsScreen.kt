@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.stats
 
 import androidx.compose.foundation.Canvas
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -103,7 +107,7 @@ private val GREEN_SOFT: Color get() = if (IsDark) Color(0xFF173428) else com.sch
 private val GREEN_DEEP: Color get() = if (IsDark) Color(0xFF7FDCA8) else Color(0xFF179669)
 private val AMBER = Color(0xFFF5A623)
 private val AMBER_SOFT: Color get() = if (IsDark) Color(0xFF3A2E14) else com.schedule.rachelding.ui.theme.TintWarning
-private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else Color(0xFFB7791F)
+private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else CdsRole.warning
 private val PURPLE = Color(0xFF8B6CF0)
 private val PURPLE_SOFT: Color get() = if (IsDark) Color(0xFF292348) else Color(0xFFF0ECFD)
 private val PURPLE_DEEP: Color get() = if (IsDark) Color(0xFFBBA6F5) else Color(0xFF6B4BD4)
@@ -195,7 +199,7 @@ fun StatsContent(viewModel: MainViewModel) {
     Column(Modifier.fillMaxWidth()) {
         Text(
             "课表统计",
-            fontSize = 20.sp,
+            fontSize = CdsType.display,
             fontWeight = FontWeight.Bold,
             // 小节标题直接坐在页面背景上，深色模式跟随主题（卡片内文字仍用 Token 色）
             color = InkDark,
@@ -203,11 +207,11 @@ fun StatsContent(viewModel: MainViewModel) {
         )
         Text(
             if (bundle?.hasData == true) "第 ${bundle.week} 周 · 共 ${bundle.weekCourses.size} 门课" else "暂无课表数据",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = TEXT_WEAK,
-            modifier = Modifier.padding(horizontal = 20.dp).padding(top = 3.dp),
+            modifier = Modifier.padding(horizontal = 20.dp).padding(top = CdsSpace.hairline),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         when {
             schedule == null -> EmptyCard("尚未同步课表\n去「课程表」页登录并同步后查看统计")
@@ -244,24 +248,24 @@ fun StatsContent(viewModel: MainViewModel) {
                     )
                 }
                 SemesterCard(progress, tuition)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 TuitionCard(
                     courses = schedule.courses,
                     week = state.week,
                     progress = progress,
                     tuition = tuition,
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 PeriodProfileCard(bundle)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 TypeCard(portrait) { showMetaSheet = true }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 WeekDensityCard(bundle)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 HealthIndexCard(health)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 PrisonIndexCard(prison)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 FreeTimeCard(
                     analysis = freeBlocks,
                     busyBlocks = state.settings.busyBlocks,
@@ -305,19 +309,19 @@ private fun StatCard(
 ) {
     Column(
         Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = CdsSpace.lg)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(PAGE_CARD)
-            .padding(16.dp)
+            .padding(CdsSpace.lg)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, Modifier.size(22.dp), tint = iconColor)
-            Spacer(Modifier.width(8.dp))
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TEXT_MAIN, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = TEXT_MAIN, modifier = Modifier.weight(1f))
             trailing?.invoke(this)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         content()
     }
 }
@@ -334,14 +338,14 @@ private fun SoftPill(
         Modifier
             .clip(RoundedCornerShape(999.dp))
             .background(soft)
-            .padding(horizontal = 9.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, Modifier.size(11.dp), tint = deep)
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
         }
-        Text(text, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = deep)
+        Text(text, fontSize = CdsType.caption, fontWeight = FontWeight.Medium, color = deep)
     }
 }
 
@@ -349,8 +353,8 @@ private fun SoftPill(
 @Composable
 private fun EvalTag(prefix: String, value: String, base: Color) {
     Column {
-        Text(prefix, fontSize = 10.sp, color = TEXT_WEAK)
-        Spacer(Modifier.height(4.dp))
+        Text(prefix, fontSize = CdsType.caption, color = TEXT_WEAK)
+        Spacer(Modifier.height(CdsSpace.xs))
         SoftPill(value, softOf(base), deepOf(base))
     }
 }
@@ -367,23 +371,23 @@ private fun StatLine(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp),
+            .padding(vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
             Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-            Spacer(Modifier.width(7.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
         }
-        Text(label, fontSize = 13.sp, color = TEXT_SUB, modifier = Modifier.weight(1f))
+        Text(label, fontSize = CdsType.body, color = TEXT_SUB, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 value,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.SemiBold,
                 color = valueColor,
                 style = NUM_STYLE,
             )
-            Text(sub, fontSize = 10.sp, color = TEXT_WEAK, modifier = Modifier.padding(top = 1.dp))
+            Text(sub, fontSize = CdsType.caption, color = TEXT_WEAK, modifier = Modifier.padding(top = CdsSpace.hairline))
         }
     }
 }
@@ -415,14 +419,14 @@ private fun HBar(
 private fun EmptyCard(text: String) {
     Column(
         Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = CdsSpace.lg)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(PAGE_CARD)
             .padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, fontSize = 13.sp, color = TEXT_WEAK, lineHeight = 22.sp)
+        Text(text, fontSize = CdsType.body, color = TEXT_WEAK, lineHeight = 22.sp)
     }
 }
 
@@ -437,7 +441,7 @@ private fun SemesterCard(
     val perLesson = if (b.totalLessons > 0) tuition.toDouble() / b.totalLessons else 0.0
     val consumed = perLesson * b.doneLessons
     StatCard(Icons.Outlined.TrendingUp, "学期进度追踪", INDIGO) {
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
 
         // 进度条：与「课程类型画像 · 专业课 vs 水课」同款——双极渐变条 + 白描边滑块
         // 左端 = 开学，右端 = 期末；滑块停在「已上百分比」处（600ms 入场补间）
@@ -461,24 +465,24 @@ private fun SemesterCard(
                 style = Stroke(1.dp.toPx()),
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Row {
             Text(
                 "已上 ${b.doneLessons} 节 · ${b.percent}%",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = INDIGO_DEEP,
                 style = NUM_STYLE,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "剩 ${b.remainLessons} 节",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = GREEN_DEEP,
                 style = NUM_STYLE,
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         StatLine("相当于全天满课", "${b.daysEquivalent} 天", "按每天 8 节满课换算")
         StatLine("考试周倒计时", "${b.weeksToExam} 周后", "考前还剩 ${b.remainBeforeExam} 节")
         StatLine(
@@ -513,7 +517,7 @@ private fun TuitionCard(
     val maxValue = (daily.maxOrNull() ?: 0) * perLesson
 
     StatCard(Icons.Outlined.AccountBalanceWallet, "学费换算", AMBER) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
 
         // 每节课价值（大数字，金额固定琥珀）
         Row(verticalAlignment = Alignment.Bottom) {
@@ -528,33 +532,33 @@ private fun TuitionCard(
             )
             Text(
                 " 元 / 节",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 color = TEXT_WEAK,
-                modifier = Modifier.padding(bottom = 7.dp),
+                modifier = Modifier.padding(bottom = CdsSpace.sm),
             )
         }
         Text(
             "总学费 ¥$tuition ÷ ${progress.totalLessons} 节课",
-            fontSize = 10.sp,
+            fontSize = CdsType.caption,
             color = TEXT_WEAK,
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 本周每日上课价值排行（琥珀序列条形图）
-        Text("本周每日上课价值", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
-        Spacer(Modifier.height(8.dp))
+        Text("本周每日上课价值", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
+        Spacer(Modifier.height(CdsSpace.sm))
         val sorted = daily.indices.filter { daily[it] > 0 }.sortedByDescending { daily[it] }
         sorted.forEach { d ->
             val value = daily[d] * perLesson
             val isToday = d == todayIdx
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                Modifier.fillMaxWidth().padding(vertical = CdsSpace.hairline),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     "周${DAY_NAMES[d]}" + if (isToday) " ·今天" else "",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     color = if (isToday) AMBER_DEEP else TEXT_SUB,
                     modifier = Modifier.width(78.dp),
@@ -569,7 +573,7 @@ private fun TuitionCard(
                 )
                 Text(
                     "¥%.0f".format(value),
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = TEXT_WEAK,
                     modifier = Modifier.width(48.dp),
                     textAlign = TextAlign.End,
@@ -577,10 +581,10 @@ private fun TuitionCard(
             }
         }
         if (sorted.isEmpty()) {
-            Text("本周没有课，一分钱都不用上", fontSize = 11.sp, color = TEXT_WEAK)
+            Text("本周没有课，一分钱都不用上", fontSize = CdsType.caption, color = TEXT_WEAK)
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 学费燃烧进度条（琥珀渐变 + 火焰图标）
         val consumed = perLesson * progress.doneLessons
@@ -592,16 +596,16 @@ private fun TuitionCard(
                 Modifier.size(14.dp),
                 tint = AMBER,
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             HBar(burn.value, Brush.horizontalGradient(listOf(Color(0xFFFFD666), Color(0xFFE8890C))), Modifier.weight(1f))
             Text(
                 " ${progress.percent}%",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.Bold,
                 color = AMBER_DEEP,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             buildString {
                 append("已燃烧 ¥${kotlin.math.floor(consumed).toInt()} / ¥$tuition")
@@ -613,7 +617,7 @@ private fun TuitionCard(
                     }
                 )
             },
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = TEXT_SUB,
             lineHeight = 17.sp,
         )
@@ -630,10 +634,10 @@ private fun PeriodProfileCard(b: StatsCalculator.Bundle) {
         // 趣味标签（评价胶囊）
         Row(verticalAlignment = Alignment.CenterVertically) {
             EvalTag("早八受害者指数 ${b.earlyPercent}%", b.earlyLevel, degreeColor(b.earlyPercent))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             EvalTag("熬夜课等级", b.lateLevel, if ("从不" in b.lateLevel) GREEN else PURPLE)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 饼图 + 图例（0 值扇区不绘制，图例置灰）
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -665,19 +669,19 @@ private fun PeriodProfileCard(b: StatsCalculator.Bundle) {
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$total", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = TEXT_MAIN)
-                    Text("节 / 周", fontSize = 9.sp, color = TEXT_WEAK)
+                    Text("$total", fontSize = CdsType.titleLg, fontWeight = FontWeight.ExtraBold, color = TEXT_MAIN)
+                    Text("节 / 周", fontSize = CdsType.caption, color = TEXT_WEAK)
                 }
             }
-            Spacer(Modifier.width(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+            Spacer(Modifier.width(CdsSpace.lg))
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm), modifier = Modifier.weight(1f)) {
                 LegendRow(INDIGO, "上午", b.morningLessons, total)
                 LegendRow(AMBER, "下午", b.afternoonLessons, total)
                 LegendRow(PURPLE, "晚间", b.eveningLessons, total)
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 连堂 / 空档
         StatLine("最长连堂", "${b.maxConsecutive} 节", "出现 ${b.consecutiveCount} 次连堂")
@@ -693,19 +697,19 @@ private fun LegendRow(color: Color, label: String, n: Int, total: Int) {
         Box(
             Modifier
                 .size(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(CdsRadius.sm))
                 .background(if (off) LEGEND_OFF else color)
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Text(
             "$label $n 节",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = if (off) LEGEND_OFF else TEXT_MAIN,
             modifier = Modifier.weight(1f),
         )
         Text(
             if (total > 0) "${(n * 100 + total / 2) / total}%" else "0%",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = if (off) LEGEND_OFF else TEXT_WEAK,
         )
     }
@@ -726,49 +730,49 @@ private fun TypeCard(
         trailing = {
             Text(
                 "调整标签",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = INDIGO,
-                modifier = Modifier.clickable(onClick = onEdit).padding(2.dp),
+                modifier = Modifier.clickable(onClick = onEdit).padding(CdsSpace.hairline),
             )
         },
     ) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             TypePie(p, by = "lessons", title = "课时占比")
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(CdsSpace.md))
             TypePie(p, by = "credits", title = "学分占比")
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         p.items.forEach { item ->
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                Modifier.fillMaxWidth().padding(vertical = CdsSpace.hairline),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(typeColor(item.type)))
-                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(CdsRadius.sm)).background(typeColor(item.type)))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     com.schedule.rachelding.data.model.CourseType.label(item.type),
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = TEXT_MAIN,
                     modifier = Modifier.weight(1f),
                 )
-                Text("${item.lessons} 节", fontSize = 11.sp, color = TEXT_SUB)
-                Spacer(Modifier.width(10.dp))
+                Text("${item.lessons} 节", fontSize = CdsType.caption, color = TEXT_SUB)
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     if (item.credits > 0.0) "${"%.1f".format(item.credits)} 学分" else "学分未设",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = TEXT_WEAK,
                 )
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         val total = (p.majorLessons + p.softLessons).coerceAtLeast(1)
         val majorPct = p.majorLessons * 100 / total
-        Text("专业课 vs 水课", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
-        Spacer(Modifier.height(8.dp))
+        Text("专业课 vs 水课", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 双极渐变条 + 白描边滑块
         Canvas(
@@ -790,18 +794,18 @@ private fun TypeCard(
                 style = Stroke(1.dp.toPx()),
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Row {
             Text(
                 "专业课 $majorPct%",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = INDIGO_DEEP,
                 modifier = Modifier.weight(1f),
             )
-            Text("水课 ${100 - majorPct}%", fontSize = 10.sp, color = GREEN_DEEP)
+            Text("水课 ${100 - majorPct}%", fontSize = CdsType.caption, color = GREEN_DEEP)
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         val review = when {
             p.creditsGold >= 22.0 -> "地狱修罗场，学分含金量拉满"
             p.creditsGold >= 18.0 -> "标准浓度，学分扎实"
@@ -850,7 +854,7 @@ private fun TypePie(
                 }
             }
         }
-        Text(title, fontSize = 10.sp, color = TEXT_WEAK, modifier = Modifier.padding(top = 4.dp))
+        Text(title, fontSize = CdsType.caption, color = TEXT_WEAK, modifier = Modifier.padding(top = CdsSpace.xs))
     }
 }
 
@@ -860,11 +864,11 @@ private fun TypePie(
 @Composable
 private fun WeekDensityCard(b: StatsCalculator.Bundle) {
     StatCard(Icons.Outlined.Equalizer, "周度密度", INDIGO) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             b.deathDay?.let { SoftPill("死亡星期${DAY_NAMES[it]}", RED_SOFT, RED_DEEP) }
             b.happyDay?.let { SoftPill("快乐星期${DAY_NAMES[it]}", GREEN_SOFT, GREEN_DEEP) }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 柱状图：蓝色明度序列编码节数；最大值红 / 最小值绿；0 值灰点
         // 顶部预留 20dp 给数值标签，避免与上方胶囊重叠
@@ -942,7 +946,7 @@ private fun WeekDensityCard(b: StatsCalculator.Bundle) {
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // 单双周对比
         StatLine(
@@ -985,25 +989,25 @@ private fun HealthIndexCard(h: StatsCalculator.HealthIndex) {
     StatCard(Icons.Outlined.Eco, "作息健康指数", GREEN) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScoreRing(h.score, color, "健康分")
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(CdsSpace.lg))
             Column(Modifier.weight(1f)) {
                 SoftPill(h.level, softOf(color), deepOf(color))
-                Spacer(Modifier.height(7.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(CdsSpace.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                     SoftPill(h.breakfastTag, GREEN_SOFT, GREEN_DEEP)
                     SoftPill("熬夜${h.nightRisk}", softOf(nightTone(h.nightRiskLevel)), deepOf(nightTone(h.nightRiskLevel)))
                 }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 Text(
                     "一周 ${h.weekDays} 天里，有 ${h.breathHalfDays} 个半天能喘口气",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = TEXT_WEAK,
                     lineHeight = 16.sp,
                 )
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         StatLine(
             "早餐缺失率",
             "${h.breakfastMissRate}%",
@@ -1022,7 +1026,7 @@ private fun HealthIndexCard(h: StatsCalculator.HealthIndex) {
             "共 ${h.totalHalfDays} 个半天 · 空闲 ${h.breathHalfDays * 100 / h.totalHalfDays.coerceAtLeast(1)}%",
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         AdviceBlock(h.advice)
     }
 }
@@ -1061,13 +1065,13 @@ private fun ScoreRing(score: Int, color: Color, label: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "$score",
-                fontSize = 28.sp,
+                fontSize = CdsType.numLg,
                 fontWeight = FontWeight.ExtraBold,
                 color = deepOf(color),
                 lineHeight = 32.sp,
                 style = NUM_STYLE,
             )
-            Text(label, fontSize = 9.sp, color = TEXT_WEAK)
+            Text(label, fontSize = CdsType.caption, color = TEXT_WEAK)
         }
     }
 }
@@ -1078,9 +1082,9 @@ private fun AdviceBlock(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(SURFACE_ALT)
-            .padding(horizontal = 11.dp, vertical = 9.dp)
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm)
     ) {
         Text(text, fontSize = 11.5.sp, color = TEXT_SUB, lineHeight = 17.sp)
     }
@@ -1103,20 +1107,20 @@ private fun PrisonIndexCard(p: StatsCalculator.PrisonIndex) {
                 letterSpacing = (-0.5).sp,
                 style = NUM_STYLE,
             )
-            Text(" 分", fontSize = 13.sp, color = TEXT_WEAK, modifier = Modifier.padding(bottom = 8.dp))
+            Text(" 分", fontSize = CdsType.body, color = TEXT_WEAK, modifier = Modifier.padding(bottom = CdsSpace.sm))
             Spacer(Modifier.weight(1f))
             SoftPill(p.level, softOf(color), deepOf(color))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 坐牢程度条（程度色阶）
         val prisonFill = animateFraction(p.score / 100f)
         HBar(prisonFill.value, Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color)))
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 一周坐牢日历条（上午=靛蓝 / 下午=琥珀 / 全天=红）
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             p.dayFlags.forEachIndexed { d, flag ->
                 val (bg, fg) = when (flag) {
                     StatsCalculator.DAY_FULL -> RED to Color.White
@@ -1129,22 +1133,22 @@ private fun PrisonIndexCard(p: StatsCalculator.PrisonIndex) {
                     Modifier
                         .weight(1f)
                         .height(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(bg),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(DAY_NAMES[d], fontSize = 11.sp, fontWeight = FontWeight.Medium, color = fg)
+                    Text(DAY_NAMES[d], fontSize = CdsType.caption, fontWeight = FontWeight.Medium, color = fg)
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
             LegendDot(INDIGO, "上午坐牢 ${p.amPrisonDays} 天")
             LegendDot(AMBER, "下午坐牢 ${p.pmPrisonDays} 天")
             LegendDot(RED, "全天坐牢 ${p.fullPrisonDays} 天")
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         StatLine(
             "4 节连堂",
             "${p.chain4Count} 次",
@@ -1158,7 +1162,7 @@ private fun PrisonIndexCard(p: StatsCalculator.PrisonIndex) {
             else "本周无课",
         )
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         AdviceBlock(p.roast)
     }
 }
@@ -1166,9 +1170,9 @@ private fun PrisonIndexCard(p: StatsCalculator.PrisonIndex) {
 @Composable
 private fun LegendDot(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
-        Spacer(Modifier.width(4.dp))
-        Text(text, fontSize = 10.sp, color = TEXT_WEAK)
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(CdsRadius.sm)).background(color))
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text(text, fontSize = CdsType.caption, color = TEXT_WEAK)
     }
 }
 
@@ -1211,25 +1215,25 @@ private fun FreeTimeCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "本周空闲 ${fmtDur(analysis.totalFreeMinutes)} · 日均 ${fmtDur(analysis.avgFreeMinutes)}",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = TEXT_WEAK,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "添加事务",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = INDIGO,
-                modifier = Modifier.clickable(onClick = onAdd).padding(2.dp),
+                modifier = Modifier.clickable(onClick = onAdd).padding(CdsSpace.hairline),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // 每日时间轴：窗口 [dayWindowStart, dayWindowEnd]，灰色 = 占用（上课 + 事务）
         val span = (analysis.dayWindowEnd - analysis.dayWindowStart).coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             for (d in 1..weekDays) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("周${DAY_NAMES[d - 1]}", fontSize = 10.sp, color = TEXT_WEAK, modifier = Modifier.width(26.dp))
+                    Text("周${DAY_NAMES[d - 1]}", fontSize = CdsType.caption, color = TEXT_WEAK, modifier = Modifier.width(26.dp))
                     Canvas(Modifier.weight(1f).height(16.dp)) {
                         drawRoundRect(
                             color = BUSY_TRACK,
@@ -1267,11 +1271,11 @@ private fun FreeTimeCard(
         }
         Text(
             "${fmtClock(analysis.dayWindowStart)} – ${fmtClock(analysis.dayWindowEnd)} · 窗口跟随作息表",
-            fontSize = 9.sp,
+            fontSize = CdsType.caption,
             color = TEXT_WEAK,
-            modifier = Modifier.padding(top = 4.dp).align(Alignment.End),
+            modifier = Modifier.padding(top = CdsSpace.xs).align(Alignment.End),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 三档分类统计（前缀圆点与时间轴颜色一一对应）
         StatLine(
@@ -1297,22 +1301,22 @@ private fun FreeTimeCard(
         val bigs = analysis.blocks.filter { it.category == StatsCalculator.BIG }
         if (bigs.isNotEmpty()) {
             var expanded by remember { mutableStateOf(false) }
-            Spacer(Modifier.height(8.dp))
-            Text("大段空闲推荐", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
+            Text("大段空闲推荐", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
+            Spacer(Modifier.height(CdsSpace.xs))
             (if (expanded) bigs else bigs.take(4)).forEach { b ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "周${DAY_NAMES[b.dayOfWeek - 1]} ${fmtClock(b.startMin)}–${fmtClock(b.endMin)}",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = TEXT_SUB,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(fmtDur(b.minutes), fontSize = 10.sp, color = TEXT_WEAK)
-                    Spacer(Modifier.width(8.dp))
+                    Text(fmtDur(b.minutes), fontSize = CdsType.caption, color = TEXT_WEAK)
+                    Spacer(Modifier.width(CdsSpace.sm))
                     b.tag?.let {
                         val (soft, deep, icon) = tagStyle(it)
                         SoftPill(it, soft, deep, icon)
@@ -1322,51 +1326,51 @@ private fun FreeTimeCard(
             if (bigs.size > 4) {
                 Text(
                     if (expanded) "收起" else "展开全部 ${bigs.size} 段空闲时间",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.Medium,
                     color = INDIGO,
                     modifier = Modifier
                         .clickable { expanded = !expanded }
-                        .padding(top = 4.dp, bottom = 2.dp),
+                        .padding(top = CdsSpace.xs, bottom = CdsSpace.hairline),
                 )
             }
         }
 
         // 已添加的事务占用
         if (busyBlocks.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text("已添加事务（每周重复）", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
+            Text("已添加事务（每周重复）", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = TEXT_MAIN)
+            Spacer(Modifier.height(CdsSpace.xs))
             busyBlocks.forEach { blk ->
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(BUSY_TRACK))
-                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(CdsRadius.sm)).background(BUSY_TRACK))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     Text(
                         blk.title,
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = TEXT_MAIN,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     Text(
                         "周${DAY_NAMES[blk.dayOfWeek - 1]} ${fmtClock(blk.startMin)}–${fmtClock(blk.endMin)}",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = TEXT_WEAK,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.End,
                     )
                     Text(
                         "删除",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = RED_DEEP,
                         modifier = Modifier
                             .clickable { onRemove(blk.id) }
-                            .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                            .padding(start = CdsSpace.sm, top = CdsSpace.hairline, bottom = CdsSpace.hairline),
                     )
                 }
             }
@@ -1394,7 +1398,7 @@ private fun BusyBlockDialog(
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加事务占用", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TEXT_MAIN) },
+        title = { Text("添加事务占用", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = TEXT_MAIN) },
         text = {
             Column {
                 OutlinedTextField(
@@ -1403,26 +1407,26 @@ private fun BusyBlockDialog(
                     label = { Text("事务名称（如：社团例会）") },
                     singleLine = true,
                 )
-                Spacer(Modifier.height(10.dp))
-                Text("星期（每周重复）", fontSize = 12.sp, color = TEXT_WEAK)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Spacer(Modifier.height(CdsSpace.sm))
+                Text("星期（每周重复）", fontSize = CdsType.bodySm, color = TEXT_WEAK)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                     for (d in 1..weekDays) {
                         val selected = d == day
                         Text(
                             DAY_NAMES[d - 1],
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) Color.White else TEXT_SUB,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (selected) INDIGO else SELECTOR_IDLE)
                                 .clickable { day = d }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 Row {
                     OutlinedTextField(
                         value = startText,
@@ -1431,7 +1435,7 @@ private fun BusyBlockDialog(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     OutlinedTextField(
                         value = endText,
                         onValueChange = { endText = it },
@@ -1441,8 +1445,8 @@ private fun BusyBlockDialog(
                     )
                 }
                 error?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, fontSize = 12.sp, color = RED_DEEP)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(it, fontSize = CdsType.bodySm, color = RED_DEEP)
                 }
             }
         },
@@ -1463,11 +1467,11 @@ private fun BusyBlockDialog(
                             onDismiss()
                         }
                     }
-                }.padding(horizontal = 8.dp, vertical = 4.dp),
+                }.padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
         },
         dismissButton = {
-            Text("取消", color = TEXT_WEAK, modifier = Modifier.clickable(onClick = onDismiss).padding(8.dp))
+            Text("取消", color = TEXT_WEAK, modifier = Modifier.clickable(onClick = onDismiss).padding(CdsSpace.sm))
         },
     )
 }
@@ -1484,15 +1488,15 @@ private fun MetaSheet(
     val distinct = courses.distinctBy { it.name }.sortedBy { it.name }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         SyncSystemBarIcons()
-        Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
-            Text("调整课程类型标签", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = TEXT_MAIN)
+        Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 20.dp)) {
+            Text("调整课程类型标签", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = TEXT_MAIN)
             Text(
                 "类型影响画像饼图；学分默认按周学时估算",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = TEXT_WEAK,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = CdsSpace.hairline),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             LazyColumn {
                 items(distinct.size) { i ->
                     val c = distinct[i]
@@ -1514,26 +1518,26 @@ private fun MetaSheet(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(vertical = CdsSpace.sm)
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(SURFACE_ALT)
-                            .padding(10.dp)
+                            .padding(CdsSpace.sm)
                     ) {
                         Text(
                             c.name,
-                            fontSize = 13.sp,
+                            fontSize = CdsType.body,
                             fontWeight = FontWeight.SemiBold,
                             color = TEXT_MAIN,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Spacer(Modifier.height(CdsSpace.xs))
+                        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                             CourseType.ALL.forEach { t ->
                                 val selected = t == type
                                 Text(
                                     CourseType.label(t),
-                                    fontSize = 10.sp,
+                                    fontSize = CdsType.caption,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                     color = if (selected) Color.White else TEXT_SUB,
                                     modifier = Modifier
@@ -1543,13 +1547,13 @@ private fun MetaSheet(
                                             type = t
                                             commit(t = t)
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                                 )
                             }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(CdsSpace.xs))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("学分", fontSize = 11.sp, color = TEXT_WEAK)
+                            Text("学分", fontSize = CdsType.caption, color = TEXT_WEAK)
                             OutlinedTextField(
                                 value = creditsText,
                                 onValueChange = {
@@ -1558,14 +1562,14 @@ private fun MetaSheet(
                                 },
                                 singleLine = true,
                                 textStyle = androidx.compose.ui.text.TextStyle(
-                                    fontSize = 12.sp,
+                                    fontSize = CdsType.bodySm,
                                     color = TEXT_MAIN,
                                 ),
                                 modifier = Modifier
                                     .width(70.dp)
                                     .height(50.dp),
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(CdsSpace.sm))
                         }
                     }
                 }

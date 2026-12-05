@@ -1140,7 +1140,7 @@ private fun WasherStoreRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (fav) {
-                    Text("★", fontSize = CdsType.caption, color = Color(0xFFE0A02E))
+                    Text("★", fontSize = CdsType.caption, color = CdsRole.warning)
                     Spacer(Modifier.width(CdsSpace.xs))
                 }
                 Text(

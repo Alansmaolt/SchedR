@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.animateDpAsState
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -82,7 +84,7 @@ fun IconStylePicker(
 
     Row(
         modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md),
     ) {
         AppIconStyle.entries.forEach { style ->
             val selected = style == current
@@ -113,7 +115,7 @@ fun IconStylePicker(
                         RoundedCornerShape(CdsRadius.xl),
                     )
                     .clickable(interactionSource = null, indication = null) { onPick(style) }
-                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                    .padding(vertical = CdsSpace.sm, horizontal = CdsSpace.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -122,14 +124,14 @@ fun IconStylePicker(
                             bitmap = bmp,
                             contentDescription = style.label,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(9.dp)),
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(CdsRadius.lg)),
                         )
                     } else {
                         // 兜底：渲染失败时至少有个方块，不崩
                         Box(
                             Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(CdsRadius.panel))
                                 .background(InkGray.copy(alpha = 0.2f)),
                         )
                     }
@@ -151,10 +153,10 @@ fun IconStylePicker(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     style.label,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = InkDark,
                 )

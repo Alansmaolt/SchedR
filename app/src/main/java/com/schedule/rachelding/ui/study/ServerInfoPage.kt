@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,9 +97,9 @@ internal fun ServerInfoPage(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0x14174B8E))
-                    .padding(horizontal = 11.dp, vertical = 8.dp),
+                    .clip(RoundedCornerShape(CdsRadius.panel))
+                    .background(CdsBrand.fill.copy(alpha = 0.08f))
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -104,31 +108,31 @@ internal fun ServerInfoPage(
                         .clip(CircleShape)
                         .background(if (probing) BrandGreen else InkGray)
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     if (probing) {
                         "显示上次数据 · 正在刷新…"
                     } else {
                         "上次数据 · ${fmtTime(cacheAt)}"
                     },
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = BrandGreen,
                     modifier = Modifier.weight(1f),
                 )
                 if (!probing) {
                     Text(
                         "刷新",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.Medium,
                         color = BrandGreen,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(CdsRadius.lg))
                             .clickable { onRefresh() }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
         }
         // ══ 0. 诊断（仅在 Python 侧真的出错时出现）═══════════════
         // 这一段是给「全都显示不可达」这种情况用的：
@@ -138,26 +142,26 @@ internal fun ServerInfoPage(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(Color(0x14D14343))
-                    .padding(12.dp),
+                    .padding(CdsSpace.md),
             ) {
                 Text(
                     "调用失败",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFFD14343),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     diag.trim(),
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 15.sp,
                     color = InkMid,
                     fontFamily = FontFamily.Monospace,
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
         }
         // ══ 1. 教务服务器 ═══════════════════════════════════════
         SectionHeader(
@@ -172,14 +176,14 @@ internal fun ServerInfoPage(
             },
             onRefresh = onRefresh,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (probe != null && probe.ok) {
             LatencyChart(probe)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("状态", probe.status.toString(), "HTTP", Modifier.weight(1f))
                 StatBox("响应", fmtBytes(probe.bytes), "大小", Modifier.weight(1f))
@@ -189,7 +193,7 @@ internal fun ServerInfoPage(
             EmptyBox(probe?.error?.ifBlank { "服务器不可达" } ?: "尚未探测")
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ══ 2. OCR 服务 ═════════════════════════════════════════
         SectionHeader(
@@ -206,29 +210,29 @@ internal fun ServerInfoPage(
                 else -> StatusDot.BAD
             },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (ocr != null && ocr.reachable) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("样本", "${ocr.totalSamples}", "累计", Modifier.weight(1f))
                 StatBox("今日", "${ocr.samplesToday}", "新增", Modifier.weight(1f))
                 StatBox("识别率", "%.1f%%".format(ocr.ok4Rate), "4位全中", Modifier.weight(1f))
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("自动准确率", "%.1f%%".format(ocr.autoAccuracy), "${ocr.autoLabeled} 标注", Modifier.weight(1f))
                 StatBox("手动准确率", "%.1f%%".format(ocr.manualAccuracy), "${ocr.manualLabeled} 标注", Modifier.weight(1f))
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("连接池", ocr.pool.ifBlank { "—" }, "keep-alive", Modifier.weight(1f))
                 StatBox("会话", "${ocr.sessions}", "活跃", Modifier.weight(1f))
@@ -238,7 +242,7 @@ internal fun ServerInfoPage(
             EmptyBox(ocr.healthErr.ifBlank { "OCR 服务不可达" })
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ══ 3. 服务端性能（服务端未提供时显示待接入）════════════
         SectionHeader(
@@ -250,7 +254,7 @@ internal fun ServerInfoPage(
                 else -> StatusDot.IDLE
             },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (ocr?.perfAvailable == true) {
             // 有真实数据就画。
@@ -267,7 +271,7 @@ internal fun ServerInfoPage(
                 fraction = (cpuUsed / cpuLimit).toFloat(),
                 digits = 2,
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             val memUsed = ocr.memUsedMb ?: 0.0
             val memLimit = ocr.memLimitMb?.takeIf { it > 0 } ?: 1024.0
@@ -281,7 +285,7 @@ internal fun ServerInfoPage(
                 fraction = (memUsed / memLimit).toFloat(),
                 digits = 1,
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             val diskUsed = ocr.diskUsedMb ?: 0.0
             val diskLimit = ocr.diskLimitMb?.takeIf { it > 0 } ?: 1024.0
@@ -295,20 +299,20 @@ internal fun ServerInfoPage(
                 fraction = (diskUsed / diskLimit).toFloat(),
                 digits = 1,
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("下行", fmtNet(ocr.netDownMb), "", Modifier.weight(1f))
                 StatBox("上行", fmtNet(ocr.netUpMb), "", Modifier.weight(1f))
                 StatBox("运行", fmtUptime(ocr.uptimeSeconds), "", Modifier.weight(1f))
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 StatBox("版本", ocr.version.ifBlank { "—" }, "服务端", Modifier.weight(1f))
                 StatBox(
@@ -333,7 +337,7 @@ internal fun ServerInfoPage(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ══ 4. 配置清单 ═════════════════════════════════════════
         SectionHeader(
@@ -342,15 +346,15 @@ internal fun ServerInfoPage(
             subtitle = "",
             status = StatusDot.IDLE,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         if (config != null && config.error.isBlank()) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(InkDark.copy(alpha = 0.035f))
-                    .padding(12.dp),
+                    .padding(CdsSpace.md),
             ) {
                 ConfRow("教务地址", config.urpBase)
                 ConfRow("验证码接口", "/img/captcha.jpg")
@@ -358,13 +362,13 @@ internal fun ServerInfoPage(
                 ConfRow("成绩接口", stripBase(config.urpScore, config.urpBase))
                 ConfRow("课表接口", stripBase(config.urpSchedule, config.urpBase))
 
-                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Hairline))
+                Box(Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs).height(1.dp).background(Hairline))
 
                 ConfRow("OCR 地址", ocr?.base?.ifBlank { config.ocrBase } ?: config.ocrBase)
                 ConfRow("OCR Token", ocr?.tokenMasked?.ifBlank { config.ocrTokenMasked } ?: config.ocrTokenMasked)
                 ConfRow("OCR 阈值", "置信度 ≥ %.2f".format(config.ocrMinConf))
 
-                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Hairline))
+                Box(Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs).height(1.dp).background(Hairline))
 
                 ConfRow("Python", config.pythonVersion)
                 ConfRow("Cookie", if (config.hasCookies) "已落盘" else "无")
@@ -404,20 +408,20 @@ private fun SectionHeader(
         Box(
             Modifier
                 .size(28.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(BrandGreenSoft),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(15.dp))
         }
-        Spacer(Modifier.width(9.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = InkDark)
+            Text(title, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = InkDark)
             if (subtitle.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     subtitle,
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     maxLines = 1,
                 )
@@ -433,15 +437,15 @@ private fun SectionHeader(
             Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         }
         if (onRefresh != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 "刷新",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = BrandGreen,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .clickable { onRefresh() }
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
             )
         }
     }
@@ -466,21 +470,21 @@ private fun LatencyChart(probe: UrpRepository.ServerProbe) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(InkDark.copy(alpha = 0.035f))
-            .padding(12.dp),
+            .padding(CdsSpace.md),
     ) {
         segs.forEach { (label, ms, color) ->
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                Modifier.fillMaxWidth().padding(vertical = CdsSpace.hairline),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, fontSize = 9.sp, color = InkGray, modifier = Modifier.width(36.dp))
+                Text(label, fontSize = CdsType.caption, color = InkGray, modifier = Modifier.width(36.dp))
                 Box(
                     Modifier
                         .weight(1f)
                         .height(5.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(CdsRadius.sm))
                         .background(InkDark.copy(alpha = 0.05f)),
                 ) {
                     if (ms > 0) {
@@ -488,27 +492,27 @@ private fun LatencyChart(probe: UrpRepository.ServerProbe) {
                             Modifier
                                 .fillMaxWidth((ms.toFloat() / maxVal).coerceIn(0.03f, 1f))
                                 .height(5.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(CdsRadius.sm))
                                 .background(color)
                         )
                     }
                 }
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     if (ms >= 0) "${ms}ms" else "—",
-                    fontSize = 9.sp,
+                    fontSize = CdsType.caption,
                     color = InkMid,
                     modifier = Modifier.width(40.dp),
                 )
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("合计", fontSize = 9.sp, color = InkGray, modifier = Modifier.width(36.dp))
+            Text("合计", fontSize = CdsType.caption, color = InkGray, modifier = Modifier.width(36.dp))
             Spacer(Modifier.weight(1f))
             Text(
                 "${probe.totalMs}ms",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
             )
@@ -521,15 +525,15 @@ private fun LatencyChart(probe: UrpRepository.ServerProbe) {
 private fun StatBox(label: String, value: String, caption: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(InkDark.copy(alpha = 0.035f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
     ) {
-        Text(label, fontSize = 9.sp, color = InkGray, maxLines = 1)
-        Spacer(Modifier.height(3.dp))
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark, maxLines = 1)
+        Text(label, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(value, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark, maxLines = 1)
         if (caption.isNotBlank()) {
-            Text(caption, fontSize = 9.sp, color = InkGray, maxLines = 1)
+            Text(caption, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
         }
     }
 }
@@ -548,34 +552,34 @@ private fun GaugeRow(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(InkDark.copy(alpha = 0.035f))
-            .padding(horizontal = 11.dp, vertical = 9.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = InkGray, modifier = Modifier.size(12.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, fontSize = 10.sp, color = InkMid, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(CdsSpace.xs))
+            Text(label, fontSize = CdsType.caption, color = InkMid, modifier = Modifier.weight(1f))
             Text(
                 "%.${digits}f / %.${digits}f %s".format(used, limit, unit),
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(CdsRadius.xs))
                 .background(InkDark.copy(alpha = 0.06f)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(fraction.coerceIn(0.005f, 1f))
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xs))
                     .background(
                         when {
                             fraction > 0.85f -> Color(0xFFD14343)
@@ -594,17 +598,17 @@ private fun PendingBox(text: String, hint: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(InkDark.copy(alpha = 0.025f))
-            .padding(12.dp),
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(InkGray))
-            Spacer(Modifier.width(7.dp))
-            Text(text, fontSize = 11.sp, color = InkMid)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(text, fontSize = CdsType.caption, color = InkMid)
         }
-        Spacer(Modifier.height(5.dp))
-        Text(hint, fontSize = 9.sp, lineHeight = 13.sp, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text(hint, fontSize = CdsType.caption, lineHeight = 13.sp, color = InkGray)
     }
 }
 
@@ -613,19 +617,19 @@ private fun EmptyBox(text: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(InkDark.copy(alpha = 0.035f))
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
     ) {
-        Text(text, fontSize = 11.sp, color = InkGray)
+        Text(text, fontSize = CdsType.caption, color = InkGray)
     }
 }
 
 @Composable
 private fun ConfRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-        Text(label, fontSize = 10.sp, color = InkGray, modifier = Modifier.width(78.dp))
-        Text(value, fontSize = 10.sp, lineHeight = 14.sp, color = InkMid, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(vertical = CdsSpace.hairline), verticalAlignment = Alignment.Top) {
+        Text(label, fontSize = CdsType.caption, color = InkGray, modifier = Modifier.width(78.dp))
+        Text(value, fontSize = CdsType.caption, lineHeight = 14.sp, color = InkMid, modifier = Modifier.weight(1f))
     }
 }
 
@@ -690,10 +694,10 @@ private fun fmtTime(ts: Long): String = runCatching {
 private fun Badge(text: String, color: Color) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(CdsRadius.md))
             .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
     ) {
-        Text(text, fontSize = 9.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = CdsType.caption, color = color, fontWeight = FontWeight.Medium)
     }
 }

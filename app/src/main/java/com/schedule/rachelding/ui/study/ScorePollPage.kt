@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -436,7 +439,7 @@ internal fun ScorePollPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = CdsSpace.sm, end = CdsSpace.lg, top = CdsSpace.xs, bottom = CdsSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -456,11 +459,11 @@ internal fun ScorePollPage(
                     modifier = Modifier.size(22.dp),
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Column(Modifier.weight(1f)) {
                 Text(
                     "成绩轮询",
-                    fontSize = 20.sp,
+                    fontSize = CdsType.display,
                     fontWeight = FontWeight.Bold,
                     color = InkDark,
                 )
@@ -470,7 +473,7 @@ internal fun ScorePollPage(
                         settings.shouldPollNow() -> "运行中 · 每小时检查一次"
                         else -> "当前时段不轮询"
                     },
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkMid,
                 )
             }
@@ -480,10 +483,10 @@ internal fun ScorePollPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .padding(horizontal = CdsSpace.lg)
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(InkDark.copy(alpha = 0.04f))
-                .padding(3.dp),
+                .padding(CdsSpace.hairline),
         ) {
             TabChip("设置与日志", tab == 0, Modifier.weight(1f)) {
                 if (tab != 0) haptic()
@@ -495,7 +498,7 @@ internal fun ScorePollPage(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // ── 内容区（整页滚动）
         Column(
@@ -503,7 +506,7 @@ internal fun ScorePollPage(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = CdsSpace.lg),
         ) {
             if (tab == 0) {
                 SettingsAndLogTab(
@@ -551,15 +554,15 @@ private fun TabChip(
 ) {
     Box(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(if (selected) CardWhite else Color.Transparent)
             .clickable { onClick() }
-            .padding(vertical = 9.dp),
+            .padding(vertical = CdsSpace.sm),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) InkDark else InkGray,
         )
@@ -586,16 +589,16 @@ private fun SettingsAndLogTab(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(30.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(BrandGreenSoft),
             contentAlignment = Alignment.Center,
         ) {
@@ -605,24 +608,24 @@ private fun SettingsAndLogTab(
                 modifier = Modifier.size(16.dp),
             )
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(CdsSpace.md))
         Column(Modifier.weight(1f)) {
             Text(
                 "开启成绩轮询",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 if (heartbeatOn) "每小时检查一次，有新课发布就通知"
                 else "关闭后不会自动检查成绩",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 14.sp,
                 color = InkGray,
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Switch(
             checked = heartbeatOn,
             onCheckedChange = onToggleHeartbeat,
@@ -630,7 +633,7 @@ private fun SettingsAndLogTab(
         )
     }
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
 
     // ② 轮询时段
     PollWindowSection(
@@ -639,12 +642,12 @@ private fun SettingsAndLogTab(
         onEditEnd = onEditEnd,
     )
 
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(CdsSpace.sm))
 
     // ③ 最近登录 + 统计
     StatsSection(status)
 
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(CdsSpace.lg))
 
     // ④ 日志
     LogSection(
@@ -669,10 +672,10 @@ private fun PollWindowSection(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(14.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -680,18 +683,18 @@ private fun PollWindowSection(
                 tint = BrandGreen,
                 modifier = Modifier.size(17.dp),
             )
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Column(Modifier.weight(1f)) {
                 Text(
                     "轮询时段",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = InkDark,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     "只在这个时段内检查成绩",
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
             }
@@ -704,11 +707,11 @@ private fun PollWindowSection(
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             TimeField(
                 modifier = Modifier.weight(1f),
@@ -724,7 +727,7 @@ private fun PollWindowSection(
             )
         }
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             buildString {
                 append(settings.pollWindowText())
@@ -733,7 +736,7 @@ private fun PollWindowSection(
                 append(" · 现在 %02d:%02d".format(now.hour, now.minute))
                 if (!settings.urpHeartbeatServiceEnabled) append("（总开关未开启）")
             },
-            fontSize = 10.sp,
+            fontSize = CdsType.caption,
             lineHeight = 15.sp,
             color = InkGray,
         )
@@ -750,16 +753,16 @@ private fun TimeField(
 ) {
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(InkDark.copy(alpha = 0.04f))
             .clickable { onClick() }
-            .padding(horizontal = 13.dp, vertical = 11.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
     ) {
-        Text(label, fontSize = 9.sp, color = InkGray)
-        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.hairline))
         Text(
             value,
-            fontSize = 17.sp,
+            fontSize = CdsType.titleLg,
             fontWeight = FontWeight.SemiBold,
             color = BrandGreen,
         )
@@ -792,7 +795,7 @@ private fun StatsSection(status: ScorePollStatus) {
             accent = status.lastLoginAt > 0L,
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         InfoCard(
             icon = Icons.Outlined.History,
@@ -808,7 +811,7 @@ private fun StatsSection(status: ScorePollStatus) {
         )
 
         if (status.lastResult.isNotBlank() && status.lastMessage.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             InfoCard(
                 icon = if (status.lastResult == "ok") Icons.Outlined.Schedule
                        else Icons.Outlined.CloudOff,
@@ -827,61 +830,61 @@ private fun LogSection(logText: String, onRefresh: () -> Unit, onClear: () -> Un
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "运行日志",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) },
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 "刷新",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = BrandGreen,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .clickable { onRefresh() }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
             if (logText.isNotBlank()) {
                 Text(
                     "清空",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable { onClear() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         Box(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 200.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 13.dp, vertical = 12.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         ) {
             if (logText.isBlank()) {
                 Text(
                     "暂无日志。\n开启开关后每小时写一条，能在这里看到每次登录和读取的结果。",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 17.sp,
                     color = InkGray,
                 )
             } else {
                 Text(
                     logText,
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 16.sp,
                     color = InkMid,
                     fontFamily = FontFamily.Monospace,
@@ -903,10 +906,10 @@ private fun InfoCard(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically,
     ) {
         Icon(
@@ -914,13 +917,13 @@ private fun InfoCard(
             tint = if (accent) BrandGreen else InkGray,
             modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 10.sp, color = InkGray)
-            Spacer(Modifier.height(3.dp))
+            Text(title, fontSize = CdsType.caption, color = InkGray)
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 value,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
@@ -934,11 +937,11 @@ private fun InfoCard(
 private fun Badge(text: String, color: Color) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(CdsRadius.md))
             .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     ) {
-        Text(text, fontSize = 10.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = CdsType.caption, color = color, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -970,33 +973,33 @@ private fun TimePickerSheet(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 40.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
+            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 if (allowMidnightEnd) "选 24:00 表示到当天结束" else "轮询从这一刻开始",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("时", fontSize = 10.sp, color = InkGray)
-                    Spacer(Modifier.height(6.dp))
+                    Text("时", fontSize = CdsType.caption, color = InkGray)
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(max = 150.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(InkDark.copy(alpha = 0.04f))
                             .verticalScroll(rememberScrollState()),
                     ) {
@@ -1007,13 +1010,13 @@ private fun TimePickerSheet(
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("分", fontSize = 10.sp, color = InkGray)
-                    Spacer(Modifier.height(6.dp))
+                    Text("分", fontSize = CdsType.caption, color = InkGray)
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(max = 150.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(InkDark.copy(alpha = 0.04f))
                             .verticalScroll(rememberScrollState()),
                     ) {
@@ -1025,7 +1028,7 @@ private fun TimePickerSheet(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Row(
                 Modifier.fillMaxWidth(),
@@ -1034,26 +1037,26 @@ private fun TimePickerSheet(
             ) {
                 Text(
                     "取消",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { onDismiss() }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(BrandGreen)
                         .clickable {
                             val h = hour.coerceIn(0, 24)
                             val m = if (h == 24) 0 else minute
                             onConfirm("%02d:%02d".format(h, m))
                         }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm),
                 ) {
-                    Text("确定", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                    Text("确定", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = Color.White)
                 }
             }
         }
@@ -1065,15 +1068,15 @@ private fun PickerCell(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(if (selected) BrandGreenSoft else Color.Transparent)
             .clickable { onClick() }
-            .padding(vertical = 9.dp),
+            .padding(vertical = CdsSpace.sm),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
-            fontSize = 15.sp,
+            fontSize = CdsType.title,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) BrandGreen else InkMid,
         )

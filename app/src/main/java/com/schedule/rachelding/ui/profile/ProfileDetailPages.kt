@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.Image
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
@@ -35,9 +38,9 @@ import com.schedule.rachelding.ui.common.AppAlertDialog
 
 @Composable
 internal fun LoadingHint(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = BrandGreen)
-        Text(text, color = InkGray, fontSize = 12.sp)
+        Text(text, color = InkGray, fontSize = CdsType.bodySm)
     }
 }
 
@@ -51,18 +54,18 @@ internal fun SyncSummary(state: MainUiState, onSync: () -> Unit) {
         state.settings.lastSyncAt > 0 -> "已同步"
         else -> "未同步"
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BrandGreenSoft).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xxl)).background(BrandGreenSoft).padding(CdsSpace.lg),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
         Icon(Icons.Outlined.Sync, null, tint = BrandGreen, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
-            Text("当前状态：$status", color = InkDark, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("当前状态：$status", color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
             val at = state.settings.lastSyncAt
             val time = if (at > 0) Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("M月d日 HH:mm", Locale.CHINA)) else "从未同步"
-            Text("上次同步：$time", color = InkGray, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+            Text("上次同步：$time", color = InkGray, fontSize = CdsType.caption, modifier = Modifier.padding(top = CdsSpace.hairline))
         }
         TextButton(onClick = onSync, enabled = !busy) {
             if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = BrandGreen)
-            else Text("立即同步", fontSize = 12.sp)
+            else Text("立即同步", fontSize = CdsType.bodySm)
         }
     }
     error?.takeUnless { busy }?.let { SettingsHint(it, error = true) }
@@ -79,20 +82,20 @@ internal fun AboutPage(
     var pwdDialog by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp)
+        Modifier.fillMaxWidth().padding(vertical = CdsSpace.sm)
             .pointerInput(Unit) { detectTapGestures(onLongPress = { pwdDialog = true }) },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), "课程表图标", Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(BrandGreenSoft))
-        Text("SchedR", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkDark)
-        Text("版本 ${BuildConfig.VERSION_NAME}", color = InkGray, fontSize = 13.sp)
+        Image(painterResource(R.drawable.ic_launcher_foreground), "课程表图标", Modifier.size(72.dp).clip(RoundedCornerShape(CdsRadius.xxl)).background(BrandGreenSoft))
+        Text("SchedR", fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
+        Text("版本 ${BuildConfig.VERSION_NAME}", color = InkGray, fontSize = CdsType.body)
         // 作者署名：放在版本号下面，弱化颜色，
         // 不与 App 名争主次。
         Text(
             "作者 RachelDing",
             color = InkGray,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
         )
     }
     com.schedule.rachelding.ui.update.UpdateRow(
@@ -130,7 +133,7 @@ internal fun LicensesPage(model: ProfileInfoViewModel) {
         SettingsHint(it, error = true)
         TextButton(onClick = model::loadLicenses) { Text("重试") }
     }
-    if (state.text.isNotBlank()) Text(state.text, fontSize = 12.sp, lineHeight = 19.sp, color = InkMid)
+    if (state.text.isNotBlank()) Text(state.text, fontSize = CdsType.bodySm, lineHeight = 19.sp, color = InkMid)
     if (!state.loading && state.error == null && state.text.isBlank()) SettingsHint("暂无许可信息")
 }
 
@@ -146,13 +149,13 @@ internal fun CourseManagement(state: MainUiState, model: MainViewModel) {
     if (courses.isNotEmpty()) SettingsSection("教务课程 · ${courses.size} 项") {
         courses.forEach { course ->
             val isHidden = course.stableKey in hidden
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(course.name, color = if (isHidden) InkGray else InkDark, fontSize = 13.sp,
+                    Text(course.name, color = if (isHidden) InkGray else InkDark, fontSize = CdsType.body,
                         textDecoration = if (isHidden) TextDecoration.LineThrough else null)
                     val day = listOf("一", "二", "三", "四", "五", "六", "日").getOrElse(course.dayOfWeek - 1) { "?" }
                     Text("周$day 第${course.startPeriod}-${course.endPeriod}节 · ${course.place.ifBlank { "待定" }} · ${course.teacher.ifBlank { "—" }} · ${course.weeksText}",
-                        color = InkGray, fontSize = 11.sp, lineHeight = 16.sp)
+                        color = InkGray, fontSize = CdsType.caption, lineHeight = 16.sp)
                 }
                 TextButton(onClick = { model.toggleCourseHidden(course.stableKey) }) { Text(if (isHidden) "显示" else "隐藏") }
             }
@@ -160,10 +163,10 @@ internal fun CourseManagement(state: MainUiState, model: MainViewModel) {
     }
     if (custom.isNotEmpty()) SettingsSection("手动添加 · ${custom.size} 项") {
         custom.forEach { course ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(course.name, color = InkDark, fontSize = 13.sp)
-                    Text("第${course.startPeriod}-${course.endPeriod}节 · ${course.startWeek}-${course.endWeek}周", color = InkGray, fontSize = 11.sp)
+                    Text(course.name, color = InkDark, fontSize = CdsType.body)
+                    Text("第${course.startPeriod}-${course.endPeriod}节 · ${course.startWeek}-${course.endWeek}周", color = InkGray, fontSize = CdsType.caption)
                 }
                 TextButton(onClick = { pendingDelete = course }) { Text("删除", color = DangerFg) }
             }

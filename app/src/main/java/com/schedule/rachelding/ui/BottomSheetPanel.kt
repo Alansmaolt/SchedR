@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui
 
 import androidx.compose.animation.core.Animatable
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -203,7 +206,7 @@ fun BottomSheetPanel(
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = CdsSpace.lg)
                 .padding(bottom = 96.dp)
                 .fillMaxWidth()
                 // 候选涨到 15 个之后，面板会长到顶到状态栏、底部几格还出屏。
@@ -290,13 +293,13 @@ fun BottomSheetPanel(
                         }
                     },
                 )
-                .padding(vertical = 10.dp),
+                .padding(vertical = CdsSpace.sm),
         ) {
             // ── 顶部把手
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 6.dp),
+                    .padding(top = CdsSpace.xs, bottom = CdsSpace.xs),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -328,26 +331,26 @@ fun BottomSheetPanel(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, bottom = 8.dp),
+                        .padding(start = 20.dp, end = CdsSpace.md, bottom = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("编辑工具", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
+                        Text("编辑工具", fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
                         Text(
                             "点一下加进工具栏，再点一下拿走；长按工具也能到这里",
-                            fontSize = 10.sp,
+                            fontSize = CdsType.caption,
                             color = InkMid,
                         )
                     }
                     Text(
                         "完成",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         fontWeight = FontWeight.SemiBold,
                         color = BrandGreen,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .clickable { onDoneEditing() }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                     )
                 }
             }
@@ -377,7 +380,7 @@ fun BottomSheetPanel(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = CdsSpace.md),
                         ) {
                             SheetTile(
                                 item = cur,
@@ -396,7 +399,7 @@ fun BottomSheetPanel(
                                 },
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(CdsSpace.sm))
                         visual++
                         i++
                     } else {
@@ -405,8 +408,8 @@ fun BottomSheetPanel(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .padding(horizontal = CdsSpace.md),
+                            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                         ) {
                             SheetTile(
                                 item = cur,
@@ -446,7 +449,7 @@ fun BottomSheetPanel(
                                 Spacer(Modifier.weight(1f))
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(CdsSpace.sm))
                         visual += if (next != null) 2 else 1
                         i += if (next != null) 2 else 1
                     }
@@ -461,29 +464,29 @@ fun BottomSheetPanel(
                 if (shown.isEmpty()) {
                     Text(
                         "工具栏是空的 · 点下面加回来",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkMid,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = CdsSpace.xs),
                     )
                 }
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .padding(horizontal = CdsSpace.md)
+                        .clip(RoundedCornerShape(CdsRadius.xxl))
                         .clickable { onEnterEditing() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("编辑工具", fontSize = 12.sp, color = InkMid)
+                    Text("编辑工具", fontSize = CdsType.bodySm, color = InkMid)
                     Spacer(Modifier.weight(1f))
-                    Text("与「常用应用」同一批工具", fontSize = 10.sp, color = InkGray)
+                    Text("与「常用应用」同一批工具", fontSize = CdsType.caption, color = InkGray)
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
         }
     }
 }
@@ -527,7 +530,7 @@ private fun SheetTile(
                 // 编辑态里没被选中的整体压到 0.55，一眼看出「现在工具栏里有哪几个」
                 alpha = local * if (checked == false) 0.55f else 1f
             }
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             // ★ 深色适配：原来写死白 38%，深色面板上会糊成一块灰白，
             //   与周围深色不吃色。深色改用「深底 + 淡白描边」表达分层。
             .background(
@@ -544,18 +547,18 @@ private fun SheetTile(
                 } else {
                     com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline
                 },
-                RoundedCornerShape(18.dp),
+                RoundedCornerShape(CdsRadius.xxl),
             )
             // 统一走 emil 手感：按压 0.985（60ms EaseOut）+ 轻触/长按各自的震动档
             .emilTap(onTap = onClick, onLongPress = onLongPress)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 Box(
                     Modifier
                         .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(BrandGreenSoft),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -585,20 +588,20 @@ private fun SheetTile(
                     }
                 }
             }
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 item.label,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
                 maxLines = 1,
             )
         }
         if (item.hint.isNotBlank()) {
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 item.hint,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = InkMid,
                 maxLines = 1,
             )

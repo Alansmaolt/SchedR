@@ -1,6 +1,10 @@
 package com.schedule.rachelding.ui.discover
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +59,7 @@ private val INDIGO = Color(0xFF4E6EF2)
 private val GREEN_SOFT: Color get() = if (IsDark) Color(0xFF173428) else com.schedule.rachelding.ui.theme.TintSuccess
 private val GREEN_DEEP: Color get() = if (IsDark) Color(0xFF7FDCA8) else Color(0xFF179669)
 private val AMBER_SOFT: Color get() = if (IsDark) Color(0xFF3A2E14) else com.schedule.rachelding.ui.theme.TintWarning
-private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else Color(0xFFB7791F)
+private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else CdsRole.warning
 private val RED_SOFT: Color get() = if (IsDark) Color(0xFF3A1F1F) else com.schedule.rachelding.ui.theme.TintDanger
 private val RED_DEEP: Color get() = if (IsDark) Color(0xFFF19994) else Color(0xFFD43C3C)
 
@@ -84,34 +88,34 @@ fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
     ) {
         item {
             onBack?.let { TextButton(onClick = it) { Text("返回", color = INDIGO) } }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "课程表洞察",
-                fontSize = 26.sp,
+                fontSize = CdsType.numLg,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Text(
                 "课程异动 · 课表统计",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = TEXT_WEAK,
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
-                    .padding(top = 3.dp),
+                    .padding(top = CdsSpace.hairline),
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
         }
 
         // ---- 课程异动（置顶，CARD 包裹框）----
         item {
             Column(
                 Modifier
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = CdsSpace.lg)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
                     .background(CARD)
-                    .padding(16.dp)
+                    .padding(CdsSpace.lg)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -120,37 +124,37 @@ fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
                         Modifier.size(22.dp),
                         tint = INDIGO,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text("课程异动", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TEXT_MAIN)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Text("课程异动", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = TEXT_MAIN)
                 }
                 Text(
                     "课表同步时自动对比新旧课表，记录每处变化",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = TEXT_WEAK,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier.padding(top = CdsSpace.hairline),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
                 when {
                     state.syncing -> ChangeEmptyLine("正在同步课表…")
                     changes.isEmpty() -> ChangeEmptyLine(if (loaded) "暂无课程异动" else "正在读取…")
                     else -> {
                         Text(
                             "最近一次同步 · ${changes.size} 条变化",
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             color = TEXT_WEAK,
-                            modifier = Modifier.padding(bottom = 8.dp),
+                            modifier = Modifier.padding(bottom = CdsSpace.sm),
                         )
                         changes.forEachIndexed { i, change ->
                             ChangeRow(change)
                             if (i != changes.lastIndex) {
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(CdsSpace.sm))
                             }
                         }
                         Text(
                             "仅保留最近一次同步检测到的变化；重新同步将自动更新",
-                            fontSize = 10.sp,
+                            fontSize = CdsType.caption,
                             color = TEXT_WEAK,
-                            modifier = Modifier.padding(top = 10.dp),
+                            modifier = Modifier.padding(top = CdsSpace.sm),
                         )
                     }
                 }
@@ -159,7 +163,7 @@ fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
 
         // ---- 课表统计（迁移自原「统计」页）----
         item {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             StatsContent(viewModel)
         }
     }
@@ -178,8 +182,8 @@ private fun ChangeEmptyLine(text: String) {
             Modifier.size(18.dp),
             tint = InkGray,
         )
-        Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = 12.sp, color = InkGray)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(text, fontSize = CdsType.bodySm, color = InkGray)
     }
 }
 
@@ -204,15 +208,15 @@ private fun ChangeRow(change: CourseChange) {
             Modifier
                 .clip(CircleShape)
                 .background(badgeBg)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline)
         ) {
-            Text(badgeText, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = badgeColor)
+            Text(badgeText, fontSize = CdsType.caption, fontWeight = FontWeight.Medium, color = badgeColor)
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(Modifier.weight(1f)) {
             Text(
                 change.course,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 maxLines = 1,
@@ -220,17 +224,17 @@ private fun ChangeRow(change: CourseChange) {
             )
             Text(
                 change.detail,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = TEXT_SUB,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = CdsSpace.hairline),
             )
             Text(
                 timeText,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = TEXT_WEAK,
-                modifier = Modifier.padding(top = 3.dp),
+                modifier = Modifier.padding(top = CdsSpace.hairline),
             )
         }
     }

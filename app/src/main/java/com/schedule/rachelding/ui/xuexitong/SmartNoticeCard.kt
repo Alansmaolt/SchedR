@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.animation.animateColorAsState
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
@@ -240,9 +243,9 @@ fun SmartNoticeCard(
     Column(
         modifier = Modifier
             .align(Alignment.CenterEnd)
-            .padding(end = 9.dp)
+            .padding(end = CdsSpace.sm)
             .width(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         StackDot(
@@ -503,21 +506,21 @@ private fun NoticeMode(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 30.dp, top = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                    .padding(start = CdsSpace.lg, end = CdsSpace.xxl, top = CdsSpace.md, bottom = CdsSpace.md),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 // ── 第一行：类型标 + 课程名（左）｜ 倒计时（右）
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (notice != null) {
                         CategoryPill(notice.category)
-                        Spacer(Modifier.width(7.dp))
+                        Spacer(Modifier.width(CdsSpace.sm))
                     }
                     Text(
                         (rowTask?.courseName?.let { NoticeFormat.shortCourse(it) })
                             ?: visual?.courseName?.ifBlank { null }
                             ?: statusLabel,
                         color = ChipNeutralText,
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         lineHeight = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -525,7 +528,7 @@ private fun NoticeMode(
                         modifier = Modifier.weight(1f),
                     )
                     if (countdown.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(CdsSpace.xs))
                         SmallPill(
                             text = countdown,
                             fg = if (urgent) NoticeDangerFg else NoticeBlue,
@@ -540,7 +543,7 @@ private fun NoticeMode(
                 Text(
                     headTitle,
                     color = if (rowTask?.status == TaskStatus.CLOSED) NoticeMeta else NoticeInk,
-                    fontSize = 17.sp,
+                    fontSize = CdsType.titleLg,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -578,7 +581,7 @@ private fun NoticeMode(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .then(if (active) Modifier.liquidPress(pressedScale = 0.94f, onClick = onOpenCenter) else Modifier)
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                                .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                         )
                     }
                 }
@@ -607,8 +610,8 @@ private fun ClassMode(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 30.dp, top = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                    .padding(start = CdsSpace.lg, end = CdsSpace.xxl, top = CdsSpace.md, bottom = CdsSpace.md),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 // ── 第一行：状态标 + 星期节次（左）｜ 开始时间（右）
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -618,11 +621,11 @@ private fun ClassMode(
                         bg = ClassSoft,
                         bold = true,
                     )
-                    Spacer(Modifier.width(7.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     Text(
                         nextClass.dayPeriod.ifBlank { nextClass.statusTitle },
                         color = ChipNeutralText,
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         lineHeight = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -630,7 +633,7 @@ private fun ClassMode(
                         modifier = Modifier.weight(1f),
                     )
                     if (nextClass.startTime.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(CdsSpace.xs))
                         SmallPill(
                             text = "${nextClass.startTime} 开始",
                             fg = ClassAccent,
@@ -645,7 +648,7 @@ private fun ClassMode(
                 Text(
                     nextClass.courseName.ifBlank { "暂无课程安排" },
                     color = NoticeInk,
-                    fontSize = 17.sp,
+                    fontSize = CdsType.titleLg,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -660,7 +663,7 @@ private fun ClassMode(
                         MetaChip("📍 $place")
                     }
                     if (nextClass.teacher.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(CdsSpace.xs))
                         MetaChip("👤 ${nextClass.teacher}")
                     }
                     Spacer(Modifier.weight(1f))
@@ -687,9 +690,9 @@ private fun SmallPill(text: String, fg: Color, bg: Color, bold: Boolean = false,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier
-            .clip(if (round) RoundedCornerShape(50) else RoundedCornerShape(8.dp))
+            .clip(if (round) RoundedCornerShape(50) else RoundedCornerShape(CdsRadius.lg))
             .background(bg)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     )
 }
 
@@ -706,9 +709,9 @@ private fun MetaChip(text: String, modifier: Modifier = Modifier) {
         overflow = TextOverflow.Ellipsis,
         softWrap = false,
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(ChipNeutral)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     )
 }
 
@@ -718,7 +721,7 @@ private fun SwitchHint(text: String, active: Boolean, onClick: () -> Unit) {
     Text(
         text,
         color = NoticeFaint,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         lineHeight = 15.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -726,18 +729,18 @@ private fun SwitchHint(text: String, active: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .then(if (active) Modifier.liquidPress(pressedScale = 0.92f, onClick = onClick) else Modifier)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
     )
 }
 
 @Composable
 internal fun CategoryPill(category: NoticeCategory) {
     val style = categoryStyle(category)
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(CdsRadius.md)
     Text(
         category.label,
         color = style.fg,
-        fontSize = 11.sp,
+        fontSize = CdsType.caption,
         // 不写 lineHeight 会继承 M3 bodyLarge 的 24sp 行盒，chip 被撑到 27.4dp，
         // 两张卡高度对不上，切换时整卡跳动。
         lineHeight = 14.sp,
@@ -747,6 +750,6 @@ internal fun CategoryPill(category: NoticeCategory) {
             .clip(shape)
             .background(style.bg)
             .border(1.dp, style.border, shape)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
     )
 }

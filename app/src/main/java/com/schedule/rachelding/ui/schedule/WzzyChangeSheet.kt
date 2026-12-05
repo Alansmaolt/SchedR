@@ -201,9 +201,9 @@ private fun ChangeRow(
     onMarkRead: () -> Unit,
 ) {
     val (tag, tagColor) = when (c.kind) {
-        "停课" -> "停课" to Color(0xFFD8402F)
+        "停课" -> "停课" to CdsRole.danger
         "补课" -> "补课" to com.schedule.rachelding.ui.theme.cds.CdsBrand.ink
-        else -> "调课" to Color(0xFFC8811B)
+        else -> "调课" to CdsRole.warning
     }
     Column(
         Modifier

@@ -237,7 +237,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(if (IsDark) Color.White.copy(alpha = 0.04f) else Color(0xFFF8F8FB))
+                        .background(if (IsDark) Color.White.copy(alpha = 0.04f) else com.schedule.rachelding.ui.theme.FillSubtle)
                         .padding(vertical = CdsSpace.xs)
                         // 最多展示最近 5 条，避免弹窗过高
                         .heightIn(max = 190.dp)
@@ -279,7 +279,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(if (IsDark) Color.White.copy(alpha = 0.07f) else Color(0xFFF1F1F5))
+                        .background(if (IsDark) Color.White.copy(alpha = 0.07f) else com.schedule.rachelding.ui.theme.FillSubtle)
                         .clickable { model.closeRecharge() }
                         .padding(vertical = CdsSpace.md),
                     contentAlignment = Alignment.Center,
@@ -421,7 +421,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(if (IsDark) Color.White.copy(alpha = 0.07f) else Color(0xFFF1F1F5))
+                    .background(if (IsDark) Color.White.copy(alpha = 0.07f) else com.schedule.rachelding.ui.theme.FillSubtle)
                     .clickable { model.dismissDryerModels() }
                     .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,

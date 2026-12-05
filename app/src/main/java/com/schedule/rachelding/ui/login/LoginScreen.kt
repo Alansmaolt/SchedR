@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.login
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -115,7 +118,7 @@ fun LoginScreen(viewModel: MainViewModel) {
                 // 加了底部空白，滚到底仍然停在键盘后面。
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 26.dp)
+                .padding(horizontal = CdsSpace.xl)
         ) {
             Spacer(Modifier.height(40.dp))
 
@@ -131,29 +134,29 @@ fun LoginScreen(viewModel: MainViewModel) {
                     modifier = Modifier.size(30.dp),
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Text("SchedR", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Text("登录教务系统，导入本学期课表", fontSize = 13.sp, color = InkMid)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(CdsSpace.md))
+            Text("SchedR", fontSize = CdsType.numLg, fontWeight = FontWeight.Bold, color = InkDark)
+            Text("登录教务系统，导入本学期课表", fontSize = CdsType.body, color = InkMid)
+            Spacer(Modifier.height(CdsSpace.xl))
 
             TeachingLoginForm(viewModel)
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.md),
             ) {
                 TextButton(onClick = { viewModel.reopenWelcome() }, enabled = !state.loginBusy) {
-                    Text("欢迎与初次设置", fontSize = 12.sp, color = InkMid)
+                    Text("欢迎与初次设置", fontSize = CdsType.bodySm, color = InkMid)
                 }
                 TextButton(onClick = { viewModel.enterGuestMode() }, enabled = !state.loginBusy) {
-                    Text("跳过登录", fontSize = 12.sp, color = InkGray)
+                    Text("跳过登录", fontSize = CdsType.bodySm, color = InkGray)
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "账号密码仅保存在本机（系统级加密存储），\n课表数据直连学校教务系统获取",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkGray,
                 textAlign = TextAlign.Center,
@@ -183,9 +186,9 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(CdsRadius.composer))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
             .padding(20.dp)
     ) {
         FieldLabel("学校")
@@ -195,7 +198,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             onClick = { showSchoolPicker = true },
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         FieldLabel("学号")
         OutlinedTextField(
             value = account,
@@ -208,7 +211,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             colors = focusColors(),
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         FieldLabel("密码")
         OutlinedTextField(
             value = password,
@@ -236,19 +239,19 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { remember = !remember }
-                .padding(top = 4.dp),
+                .padding(top = CdsSpace.xs),
         ) {
             Checkbox(
                 checked = remember,
                 onCheckedChange = { remember = it },
                 colors = CheckboxDefaults.colors(checkedColor = BrandGreen),
             )
-            Text("记住密码，下次导入免输入", fontSize = 13.sp, color = InkMid)
+            Text("记住密码，下次导入免输入", fontSize = CdsType.body, color = InkMid)
         }
 
 
         if (state.captchaRequired) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             FieldLabel("验证码")
             // ★ 键盘弹出后主动把输入框推进视野。
             //
@@ -281,7 +284,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                         },
                     colors = focusColors(),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 val bitmap = remember(state.captchaImage) {
                     state.captchaImage?.let { bytes ->
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
@@ -293,22 +296,22 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                         contentDescription = "验证码图片",
                         modifier = Modifier
                             .size(width = 120.dp, height = 44.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(CdsRadius.lg))
                             .clickable { viewModel.refreshCaptcha() },
                     )
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { viewModel.refreshCaptcha() }) {
-                    Text("换一张", fontSize = 12.sp, color = InkMid)
+                    Text("换一张", fontSize = CdsType.bodySm, color = InkMid)
                 }
                 TextButton(onClick = { captcha = ""; viewModel.cancelCaptcha() }) {
-                    Text("取消", fontSize = 12.sp, color = InkGray)
+                    Text("取消", fontSize = CdsType.bodySm, color = InkGray)
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         Button(
             onClick = {
@@ -319,7 +322,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                 }
             },
             enabled = !state.loginBusy,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(CdsRadius.composer),
             colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = Color.White),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
@@ -330,15 +333,15 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                     modifier = Modifier.size(20.dp),
                 )
             } else {
-                Text(submitLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(submitLabel, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
             }
         }
 
         state.loginError?.let { message ->
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 message,
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
@@ -391,21 +394,21 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
                         RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl),
                     )
-                    .padding(horizontal = 14.dp, vertical = 16.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.lg),
             ) {
                 Text(
                     "选择学校",
-                    fontSize = 15.sp,
+                    fontSize = CdsType.title,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
-                    modifier = Modifier.padding(start = 6.dp),
+                    modifier = Modifier.padding(start = CdsSpace.xs),
                 )
                 Text(
                     "选学校即选教务系统，地址会自动填好",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 16.sp,
                     color = InkGray,
-                    modifier = Modifier.padding(start = 6.dp, top = 3.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.hairline, bottom = CdsSpace.sm),
                 )
 
                 SCHOOL_PRESETS.forEachIndexed { index, preset ->
@@ -424,12 +427,12 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                     )
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 TextButton(
                     onClick = { showSchoolPicker = false },
                     modifier = Modifier.align(Alignment.End),
                 ) {
-                    Text("取消", fontSize = 13.sp, color = InkMid)
+                    Text("取消", fontSize = CdsType.body, color = InkMid)
                 }
             }
         }
@@ -441,10 +444,10 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
 private fun FieldLabel(text: String) {
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = CdsType.bodySm,
         fontWeight = FontWeight.SemiBold,
         color = InkMid,
-        modifier = Modifier.padding(bottom = 6.dp),
+        modifier = Modifier.padding(bottom = CdsSpace.xs),
     )
 }
 
@@ -480,20 +483,20 @@ private fun SchoolField(title: String, tag: String, onClick: () -> Unit) {
             .background(CardWhite)
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, shape)
             .clickable(interactionSource = interaction, indication = null) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            fontSize = 15.sp,
+            fontSize = CdsType.title,
             color = InkDark,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (tag.isNotBlank()) {
-            Text(tag, fontSize = 11.sp, color = InkGray)
-            Spacer(Modifier.width(8.dp))
+            Text(tag, fontSize = CdsType.caption, color = InkGray)
+            Spacer(Modifier.width(CdsSpace.sm))
         }
         Icon(
             Icons.Outlined.ExpandMore,
@@ -548,22 +551,22 @@ private fun SchoolOptionRow(
                 alpha = appear.value
                 translationY = (1f - appear.value) * 6.dp.toPx()
             }
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (selected) BrandGreenSoft else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 name,
-                fontSize = 14.sp,
+                fontSize = CdsType.body,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = InkDark,
             )
             Text(
                 note,
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 15.sp,
                 color = InkGray,
                 maxLines = 1,

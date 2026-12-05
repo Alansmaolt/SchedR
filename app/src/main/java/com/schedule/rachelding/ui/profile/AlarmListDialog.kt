@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.Animatable
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -135,7 +138,7 @@ fun AlarmListDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = CdsSpace.lg)
                 .graphicsLayer {
                     val s = 0.96f + 0.04f * enter.value
                     scaleX = s
@@ -143,17 +146,17 @@ fun AlarmListDialog(
                     alpha = enter.value.coerceIn(0f, 1f)
                     translationY = (1f - enter.value) * 12.dp.toPx()
                 }
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-                .padding(18.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.lg),
         ) {
             // ── 标题
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(BrandGreenSoft),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -162,23 +165,23 @@ fun AlarmListDialog(
                         tint = BrandGreen, modifier = Modifier.size(16.dp),
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Column(Modifier.weight(1f)) {
                     Text(
                         "未来 7 天的闹钟",
-                        fontSize = 15.sp,
+                        fontSize = CdsType.title,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
                     )
                     Text(
                         "删掉不会自己回来，也能整列关闭",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
                 }
                 Box(
                     Modifier
-                        .size(30.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable(
                             indication = null,
@@ -196,9 +199,9 @@ fun AlarmListDialog(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             Column(
                 Modifier
@@ -238,13 +241,13 @@ fun AlarmListDialog(
 
                 // ── 手动添加
                 if (state.manual.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "手动添加",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.Medium,
                         color = InkGray,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+                        modifier = Modifier.padding(start = CdsSpace.xs, bottom = CdsSpace.hairline),
                     )
                     state.manual.forEach { at ->
                         ManualRow(
@@ -260,13 +263,13 @@ fun AlarmListDialog(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             if (!adding) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xs))
                         .background(BrandGreenSoft)
                         .clickable(
                             indication = null,
@@ -275,7 +278,7 @@ fun AlarmListDialog(
                             haptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                             adding = true
                         }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = CdsSpace.sm),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -283,10 +286,10 @@ fun AlarmListDialog(
                         Icons.Outlined.Add, null,
                         tint = BrandGreen, modifier = Modifier.size(15.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         "加一条闹钟",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = BrandGreen,
                     )
@@ -331,52 +334,52 @@ private fun AlarmRow(
                 translationY = (1f - progress) * 10.dp.toPx()
                 alpha = progress
             }
-            .padding(vertical = 7.dp),
+            .padding(vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.width(52.dp)) {
             Text(
                 weekNames[up.date.dayOfWeek.value - 1],
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.Medium,
                 color = if (active) InkDark else InkGray,
             )
-            Text(dayFmt.format(up.date), fontSize = 9.sp, color = InkGray)
+            Text(dayFmt.format(up.date), fontSize = CdsType.caption, color = InkGray)
         }
 
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(CdsSpace.xs))
 
         Column(Modifier.weight(1f)) {
             when {
                 active -> {
                     Text(
                         fmt.format(up.at),
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         fontWeight = FontWeight.Bold,
                         color = BrandGreen,
                     )
                     Text(
                         up.courseName.ifBlank { "有课" } +
                             " · 第" + (if (up.stage == 1) "1" else "2") + "节",
-                        fontSize = 9.sp, color = InkGray, maxLines = 1,
+                        fontSize = CdsType.caption, color = InkGray, maxLines = 1,
                     )
                 }
                 removed -> {
                     Text(
                         if (dowOff) "每周$weekName 不设" else "已删除",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = InkMid,
                     )
                     if (dowOff) {
                         Text(
                             "整列关闭 · 点右侧还原",
-                            fontSize = 9.sp, color = InkGray, maxLines = 1,
+                            fontSize = CdsType.caption, color = InkGray, maxLines = 1,
                         )
                     } else {
                         Text(
                             "以后每周$weekName 也不设",
-                            fontSize = 9.sp,
+                            fontSize = CdsType.caption,
                             color = BrandGreen,
                             maxLines = 1,
                             modifier = Modifier.clickable(
@@ -389,13 +392,13 @@ private fun AlarmRow(
                 else -> {
                     Text(
                         "不设",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = InkMid,
                     )
                     Text(
                         up.note.ifBlank { "没课" },
-                        fontSize = 9.sp, color = InkGray, maxLines = 1,
+                        fontSize = CdsType.caption, color = InkGray, maxLines = 1,
                     )
                 }
             }
@@ -438,18 +441,18 @@ private fun ManualRow(
     onRemove: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(52.dp + 6.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 fmt.format(at),
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Text(dayFmt.format(at), fontSize = 9.sp, color = InkGray)
+            Text(dayFmt.format(at), fontSize = CdsType.caption, color = InkGray)
         }
         IconBtn(Icons.Outlined.Delete, "删除", onRemove)
     }
@@ -470,30 +473,30 @@ private fun AddPanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(CdsRadius.xs))
             .background(InkDark.copy(alpha = 0.04f))
-            .padding(10.dp),
+            .padding(CdsSpace.sm),
     ) {
-        Text("选哪天", fontSize = 9.sp, color = InkGray)
-        Spacer(Modifier.height(5.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("选哪天", fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             dayLabels.forEachIndexed { i, label ->
                 val sel = i == dayOffset
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xs))
                         .background(if (sel) BrandGreen else Color.Transparent)
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
                         ) { dayOffset = i }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = CdsSpace.xs),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
-                        fontSize = 9.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
                         color = if (sel) Color.White else InkMid,
                     )
@@ -501,22 +504,22 @@ private fun AddPanel(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Text("时间  $hour:${"%02d".format(minute)}", fontSize = 9.sp, color = InkGray)
-        Spacer(Modifier.height(5.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Text("时间  $hour:${"%02d".format(minute)}", fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             listOf(5, 6, 7, 8, 9, 10).forEach { h ->
                 TimeChip("%02d".format(h), h == hour) { hour = h }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
             listOf(0, 15, 30, 45).forEach { m ->
                 TimeChip("%02d".format(m), m == minute) { minute = m }
             }
         }
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -524,19 +527,19 @@ private fun AddPanel(
         ) {
             Text(
                 "取消",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkMid,
                 modifier = Modifier
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
                     ) { onCancel() }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xs))
                     .background(BrandGreen)
                     .clickable(
                         indication = null,
@@ -545,11 +548,11 @@ private fun AddPanel(
                         val base = LocalDate.now().plusDays(dayOffset.toLong())
                         onConfirm(LocalDateTime.of(base, LocalTime.of(hour, minute)))
                     }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             ) {
                 Text(
                     "加上",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
@@ -562,17 +565,17 @@ private fun AddPanel(
 private fun TimeChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(CdsRadius.xs))
             .background(if (selected) BrandGreen.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
             ) { onClick() }
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
     ) {
         Text(
             label,
-            fontSize = 10.sp,
+            fontSize = CdsType.caption,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = if (selected) BrandGreen else InkMid,
         )

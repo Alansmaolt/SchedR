@@ -347,7 +347,7 @@ fun ArrangeTopBar(onExit: () -> Unit) {
             Modifier
                 .size(7.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF9AE6B4))
+                .background(CdsRole.success)
         )
         Spacer(Modifier.width(CdsSpace.sm))
         Text(

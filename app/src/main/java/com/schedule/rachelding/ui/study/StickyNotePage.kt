@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import kotlinx.coroutines.withContext
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 
 import kotlinx.coroutines.launch
 
@@ -133,7 +136,7 @@ internal fun StickyNotePage(
     if (section == StudySection.SIX) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             CetCountdownCard()
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
         }
     }
     StickyNoteWall(
@@ -175,24 +178,24 @@ internal fun StickyNoteWall(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
-                fontSize = 20.sp,
+                fontSize = CdsType.display,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
             if (list.isNotEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                Text("${list.size} 张", fontSize = 11.sp, color = InkGray)
+                Spacer(Modifier.width(CdsSpace.sm))
+                Text("${list.size} 张", fontSize = CdsType.caption, color = InkGray)
             }
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(BrandGreen)
                     .clickable {
                         haptic()
                         creatingNew = true
                     }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -201,27 +204,27 @@ internal fun StickyNoteWall(
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(4.dp))
-                Text("便签", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.width(CdsSpace.xs))
+                Text("便签", fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium)
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         if (list.isEmpty()) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
                     .background(CardWhite)
-                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(16.dp))
+                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                     .clickable {
                         haptic()
                         creatingNew = true
                     }
-                    .padding(18.dp),
+                    .padding(CdsSpace.lg),
             ) {
-                Text(hint, fontSize = 12.sp, lineHeight = 19.sp, color = InkMid)
+                Text(hint, fontSize = CdsType.bodySm, lineHeight = 19.sp, color = InkMid)
             }
         } else {
             // 固定两列。宽度减 2dp 是必须的：正好等于容器宽度时 FlowRow 会因
@@ -335,31 +338,31 @@ private fun StickyCard(
     Row(
         modifier
             .heightIn(min = 92.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(16.dp))
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
             .clickable { onClick() }
-            .padding(14.dp),
+            .padding(CdsSpace.md),
     ) {
         Box(
             Modifier
                 .width(3.dp)
                 .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(CdsRadius.xs))
                 .background(BrandGreen)
         )
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(CdsSpace.md))
 
         Column(Modifier.fillMaxWidth()) {
             Text(
                 headline,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 lineHeight = 20.sp,
                 color = InkDark,
                 maxLines = 4,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(shortDate(note.updatedAt), fontSize = 10.sp, color = InkGray)
+            Spacer(Modifier.height(CdsSpace.sm))
+            Text(shortDate(note.updatedAt), fontSize = CdsType.caption, color = InkGray)
         }
     }
 }
@@ -544,7 +547,7 @@ private fun NoteScreen(
                     Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RoundIconButton(
@@ -564,7 +567,7 @@ private fun NoteScreen(
                         // 编辑态：保存（主人要求的右上角保存）
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(CdsRadius.xl))
                                 .background(
                                     if (title.isNotBlank() || blocks.any { it !is com.schedule.rachelding.data.local.NoteBlock.Para || it.text.isNotBlank() })
                                         BrandGreen
@@ -575,11 +578,11 @@ private fun NoteScreen(
                                     focusManager.clearFocus()
                                     onSave(title.trim(), blocks.toList())
                                 }
-                                .padding(horizontal = 18.dp, vertical = 8.dp),
+                                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                         ) {
                             Text(
                                 "保存",
-                                fontSize = 13.sp,
+                                fontSize = CdsType.body,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.White,
                             )
@@ -627,13 +630,13 @@ private fun NoteScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .imePadding()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = CdsSpace.xl),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(
                         top = 6.dp,
                         bottom = 140.dp,
                     ),
                 ) {
-                    item { Spacer(Modifier.height(1.dp)) }
+                    item { Spacer(Modifier.height(CdsSpace.hairline)) }
 
                     item {
                         if (editing) {
@@ -645,7 +648,7 @@ private fun NoteScreen(
                         } else {
                             Text(
                                 title.ifBlank { "无标题" },
-                                fontSize = 28.sp,
+                                fontSize = CdsType.numLg,
                                 lineHeight = 38.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = InkDark,
@@ -659,17 +662,17 @@ private fun NoteScreen(
                         }
                     }
 
-                    item { Spacer(Modifier.height(10.dp)) }
+                    item { Spacer(Modifier.height(CdsSpace.sm)) }
 
                     item {
                         Text(
                             if (isNew) "新建" else "${longDate(initial.updatedAt)}  共 ${title.length + plainTextLen(blocks)} 字",
-                            fontSize = 13.sp,
+                            fontSize = CdsType.body,
                             color = InkGray,
                         )
                     }
 
-                    item { Spacer(Modifier.height(18.dp)) }
+                    item { Spacer(Modifier.height(CdsSpace.lg)) }
 
                     // ── 块序列渲染
                     //
@@ -698,7 +701,7 @@ private fun NoteScreen(
                                         block.text.ifBlank {
                                             if (blocks.size == 1) "点这里开始写…" else ""
                                         },
-                                        fontSize = 17.sp,
+                                        fontSize = CdsType.titleLg,
                                         lineHeight = 28.sp,
                                         color = if (block.text.isBlank()) InkGray else InkDark,
                                         modifier = Modifier
@@ -709,7 +712,7 @@ private fun NoteScreen(
                                             },
                                     )
                                 }
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(CdsSpace.md))
                             }
 
                             is com.schedule.rachelding.data.local.NoteBlock.Image -> {
@@ -724,7 +727,7 @@ private fun NoteScreen(
                                         contentScale = ContentScale.FillWidth,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(CdsRadius.xl))
                                             .clickable {
                                                 haptic()
                                                 previewing = block.path
@@ -734,7 +737,7 @@ private fun NoteScreen(
                                         Box(
                                             Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(6.dp)
+                                                .padding(CdsSpace.xs)
                                                 .size(24.dp)
                                                 .clip(CircleShape)
                                                 .background(Color.Black.copy(alpha = 0.55f))
@@ -754,7 +757,7 @@ private fun NoteScreen(
                                         }
                                     }
                                 }
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(CdsSpace.md))
                             }
                         }
                     }
@@ -840,76 +843,76 @@ private fun ExitConfirmDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
             Text(
                 "要保存这次修改吗？",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "直接退出会丢掉刚才的改动。",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 19.sp,
                 color = InkGray,
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             // 保存并退出（主操作）
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(BrandGreen)
                     .clickable { onSaveAndExit() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     "保存并退出",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = Color.White,
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             // 退出（不保存）
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(Color(0x14D14343))
                     .clickable { onExit() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     "退出",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFD14343),
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .clickable { onCancel() }
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("继续编辑", fontSize = 13.sp, color = InkMid)
+                Text("继续编辑", fontSize = CdsType.body, color = InkMid)
             }
         }
     }
@@ -1048,7 +1051,7 @@ private fun EditablePara(
         if (current.text.isEmpty()) {
             Text(
                 "写点什么…",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 lineHeight = 28.sp,
                 color = InkGray,
             )
@@ -1075,7 +1078,7 @@ private fun EditablePara(
             },
             onTextLayout = { layoutResult = it },   // ★ 官方第 1 步：拿到 TextLayoutResult
             textStyle = TextStyle(
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 lineHeight = 28.sp,
                 color = InkDark,
             ),
@@ -1221,7 +1224,7 @@ private fun NoteImageThumb(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .clickable { onClick() },
         )
 
@@ -1229,7 +1232,7 @@ private fun NoteImageThumb(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
+                    .padding(CdsSpace.xs)
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.55f))
@@ -1400,7 +1403,7 @@ private fun EditableTitle(
         if (value.isEmpty()) {
             Text(
                 "标题",
-                fontSize = 28.sp,
+                fontSize = CdsType.numLg,
                 lineHeight = 38.sp,
                 fontWeight = FontWeight.Bold,
                 color = InkGray,
@@ -1410,7 +1413,7 @@ private fun EditableTitle(
             value = value,
             onValueChange = onValueChange,
             textStyle = TextStyle(
-                fontSize = 28.sp,
+                fontSize = CdsType.numLg,
                 lineHeight = 38.sp,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,

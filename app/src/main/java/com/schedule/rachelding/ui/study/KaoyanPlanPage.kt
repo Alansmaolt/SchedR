@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -101,32 +104,32 @@ internal fun KaoyanPlanPage(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(CdsRadius.xxl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-                .padding(18.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+                .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "距离考研初试",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkMid,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     "修改目标",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = BrandGreen,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .clickable {
                             haptic()
                             editingTarget = true
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     if (daysLeft >= 0) "$daysLeft" else "已过",
@@ -135,36 +138,36 @@ internal fun KaoyanPlanPage(
                     color = InkDark,
                 )
                 if (daysLeft >= 0) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         "天",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = InkMid,
-                        modifier = Modifier.padding(bottom = 5.dp),
+                        modifier = Modifier.padding(bottom = CdsSpace.xs),
                     )
                 }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 "${examDate.monthValue} 月 ${examDate.dayOfMonth} 日 · " +
                     if (state.target.school.isNotBlank()) state.target.school else "未设置目标院校",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
             if (state.target.major.isNotBlank() || state.target.targetScore > 0) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     buildList {
                         if (state.target.major.isNotBlank()) add(state.target.major)
                         if (state.target.targetScore > 0) add("目标 ${state.target.targetScore} 分")
                     }.joinToString(" · "),
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ── 四阶段
         KaoyanPlan.stages.forEach { stage ->
@@ -174,43 +177,43 @@ internal fun KaoyanPlanPage(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
                     .background(CardWhite)
-                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-                    .padding(16.dp),
+                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+                    .padding(CdsSpace.lg),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stage.name,
-                        fontSize = 15.sp,
+                        fontSize = CdsType.title,
                         fontWeight = FontWeight.Bold,
                         color = InkDark,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(CdsSpace.sm))
                     if (isCurrent) {
                         Box(
                             Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(CdsRadius.lg))
                                 .background(BrandGreen)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                         ) {
-                            Text("当前阶段", fontSize = 9.sp, color = Color.White)
+                            Text("当前阶段", fontSize = CdsType.caption, color = Color.White)
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("$done/$total", fontSize = 11.sp, color = InkGray)
+                    Text("$done/$total", fontSize = CdsType.caption, color = InkGray)
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     "${stage.months} · ${stage.goal}",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 17.sp,
                     color = InkGray,
                 )
 
                 // 进度条
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -229,7 +232,7 @@ internal fun KaoyanPlanPage(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(CdsSpace.md))
 
                 // 任务列表
                 val tasks = state.tasks.filter { it.stage == stage.index }
@@ -249,16 +252,16 @@ internal fun KaoyanPlanPage(
                     )
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
 
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .clickable {
                             haptic()
                             addingStage = stage.index
                         }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -267,12 +270,12 @@ internal fun KaoyanPlanPage(
                         tint = BrandGreen,
                         modifier = Modifier.size(14.dp),
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text("加一条", fontSize = 12.sp, color = BrandGreen)
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    Text("加一条", fontSize = CdsType.bodySm, color = BrandGreen)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
         }
 
         Spacer(Modifier.height(120.dp))
@@ -319,7 +322,7 @@ private fun PlanTaskRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -340,11 +343,11 @@ private fun PlanTaskRow(
             }
         }
 
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(CdsSpace.sm))
 
         Text(
             task.title,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             lineHeight = 20.sp,
             color = if (task.done) InkGray else InkDark,
             textDecoration = if (task.done) TextDecoration.LineThrough else null,
@@ -383,45 +386,45 @@ private fun SimpleInputDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(14.dp))
+            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.md))
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(InkDark.copy(alpha = 0.04f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             ) {
                 StudyTextField(
                     value = text,
                     onValueChange = { text = it },
                     placeholder = placeholder,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    "取消", fontSize = 13.sp, color = InkMid,
+                    "取消", fontSize = CdsType.body, color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { onDismiss() }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (text.isNotBlank()) BrandGreen else BrandGreen.copy(alpha = 0.35f))
                         .clickable(enabled = text.isNotBlank()) { onConfirm(text.trim()) }
-                        .padding(horizontal = 20.dp, vertical = 9.dp),
+                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
                 ) {
-                    Text("确定", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
+                    Text("确定", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -451,37 +454,37 @@ private fun TargetDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp)
                 .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text("备考目标", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(14.dp))
+            Text("备考目标", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.md))
 
             FieldBox("目标院校", school) { school = it }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FieldBox("报考专业", major) { major = it }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FieldBox("目标分数", score) { v -> score = v.filter(Char::isDigit).take(3) }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             FieldBox("初试日期（YYYY-MM-DD）", dateText) { dateText = it }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    "取消", fontSize = 13.sp, color = InkMid,
+                    "取消", fontSize = CdsType.body, color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { onDismiss() }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(BrandGreen)
                         .clickable {
                             onConfirm(
@@ -496,9 +499,9 @@ private fun TargetDialog(
                                 )
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 9.dp),
+                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
                 ) {
-                    Text("保存", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
+                    Text("保存", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -508,20 +511,20 @@ private fun TargetDialog(
 @Composable
 private fun FieldBox(label: String, value: String, onChange: (String) -> Unit) {
     Column {
-        Text(label, fontSize = 11.sp, color = InkGray)
-        Spacer(Modifier.height(5.dp))
+        Text(label, fontSize = CdsType.caption, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.xs))
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(InkDark.copy(alpha = 0.04f))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         ) {
             StudyTextField(
                 value = value,
                 onValueChange = onChange,
                 placeholder = "",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
             )
         }
     }

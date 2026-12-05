@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import android.content.Intent
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -182,7 +185,7 @@ internal fun BackupPage() {
                 "备份包含课表、设置、笔记、收藏，以及教务 / 学习通 / U净 的登录态；" +
                 "但凭据是用本机 Keystore 加密的，换到别的设备解不开，恢复后需要重新登录一次。"
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
     }
 
     // 单份备份的动作面板
@@ -198,18 +201,18 @@ internal fun BackupPage() {
                 Column {
                     Text(
                         "${BackupManager.formatTime(entry.createdAt)} · ${BackupManager.formatSize(entry.sizeBytes)}",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = InkDark,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         "${entry.fileCount} 个文件" +
                             (entry.appVersion.takeIf { it.isNotBlank() }?.let { " · 来自 $it" } ?: "") +
                             (if (entry.includesAccounts) "" else " · 不含账户"),
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
 
                     BackupAction(
                         title = "恢复这份备份",
@@ -264,7 +267,7 @@ internal fun BackupPage() {
             text = {
                 Text(
                     "${entry.file.name}\n${BackupManager.formatSize(entry.sizeBytes)} · 只删这份文件，不影响当前数据。",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkMid,
                     lineHeight = 18.sp,
                 )
@@ -294,7 +297,7 @@ internal fun BackupPage() {
             text = {
                 Text(
                     "备份已经写回去了，但设置和登录态要等进程重启才会重新读一次。点「立即重启」会自动关掉再打开。",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     color = InkMid,
                     lineHeight = 18.sp,
                 )
@@ -332,15 +335,15 @@ private fun BackupAction(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = CdsSpace.sm),
     ) {
         Text(
             title,
-            fontSize = 14.sp,
+            fontSize = CdsType.body,
             fontWeight = FontWeight.Medium,
-            color = if (danger) Color(0xFFD2483F) else InkDark,
+            color = if (danger) CdsRole.danger else InkDark,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(subtitle, fontSize = 11.sp, color = InkGray, lineHeight = 15.sp)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(subtitle, fontSize = CdsType.caption, color = InkGray, lineHeight = 15.sp)
     }
 }

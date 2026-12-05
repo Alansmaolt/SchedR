@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.scan
 
 import android.Manifest
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -358,12 +361,12 @@ private fun ScannerScreen(
                 Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.12f))
                         .emilTap(onTap = onBack),
@@ -371,19 +374,19 @@ private fun ScannerScreen(
                 ) {
                     Icon(Icons.Outlined.ArrowBack, "返回", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
-                Spacer(Modifier.width(12.dp))
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Spacer(Modifier.width(CdsSpace.md))
+                Text(title, fontSize = CdsType.titleLg, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
 
             // 取景洞下面的提示
             Column(
-                Modifier.fillMaxWidth().padding(top = holeTop + holeSide + 30.dp),
+                Modifier.fillMaxWidth().padding(top = holeTop + holeSide + CdsSpace.xxl),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(hint, fontSize = 15.sp, color = Color.White.copy(alpha = 0.94f))
+                Text(hint, fontSize = CdsType.title, color = Color.White.copy(alpha = 0.94f))
                 if (subHint.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(subHint, fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(subHint, fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.55f))
                 }
             }
 
@@ -392,7 +395,7 @@ private fun ScannerScreen(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 46.dp),
+                    .padding(bottom = CdsSpace.huge),
                 horizontalArrangement = Arrangement.spacedBy(56.dp),
             ) {
                 ScanRoundButton(
@@ -424,38 +427,38 @@ private fun PermissionCard(onGrant: () -> Unit, onBack: () -> Unit) {
     ) {
         Column(
             Modifier
-                .padding(horizontal = 32.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(horizontal = CdsSpace.xxl)
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(Color(0xFF1B1D22))
-                .padding(horizontal = 24.dp, vertical = 26.dp),
+                .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("需要相机权限才能扫码", fontSize = 15.sp, color = Color.White)
-            Spacer(Modifier.height(6.dp))
+            Text("需要相机权限才能扫码", fontSize = CdsType.title, color = Color.White)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "第一次拒绝之后，也可以在系统设置里重新打开",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = Color.White.copy(alpha = 0.55f),
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(BrandGreen)
                     .emilTap(onTap = onGrant)
-                    .padding(horizontal = 26.dp, vertical = 11.dp),
+                    .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
             ) {
-                Text("去授权", fontSize = 14.sp, color = Color.White)
+                Text("去授权", fontSize = CdsType.body, color = Color.White)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(Color.White.copy(alpha = 0.10f))
                     .emilTap(onTap = onBack)
-                    .padding(horizontal = 26.dp, vertical = 11.dp),
+                    .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
             ) {
-                Text("返回", fontSize = 14.sp, color = Color.White)
+                Text("返回", fontSize = CdsType.body, color = Color.White)
             }
         }
     }
@@ -483,10 +486,10 @@ private fun ScanRoundButton(label: String, enabled: Boolean = true, onClick: () 
                 modifier = Modifier.size(22.dp),
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             label,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = Color.White.copy(alpha = if (enabled) 0.72f else 0.3f),
         )
     }

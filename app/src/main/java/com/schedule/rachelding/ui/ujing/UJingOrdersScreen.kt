@@ -161,7 +161,7 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEFEFF4))
+            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillSubtle)
             .padding(CdsSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
     ) {

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.clickable
@@ -143,7 +144,7 @@ fun CourseEditDialog(
                 Field("校区", campus) { campus = it }
 
                 if (error != null) {
-                    Text(error.orEmpty(), fontSize = CdsType.caption, color = androidx.compose.ui.graphics.Color(0xFFC53030))
+                    Text(error.orEmpty(), fontSize = CdsType.caption, color = CdsRole.danger)
                 }
 
                 Text(

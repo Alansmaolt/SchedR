@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,8 +89,8 @@ internal fun ClassReminderSettings(viewModel: MainViewModel) {
             )
             SettingsValue("提前时间", "${s.classReminderAdvanceMinutes} 分钟", InkMid)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 listOf(5, 10, 15, 30).forEach { m ->
                     AdvanceChip(
@@ -129,22 +132,22 @@ private fun rememberNotificationsBlocked(ctx: android.content.Context): Boolean 
 private fun AdvanceChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (selected) BrandGreen else CardWhite)
             .then(
                 if (selected) Modifier
                 else Modifier.border(
                     0.5.dp,
                     com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                    RoundedCornerShape(12.dp),
+                    RoundedCornerShape(CdsRadius.xl),
                 )
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             text,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = if (selected) Color.White else InkMid,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )

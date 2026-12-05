@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -130,16 +133,16 @@ internal fun CaptchaDialog(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
-                .padding(22.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
+                .padding(CdsSpace.xl),
         ) {
             // ── 图标 + 标题
             Box(
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(BrandGreenSoft),
                 contentAlignment = Alignment.Center,
             ) {
@@ -151,23 +154,23 @@ internal fun CaptchaDialog(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             Text(
                 "教务系统需要验证",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "登录状态已保存，只是这次会话过期了。输入图中 4 位字符即可继续读取。",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 lineHeight = 19.sp,
                 color = InkMid,
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             // ── 验证码图片：整块可点，右上角带换图角标
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +178,7 @@ internal fun CaptchaDialog(
                     Modifier
                         .width(140.dp)
                         .height(52.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (bitmap == null) BrandGreenSoft else Color.Transparent)
                         .clickable(enabled = !busy) { onRefresh() },
                     contentAlignment = Alignment.Center,
@@ -193,18 +196,18 @@ internal fun CaptchaDialog(
                             color = BrandGreen,
                         )
                     } else {
-                        Text("点击获取", fontSize = 12.sp, color = BrandGreen)
+                        Text("点击获取", fontSize = CdsType.bodySm, color = BrandGreen)
                     }
                 }
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
 
                 // 换一张
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable(enabled = !busy) { onRefresh() }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -213,26 +216,26 @@ internal fun CaptchaDialog(
                             tint = InkMid,
                             modifier = Modifier.size(15.dp),
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text("换一张", fontSize = 12.sp, color = InkMid)
+                        Spacer(Modifier.width(CdsSpace.xs))
+                        Text("换一张", fontSize = CdsType.bodySm, color = InkMid)
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             // ── 输入框：无边框、淡底、品牌蓝光标
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(InkDark.copy(alpha = 0.04f))
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
             ) {
                 if (code.isEmpty()) {
                     Text(
                         "输入图中字符",
-                        fontSize = 16.sp,
+                        fontSize = CdsType.title,
                         color = InkGray,
                     )
                 }
@@ -244,7 +247,7 @@ internal fun CaptchaDialog(
                     enabled = !busy,
                     singleLine = true,
                     textStyle = TextStyle(
-                        fontSize = 17.sp,
+                        fontSize = CdsType.titleLg,
                         fontWeight = FontWeight.Medium,
                         color = InkDark,
                         letterSpacing = 6.sp,
@@ -259,10 +262,10 @@ internal fun CaptchaDialog(
 
             // ── 错误提示
             if (error != null) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 Text(
                     error,
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     color = Color(0xFFD14343),
                 )
@@ -278,26 +281,26 @@ internal fun CaptchaDialog(
             ) {
                 Text(
                     "取消",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable(enabled = !busy) { onCancel() }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
 
                 val canSubmit = !busy && code.trim().length >= 4
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(
                             if (canSubmit) BrandGreen else BrandGreen.copy(alpha = 0.35f)
                         )
                         .clickable(enabled = canSubmit) {
                             onSubmit(code.trim())
                         }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm),
                 ) {
                     if (busy) {
                         CircularProgressIndicator(
@@ -308,7 +311,7 @@ internal fun CaptchaDialog(
                     } else {
                         Text(
                             "确定",
-                            fontSize = 13.sp,
+                            fontSize = CdsType.body,
                             fontWeight = FontWeight.Medium,
                             color = Color.White,
                             textAlign = TextAlign.Center,
@@ -326,25 +329,25 @@ internal fun ErrorBanner(message: String, onRetry: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(Color(0x14D14343))
-            .padding(14.dp),
+            .padding(CdsSpace.md),
     ) {
         Text(
             message,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 19.sp,
             color = Color(0xFFC03A3A),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Row(
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(CdsRadius.lg))
                 .background(Color(0xFFD14343))
                 .clickable { onRetry() }
-                .padding(horizontal = 14.dp, vertical = 7.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         ) {
-            Text("重试", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Medium)
+            Text("重试", fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium)
         }
     }
 }

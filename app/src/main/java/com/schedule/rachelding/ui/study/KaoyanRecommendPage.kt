@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,28 +113,28 @@ internal fun KaoyanRecommendPage(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(CdsRadius.xxl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-                .padding(16.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+                .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("我的情况", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = InkDark)
+                Text("我的情况", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
                 Spacer(Modifier.weight(1f))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(BrandGreen)
                         .clickable {
                             haptic()
                             editing = true
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 ) {
-                    Text("修改", fontSize = 12.sp, color = Color.White)
+                    Text("修改", fontSize = CdsType.bodySm, color = Color.White)
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 buildList {
                     add("本科 ${profile.undergraduateTier.label}")
@@ -140,43 +143,43 @@ internal fun KaoyanRecommendPage(
                     add(if (profile.acceptMath) "接受数学" else "不考数学")
                     add("倾向${profile.ambition.label}")
                 }.joinToString(" · "),
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 17.sp,
                 color = InkGray,
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(BrandGreen)
                     .clickable {
                         haptic()
                         generate()
                     }
-                    .padding(vertical = 11.dp),
+                    .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     if (loading) "正在匹配…" else "生成推荐",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = Color.White,
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ── 分档结果：三栏切换，不再一路往下滑
         if (results.isEmpty() && !loading) {
             Text(
                 "点「生成推荐」查看结果",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = InkGray,
-                modifier = Modifier.padding(vertical = 30.dp),
+                modifier = Modifier.padding(vertical = CdsSpace.xxl),
             )
         } else {
             // 专业不对口的不要展示：这类条目要么是同一院校别的专业，
@@ -197,37 +200,37 @@ internal fun KaoyanRecommendPage(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(CardWhite)
-                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                    .padding(CdsSpace.xs),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
             ) {
                 Ambition.entries.forEach { t ->
                     val on = tierTab == t
                     Box(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (on) tierColor(t) else Color.Transparent)
                             .clickable {
                                 haptic()
                                 tierTab = t
                             }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = CdsSpace.sm),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 t.label,
-                                fontSize = 13.sp,
+                                fontSize = CdsType.body,
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (on) Color.White else InkMid,
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(CdsSpace.xs))
                             Text(
                                 "${counts[t] ?: 0}",
-                                fontSize = 11.sp,
+                                fontSize = CdsType.caption,
                                 color = if (on) Color.White.copy(alpha = 0.8f) else InkGray,
                             )
                         }
@@ -235,13 +238,13 @@ internal fun KaoyanRecommendPage(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 tierTab.hint,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
             val shown = matched.filter { it.tier == tierTab }
             if (shown.isEmpty()) {
@@ -250,24 +253,24 @@ internal fun KaoyanRecommendPage(
                         "「${tierTab.label}」里没有对口「${profile.major}」的院校，换个档或放宽专业"
                     else
                         "「${tierTab.label}」暂无匹配结果",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     color = InkGray,
-                    modifier = Modifier.padding(vertical = 24.dp),
+                    modifier = Modifier.padding(vertical = CdsSpace.xl),
                 )
             } else {
                 shown.forEach { r ->
                     RecommendCard(r)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                 }
             }
 
             Text(
                 "共 ${matched.size} 条匹配 · 分数线与招生计划为示例数据，请以研招网和院校研究生院公告为准",
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkGray,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.padding(vertical = CdsSpace.sm),
             )
         }
 
@@ -302,13 +305,13 @@ private fun TierBadge(tier: Ambition) {
     val color = tierColor(tier)
     Box(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(color.copy(alpha = 0.13f))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     ) {
         Text(
             tier.label,
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             fontWeight = FontWeight.SemiBold,
             color = color,
         )
@@ -322,15 +325,15 @@ private fun RecommendCard(r: Recommendation) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(14.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 s.name,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
@@ -338,7 +341,7 @@ private fun RecommendCard(r: Recommendation) {
             // 评分：直接给数字，不藏在里面
             Text(
                 "${r.score.score}",
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 color = when {
                     r.score.score >= 70 -> BrandGreen
@@ -348,32 +351,32 @@ private fun RecommendCard(r: Recommendation) {
             )
         }
 
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
         Text(
             "${s.majorCode} ${s.majorName} · ${s.tier.label}",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = InkMid,
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(CdsSpace.hairline))
         Text(
             "${s.province}${if (s.city != s.province && s.city.isNotBlank()) " · ${s.city}" else ""}",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
         )
 
         if (s.tagList.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Spacer(Modifier.height(CdsSpace.xs))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 s.tagList.forEach { tag ->
                     Box(
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(CdsRadius.md))
                             .background(if (tag.contains("自划线")) Color(0x14D14343) else BrandGreenSoft)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
-                            fontSize = 9.sp,
+                            fontSize = CdsType.caption,
                             color = if (tag.contains("自划线")) Color(0xFFD14343) else BrandGreen,
                         )
                     }
@@ -382,8 +385,8 @@ private fun RecommendCard(r: Recommendation) {
         }
 
         // 数据行
-        Spacer(Modifier.height(9.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Spacer(Modifier.height(CdsSpace.sm))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
             StatCell("去年校线", if (s.scoreLast > 0) "${s.scoreLast}" else "—")
             StatCell("前年校线", if (s.scorePrev > 0) "${s.scorePrev}" else "—")
             StatCell("拟招", if (s.quota > 0) "${s.quota}" else "—")
@@ -393,10 +396,10 @@ private fun RecommendCard(r: Recommendation) {
         // 理由 / 风险：只显示前两条，避免刷屏
         val notes = r.score.reasons.take(2) + r.score.warnings.take(2)
         if (notes.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Text(
                 notes.joinToString(" · "),
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 15.sp,
                 color = if (r.score.warnings.isEmpty()) InkGray else Color(0xFFB06A2E),
             )
@@ -407,8 +410,8 @@ private fun RecommendCard(r: Recommendation) {
 @Composable
 private fun StatCell(label: String, value: String) {
     Column {
-        Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-        Text(label, fontSize = 9.sp, color = InkGray)
+        Text(value, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+        Text(label, fontSize = CdsType.caption, color = InkGray)
     }
 }
 
@@ -430,27 +433,27 @@ private fun ProfileDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp)
                 .heightIn(max = 640.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Text("我的情况", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(4.dp))
+            Text("我的情况", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 "用于判断冲刺/稳妥/保底，越准确建议越靠谱",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             // 本科层次
-            Text("本科院校层次", fontSize = 12.sp, color = InkMid)
-            Spacer(Modifier.height(7.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("本科院校层次", fontSize = CdsType.bodySm, color = InkMid)
+            Spacer(Modifier.height(CdsSpace.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 SchoolTier.entries.forEach { t ->
                     PickRow(
                         label = t.label,
@@ -460,30 +463,30 @@ private fun ProfileDialog(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             LabeledField("意向专业", major, "如 计算机 / 0812") { major = it }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             LabeledField("意向地区", region, "如 山东，留空为不限") { region = it }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
-            Text("倾向", fontSize = 12.sp, color = InkMid)
-            Spacer(Modifier.height(7.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("倾向", fontSize = CdsType.bodySm, color = InkMid)
+            Spacer(Modifier.height(CdsSpace.sm))
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 Ambition.entries.forEach { a ->
                     Box(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(if (ambition == a) InkDark else InkDark.copy(alpha = 0.05f))
                             .clickable { ambition = a }
-                            .padding(vertical = 9.dp),
+                            .padding(vertical = CdsSpace.sm),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             a.label,
-                            fontSize = 13.sp,
+                            fontSize = CdsType.body,
                             color = if (ambition == a) Color.White else InkMid,
                             fontWeight = if (ambition == a) FontWeight.Medium else FontWeight.Normal,
                         )
@@ -491,7 +494,7 @@ private fun ProfileDialog(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             PickRow(
                 label = if (acceptMath) "接受考数学" else "不考数学",
@@ -499,20 +502,20 @@ private fun ProfileDialog(
                 onClick = { acceptMath = !acceptMath },
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    "取消", fontSize = 13.sp, color = InkMid,
+                    "取消", fontSize = CdsType.body, color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { onDismiss() }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(BrandGreen)
                         .clickable {
                             onConfirm(
@@ -525,9 +528,9 @@ private fun ProfileDialog(
                                 )
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 9.dp),
+                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
                 ) {
-                    Text("应用", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
+                    Text("应用", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -539,15 +542,15 @@ private fun PickRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (selected) BrandGreen.copy(alpha = 0.10f) else InkDark.copy(alpha = 0.04f))
             .clickable { onClick() }
-            .padding(horizontal = 13.dp, vertical = 10.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = if (selected) BrandGreen else InkDark,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
@@ -556,7 +559,7 @@ private fun PickRow(label: String, selected: Boolean, onClick: () -> Unit) {
             Box(
                 Modifier
                     .size(7.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(CdsRadius.sm))
                     .background(BrandGreen)
             )
         }
@@ -566,20 +569,20 @@ private fun PickRow(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun LabeledField(label: String, value: String, placeholder: String, onChange: (String) -> Unit) {
     Column {
-        Text(label, fontSize = 12.sp, color = InkMid)
-        Spacer(Modifier.height(5.dp))
+        Text(label, fontSize = CdsType.bodySm, color = InkMid)
+        Spacer(Modifier.height(CdsSpace.xs))
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(InkDark.copy(alpha = 0.04f))
-                .padding(horizontal = 13.dp, vertical = 11.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         ) {
             StudyTextField(
                 value = value,
                 onValueChange = onChange,
                 placeholder = placeholder,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
             )
         }
     }

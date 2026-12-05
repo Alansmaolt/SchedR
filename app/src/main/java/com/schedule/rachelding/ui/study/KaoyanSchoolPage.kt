@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -85,10 +88,10 @@ internal fun KaoyanSchoolPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -97,17 +100,17 @@ internal fun KaoyanSchoolPage(
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
             )
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             StudyTextField(
                 value = keyword,
                 onValueChange = { keyword = it },
                 placeholder = "院校 / 专业 / 地区，如「北京」「计算机」",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // ── 筛选 + 结果数
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,12 +121,12 @@ internal fun KaoyanSchoolPage(
             Spacer(Modifier.weight(1f))
             Text(
                 if (loading) "检索中…" else "${results.size} 个招生方向",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // ── 结果列表
         //
@@ -134,7 +137,7 @@ internal fun KaoyanSchoolPage(
         // 结果已截断到 200 条，用普通 Column 铺开、由外层统一滚动即可。
         Column(
             Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             results.take(200).forEach { item ->
                 OfferingCard(item)
@@ -148,14 +151,14 @@ internal fun KaoyanSchoolPage(
 private fun FilterChip(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (on) BrandGreen else CardWhite)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
             color = if (on) Color.White else InkMid,
         )
@@ -168,49 +171,49 @@ private fun OfferingCard(o: Offering) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-            .padding(14.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+            .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 o.school,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
                 modifier = Modifier.weight(1f),
             )
             if (o.region.isNotBlank()) {
-                Text(o.region, fontSize = 11.sp, color = InkGray)
+                Text(o.region, fontSize = CdsType.caption, color = InkGray)
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
 
         Text(
             "${o.majorCode} ${o.majorName}" + if (o.degreeType.isNotBlank()) " · ${o.degreeType}" else "",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             color = InkMid,
         )
 
         if (o.college.isNotBlank()) {
-            Spacer(Modifier.height(3.dp))
-            Text(o.college, fontSize = 11.sp, color = InkGray)
+            Spacer(Modifier.height(CdsSpace.hairline))
+            Text(o.college, fontSize = CdsType.caption, color = InkGray)
         }
 
         if (o.enrollment.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .background(BrandGreenSoft)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 ) {
                     Text(
                         "2026 拟招 ${o.enrollment} 人",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         color = BrandGreen,
                         fontWeight = FontWeight.Medium,
                     )
@@ -243,10 +246,10 @@ internal fun KaoyanSchoolListPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -255,17 +258,17 @@ internal fun KaoyanSchoolListPage(
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
             )
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             StudyTextField(
                 value = keyword,
                 onValueChange = { keyword = it },
                 placeholder = "院校名或省份",
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip("只看双一流", onlyDoubleFirst) {
@@ -273,38 +276,38 @@ internal fun KaoyanSchoolListPage(
                 onlyDoubleFirst = !onlyDoubleFirst
             }
             Spacer(Modifier.weight(1f))
-            Text("${rows.size} 所", fontSize = 11.sp, color = InkGray)
+            Text("${rows.size} 所", fontSize = CdsType.caption, color = InkGray)
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         Column(
             Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             rows.take(300).forEach { s ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(CardWhite)
-                        .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(12.dp))
-                        .padding(14.dp),
+                        .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
+                        .padding(CdsSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(s.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = InkDark)
-                        Spacer(Modifier.height(3.dp))
+                        Text(s.name, fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = InkDark)
+                        Spacer(Modifier.height(CdsSpace.hairline))
                         Text(
                             buildList {
                                 if (s.region.isNotBlank()) add(s.region)
                                 if (s.department.isNotBlank()) add(s.department)
                             }.joinToString(" · "),
-                            fontSize = 11.sp,
+                            fontSize = CdsType.caption,
                             color = InkGray,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                         if (s.selfMarking) TagBadge("自划线", Color(0xFFD14343))
                         if (s.doubleFirstClass) TagBadge("双一流", BrandGreen)
                     }
@@ -319,10 +322,10 @@ internal fun KaoyanSchoolListPage(
 private fun TagBadge(text: String, color: Color) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(CdsRadius.lg))
             .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
     ) {
-        Text(text, fontSize = 10.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = CdsType.caption, color = color, fontWeight = FontWeight.Medium)
     }
 }

@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -99,7 +102,7 @@ internal fun HomeCalendarScreen(
         ) {
             Text(
                 "${shown.year} 年 ${shown.monthValue} 月",
-                fontSize = 20.sp,
+                fontSize = CdsType.display,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
@@ -109,17 +112,17 @@ internal fun HomeCalendarScreen(
             if (shown != base) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(BrandGreen)
                         .clickable {
                             haptic()
                             scope.launch { pagerState.animateScrollToPage(range) }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 ) {
                     Text(
                         "回到本月",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = Color.White,
                     )
@@ -127,14 +130,14 @@ internal fun HomeCalendarScreen(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "夜班（20:00 才上班）和休息日能来接 · 长按日期可改",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         // ── 星期表头
         Row(Modifier.fillMaxWidth()) {
@@ -142,14 +145,14 @@ internal fun HomeCalendarScreen(
                 Text(
                     w,
                     modifier = Modifier.weight(1f),
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                     textAlign = TextAlign.Center,
                 )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // ── 月份分页
         HorizontalPager(
@@ -169,7 +172,7 @@ internal fun HomeCalendarScreen(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // ── 图例
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +208,7 @@ private fun LegendDot(color: Color, label: String) {
                 .background(color)
         )
         Spacer(Modifier.size(5.dp))
-        Text(label, fontSize = 11.sp, color = InkGray)
+        Text(label, fontSize = CdsType.caption, color = InkGray)
     }
 }
 
@@ -232,7 +235,7 @@ private fun MonthGrid(
                         Modifier
                             .weight(1f)
                             .aspectRatio(0.86f)
-                            .padding(1.dp),
+                            .padding(CdsSpace.hairline),
                     ) {
                         if (dayNum in 1..days) {
                             val date = ym.atDay(dayNum)
@@ -275,7 +278,7 @@ private fun DayCell(
         Modifier
             .fillMaxWidth()
             .aspectRatio(0.86f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .background(if (isToday) BrandGreen.copy(alpha = 0.08f) else Color.Transparent)
             // 长按改状态；单击留给未来的「看详情」，暂时也接长按同款
             .combinedClickable(
@@ -286,19 +289,19 @@ private fun DayCell(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 5.dp),
+                .padding(top = CdsSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 "${date.dayOfMonth}",
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                 color = if (isToday) BrandGreen else InkDark,
             )
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 kind.short,
-                fontSize = 10.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 12.sp,
                 color = when (kind) {
                     // 夜班：20:00 才上班，白天在家，可以接
@@ -315,7 +318,7 @@ private fun DayCell(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 4.dp, top = 4.dp)
+                    .padding(end = CdsSpace.xs, top = CdsSpace.xs)
                     .size(5.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFD14343))
@@ -327,7 +330,7 @@ private fun DayCell(
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 4.dp, bottom = 3.dp)
+                    .padding(end = CdsSpace.xs, bottom = CdsSpace.hairline)
                     .size(10.dp)
                     .clip(CircleShape)
                     .background(BrandGreen),
@@ -363,56 +366,56 @@ private fun DayOverrideDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite)
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(20.dp))
+                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
             Text(
                 "${date.monthValue} 月 ${date.dayOfMonth} 日",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 "自动排班是「${ShiftCycle.kindOf(date).label}」，" +
                     if (autoCanPick) "可接送" else "不能接送",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 color = InkGray,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             OptionRow(
                 label = "可以接送",
                 selected = current == PickOverride.ForcePick,
                 onClick = { onPick(PickOverride.ForcePick) },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             OptionRow(
                 label = "不能接送",
                 selected = current == PickOverride.ForceNoPick,
                 onClick = { onPick(PickOverride.ForceNoPick) },
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             OptionRow(
                 label = "恢复自动",
                 selected = current == null,
                 onClick = { onPick(null) },
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(CdsSpace.lg))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
                     "关闭",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     color = InkMid,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .clickable { onDismiss() }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
                 )
             }
         }
@@ -424,17 +427,17 @@ private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(
                 if (selected) BrandGreen.copy(alpha = 0.10f) else InkDark.copy(alpha = 0.04f)
             )
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             label,
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) BrandGreen else InkDark,
             modifier = Modifier.weight(1f),

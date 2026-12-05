@@ -1,6 +1,11 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -259,7 +264,7 @@ fun StudyScreen(
             .background(appBackground())
             .statusBarsPadding(),
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
 
         SchoolHeader(
             school = school,
@@ -278,7 +283,7 @@ fun StudyScreen(
             onPickSchool = { showSchoolPicker = true },
         )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         StudyMenuBar(
             menus = menus,
@@ -287,7 +292,7 @@ fun StudyScreen(
             haptic = haptic,
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
 
         // 脏状态提示：设置里的教务地址和课表来源不是同一所。
         // 这时候同步会按设置去抓，抓回来的课表会把现有课程覆盖掉 —— 必须说清楚。
@@ -298,35 +303,35 @@ fun StudyScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x1FD8402F))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                    .padding(horizontal = CdsSpace.lg)
+                    .clip(RoundedCornerShape(CdsRadius.xl))
+                    .background(CdsRole.danger.copy(alpha = 0.12f))
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         "课表来自 ${hostOf(scheduleSourceBaseUrl)}，但「我的 → 教务系统账户」里现在填的是 " +
                             "${hostOf(settings.baseUrl)}。同步会按后者抓取，可能覆盖现有课表 —— " +
                             "只想查另一所学校的话，留在学习页切换即可，别改教务设置。",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 16.sp,
-                        color = Color(0xFFD8402F),
+                        color = CdsRole.danger,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "改回 ${hostOf(scheduleSourceBaseUrl)}",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0xFFD8402F))
+                            .background(CdsRole.danger)
                             .emilTap(onTap = { onFixScheduleBaseUrl(scheduleSourceBaseUrl) })
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
         }
 
         Column(
@@ -443,34 +448,34 @@ private fun NeedStudyAccountCard(schoolName: String, onSetup: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 28.dp),
+            .padding(horizontal = CdsSpace.lg, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             "$schoolName 还没有登录账号",
-            fontSize = 14.sp,
+            fontSize = CdsType.body,
             fontWeight = FontWeight.SemiBold,
             color = InkDark,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "学习页的账号按学校分开记，填一次以后切回来还能用。课表不受影响。",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 18.sp,
             color = InkGray,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         Text(
             "填写账号",
-            fontSize = 13.sp,
+            fontSize = CdsType.body,
             color = Color.White,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF174B8E))
+                .clip(RoundedCornerShape(CdsRadius.xl))
+                .background(CdsBrand.fill)
                 .liquidPress(pressedScale = 0.985f) { onSetup() }
-                .padding(horizontal = 18.dp, vertical = 9.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         )
     }
 }
@@ -487,7 +492,7 @@ private fun StudyCredDialog(
     var password by remember { mutableStateOf("") }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$schoolName 账号", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("$schoolName 账号", fontSize = CdsType.title, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 OutlinedTextField(
@@ -497,7 +502,7 @@ private fun StudyCredDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
@@ -506,11 +511,11 @@ private fun StudyCredDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     "只保存在本机，用于这台设备上的成绩 / 考试查询。" +
                         "密码连续输错 5 次会被学校锁定 24 小时，填之前先确认。",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
             }
@@ -536,7 +541,7 @@ private fun UnsupportedSection(title: String, schoolName: String) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 48.dp),
+            .padding(horizontal = 20.dp, vertical = CdsSpace.huge),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -545,17 +550,17 @@ private fun UnsupportedSection(title: String, schoolName: String) {
             tint = InkGray,
             modifier = Modifier.size(26.dp),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "$schoolName 暂未接入$title",
-            fontSize = 14.sp,
+            fontSize = CdsType.body,
             fontWeight = FontWeight.SemiBold,
             color = InkDark,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(CdsSpace.xs))
         Text(
             "课表、上课提醒、回家日历不受影响。\n成绩与考试要等适配金智教务后再开放。",
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             lineHeight = 18.sp,
             color = InkGray,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -620,25 +625,25 @@ private fun SchoolHeader(
             }
         }
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(CdsSpace.md))
 
         // 校名：点一下切学校（= 切教务地址），名称与英文名都跟着变
         Column(
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(CdsRadius.lg))
                 .clickable { onPickSchool() }
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
         ) {
             Text(
                 school?.name ?: "自定义学校",
-                fontSize = 20.sp,
+                fontSize = CdsType.display,
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Text(
                 school?.english.orEmpty().ifBlank { "CUSTOM SERVER" },
-                fontSize = 9.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.Medium,
                 color = InkGray,
                 letterSpacing = 0.6.sp,
@@ -666,7 +671,7 @@ private fun StudyMenuBar(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
         menus.forEachIndexed { i, menu ->
             val on = i == selected
@@ -678,7 +683,7 @@ private fun StudyMenuBar(
             Row(
                 Modifier
                     .width(88.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     // ★ 深色模式修正：原来选中态 InkDark（深色下是近白）+ 白字，
                     //   等于白底白字读不出来。改用品牌色，明暗都成立。
                     .background(if (on) BrandGreen else CardWhite)
@@ -687,14 +692,14 @@ private fun StudyMenuBar(
                         else Modifier.border(
                             0.5.dp,
                             com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                            RoundedCornerShape(12.dp),
+                            RoundedCornerShape(CdsRadius.xl),
                         )
                     )
                     .clickable {
                         haptic()
                         onSelect(i)
                     }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = CdsSpace.sm),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -713,10 +718,10 @@ private fun StudyMenuBar(
                         modifier = Modifier.size(15.dp),
                     )
                 }
-                Spacer(Modifier.width(5.dp))
+                Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     menu.label,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (on) Color.White else InkMid,
                 )
@@ -732,10 +737,10 @@ internal fun StudyCard(content: @Composable () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-            .padding(18.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(CdsSpace.lg),
     ) {
         content()
     }
@@ -748,17 +753,17 @@ internal fun CardSectionTitle(icon: ImageVector, title: String, trailing: String
         Box(
             Modifier
                 .size(30.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(InkDark.copy(alpha = 0.06f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, contentDescription = null, tint = InkMid, modifier = Modifier.size(17.dp))
         }
-        Spacer(Modifier.width(10.dp))
-        Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
         if (trailing.isNotBlank()) {
-            Spacer(Modifier.width(8.dp))
-            Text(trailing, fontSize = 11.sp, color = InkGray)
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(trailing, fontSize = CdsType.caption, color = InkGray)
         }
     }
 }
@@ -809,21 +814,21 @@ private fun SchoolPickerDialog(
                     com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
                     RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl),
                 )
-                .padding(horizontal = 14.dp, vertical = 16.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.lg),
         ) {
             Text(
                 "切换学校",
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 color = InkDark,
-                modifier = Modifier.padding(start = 6.dp),
+                modifier = Modifier.padding(start = CdsSpace.xs),
             )
             Text(
                 "校名、英文名和教务地址会一起变",
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkGray,
-                modifier = Modifier.padding(start = 6.dp, top = 3.dp, bottom = 10.dp),
+                modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.hairline, bottom = CdsSpace.sm),
             )
             SCHOOL_PRESETS.forEachIndexed { index, preset ->
                 val picked = current?.baseUrl?.trimEnd('/')
@@ -843,22 +848,22 @@ private fun SchoolPickerDialog(
                             alpha = appear.value
                             translationY = (1f - appear.value) * 6.dp.toPx()
                         }
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(if (picked) BrandGreenSoft else Color.Transparent)
                         .clickable { onPick(preset) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             preset.name,
-                            fontSize = 14.sp,
+                            fontSize = CdsType.body,
                             fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
                             color = InkDark,
                         )
                         Text(
                             preset.english.ifBlank { preset.note },
-                            fontSize = 9.sp,
+                            fontSize = CdsType.caption,
                             color = InkGray,
                             letterSpacing = 0.4.sp,
                             maxLines = 1,
@@ -875,9 +880,9 @@ private fun SchoolPickerDialog(
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("取消", fontSize = 13.sp, color = InkMid)
+                Text("取消", fontSize = CdsType.body, color = InkMid)
             }
         }
     }

@@ -3,6 +3,7 @@
 package com.schedule.rachelding.ui.seat
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace

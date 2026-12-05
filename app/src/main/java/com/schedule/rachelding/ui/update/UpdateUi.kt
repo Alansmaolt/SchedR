@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.update
 
 import android.content.Intent
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,15 +55,15 @@ fun UpdateDialog(
     AppAlertDialog(
         onDismissRequest = onLater,
         containerColor = CardWhite,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(CdsRadius.composer),
         title = {
             Column {
-                Text("发现新版本 ${info.version}", color = InkDark, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("发现新版本 ${info.version}", color = InkDark, fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold)
                 Text(
                     "当前版本 ${BuildConfig.VERSION_NAME}",
                     color = InkGray,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp),
+                    fontSize = CdsType.bodySm,
+                    modifier = Modifier.padding(top = CdsSpace.xs),
                 )
             }
         },
@@ -69,9 +72,9 @@ fun UpdateDialog(
                 if (info.notes.isNotBlank()) {
                     // Release 正文是 Markdown 原文，这里按纯文本展示：# 和小节标题原样保留，
                     // 比硬塞一个 Markdown 渲染器稳，字数也不多。
-                    Text(cleanNotes(info.notes), color = InkMid, fontSize = 13.sp, lineHeight = 20.sp)
+                    Text(cleanNotes(info.notes), color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp)
                 } else {
-                    Text("这个版本带来了一些改进与修复。", color = InkMid, fontSize = 13.sp)
+                    Text("这个版本带来了一些改进与修复。", color = InkMid, fontSize = CdsType.body)
                 }
             }
         },
@@ -80,15 +83,15 @@ fun UpdateDialog(
                 Text(
                     if (info.apkUrl != null) "去下载" else "查看发布页",
                     color = BrandGreen,
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onLater) { Text("以后再说", color = InkGray, fontSize = 13.sp) }
-                TextButton(onClick = onSkipVersion) { Text("不再提示", color = InkGray, fontSize = 13.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                TextButton(onClick = onLater) { Text("以后再说", color = InkGray, fontSize = CdsType.body) }
+                TextButton(onClick = onSkipVersion) { Text("不再提示", color = InkGray, fontSize = CdsType.body) }
             }
         },
     )
@@ -109,10 +112,10 @@ fun UpdateRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -123,7 +126,7 @@ fun UpdateRow(
                     else -> "检查更新"
                 },
                 color = if (latest != null) BrandGreen else InkDark,
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Medium,
             )
             val sub = when {
@@ -135,21 +138,21 @@ fun UpdateRow(
             Text(
                 sub,
                 color = if (hintError) InkMid else InkGray,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 3.dp),
+                fontSize = CdsType.bodySm,
+                modifier = Modifier.padding(top = CdsSpace.hairline),
             )
         }
-        Spacer(Modifier.padding(horizontal = 4.dp))
+        Spacer(Modifier.padding(horizontal = CdsSpace.xs))
         TextButton(onClick = onCheck, enabled = !checking) {
             Text(
                 if (latest != null) "更新" else "检查",
                 color = if (checking) InkGray else BrandGreen,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(CdsRadius.composer))
                     .background(if (checking) BrandGreenSoft.copy(alpha = 0.4f) else BrandGreenSoft)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
             )
         }
     }

@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -201,29 +204,29 @@ fun XuexitongWorkScreen(
                     strokeWidth = 2.4.dp,
                     color = NoticeBlue,
                 )
-                Spacer(Modifier.height(12.dp))
-                Text("正在读取作业…", fontSize = 13.sp, color = NoticeMeta)
+                Spacer(Modifier.height(CdsSpace.md))
+                Text("正在读取作业…", fontSize = CdsType.body, color = NoticeMeta)
             }
 
             error != null -> CenterHint {
-                Text("打开失败", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = NoticeInk)
-                Spacer(Modifier.height(6.dp))
+                Text("打开失败", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = NoticeInk)
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     error.orEmpty(),
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     color = NoticeMeta,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(NoticeBlue)
                         .clickable { reloadTick++ }
-                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                        .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm),
                 ) {
-                    Text("重试", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("重试", color = Color.White, fontSize = CdsType.body, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -232,7 +235,7 @@ fun XuexitongWorkScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 36.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
                 ) {
                     if (d != null) {
                         item { SummaryCard(d) }
@@ -279,10 +282,10 @@ fun XuexitongWorkScreen(
                         }
 
                         item {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(CdsSpace.hairline))
                             Text(
                                 "已按 SchedR 排版重新呈现 · 数据来自学习通",
-                                fontSize = 10.sp,
+                                fontSize = CdsType.caption,
                                 lineHeight = 14.sp,
                                 color = NoticeFaint,
                                 modifier = Modifier.fillMaxWidth(),
@@ -334,7 +337,7 @@ private fun WorkTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
@@ -343,20 +346,20 @@ private fun WorkTopBar(
                 tint = NoticeInk, modifier = Modifier.size(21.dp),
             )
         }
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = CdsSpace.xs)) {
             Text(
                 title.ifBlank { "作业详情" },
-                fontSize = 16.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 color = NoticeInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotBlank()) {
-                Spacer(Modifier.height(1.dp))
+                Spacer(Modifier.height(CdsSpace.hairline))
                 Text(
                     subtitle,
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = NoticeMeta,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -406,20 +409,20 @@ private fun SummaryCard(d: WorkDetail) {
             .clip(NoticeCardShape)
             .background(NoticeCard)
             .border(1.dp, NoticeHairline, NoticeCardShape)
-            .padding(16.dp),
+            .padding(CdsSpace.lg),
     ) {
         // 课程 + 提交状态胶囊
         Row(verticalAlignment = Alignment.CenterVertically) {
             val course = d.courseName.ifBlank { "学习通" }
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(CdsRadius.lg))
                     .background(NoticeBlueSoft)
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
             ) {
                 Text(
                     course,
-                    fontSize = 10.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.SemiBold,
                     color = NoticeBlue,
                     maxLines = 1,
@@ -434,19 +437,19 @@ private fun SummaryCard(d: WorkDetail) {
                 val fg = if (danger) NoticeDangerFg else NoticeSub
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .background(bg)
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                 ) {
-                    Text(stateText, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = fg)
+                    Text(stateText, fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = fg)
                 }
             }
         }
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             d.title,
-            fontSize = 17.sp,
+            fontSize = CdsType.titleLg,
             fontWeight = FontWeight.Bold,
             color = NoticeInk,
             lineHeight = 25.sp,
@@ -455,12 +458,12 @@ private fun SummaryCard(d: WorkDetail) {
         // 成绩条：得分是用户最关心的一个数，单独放大展示。
         // 已批改时给明确的「已批改」标记 + 分数/满分；未批改时说明状态，
         // 不显示一个容易被误读成 0 分的「—」。
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(CdsSpace.md))
         ScoreBanner(d)
 
         // 次要统计：题量与满分
         if (d.questionCount != null || d.fullScore != null) {
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Row(Modifier.fillMaxWidth()) {
                 StatCell("题量", d.questionCount?.toString() ?: "—", Modifier.weight(1f))
                 StatDivider()
@@ -480,16 +483,16 @@ private fun SummaryCard(d: WorkDetail) {
             if (d.publisher.isNotBlank() && d.publisher != d.teacher) add("发布 ${d.publisher}")
         }
         if (meta.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             // 不再在每行前面加「·」：作答时间这类信息本身就是一个完整短句，
             // 前面挂一个项目符号既多余又显得像未加载完的占位。
             meta.forEach { line ->
                 Text(
                     line,
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     lineHeight = 17.sp,
                     color = NoticeMeta,
-                    modifier = Modifier.padding(vertical = 1.dp),
+                    modifier = Modifier.padding(vertical = CdsSpace.hairline),
                 )
             }
         }
@@ -518,32 +521,32 @@ private fun ScoreBanner(d: WorkDetail) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(bg)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (hasScore) {
             Text(
                 num(d.myScore!!),
-                fontSize = 28.sp,
+                fontSize = CdsType.numLg,
                 fontWeight = FontWeight.Bold,
                 color = NoticeBlue,
             )
             if (d.fullScore != null) {
-                Spacer(Modifier.width(3.dp))
+                Spacer(Modifier.width(CdsSpace.hairline))
                 Text(
                     "/ ${num(d.fullScore)}",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = NoticeMeta,
-                    modifier = Modifier.padding(bottom = 3.dp),
+                    modifier = Modifier.padding(bottom = CdsSpace.hairline),
                 )
             }
         } else {
             Text(
                 if (reviewed) "已批改" else "未出分",
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = if (reviewed) NoticeSub else NoticeMeta,
             )
@@ -560,11 +563,11 @@ private fun ScoreBanner(d: WorkDetail) {
         }
         Box(
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(CdsRadius.lg))
                 .background(bgChip)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         ) {
-            Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = fg)
+            Text(label, fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = fg)
         }
     }
 }
@@ -577,9 +580,9 @@ private fun StatCell(
     valueColor: Color = NoticeInk,
 ) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = valueColor)
-        Spacer(Modifier.height(1.dp))
-        Text(label, fontSize = 10.sp, color = NoticeMeta)
+        Text(value, fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = valueColor)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(label, fontSize = CdsType.caption, color = NoticeMeta)
     }
 }
 
@@ -603,13 +606,13 @@ private fun InstructionCard(text: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(NoticeBlueSoft)
-            .padding(13.dp),
+            .padding(CdsSpace.md),
     ) {
-        Text("说明", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NoticeBlue)
-        Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = 12.sp, lineHeight = 18.sp, color = NoticeSub, modifier = Modifier.weight(1f))
+        Text("说明", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = NoticeBlue)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(text, fontSize = CdsType.bodySm, lineHeight = 18.sp, color = NoticeSub, modifier = Modifier.weight(1f))
     }
 }
 
@@ -636,7 +639,7 @@ private fun QuestionCard(
             .clip(NoticeCardShape)
             .background(NoticeCard)
             .border(1.dp, NoticeHairline, NoticeCardShape)
-            .padding(15.dp),
+            .padding(CdsSpace.lg),
     ) {
         // 题号 + 题型 + 分值
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -649,20 +652,20 @@ private fun QuestionCard(
             ) {
                 Text(
                     "${q.index}",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             if (q.type.isNotBlank()) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(CdsRadius.md))
                         .background(NoticeCapsule)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                 ) {
-                    Text(q.type, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NoticeSub)
+                    Text(q.type, fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = NoticeSub)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -673,19 +676,19 @@ private fun QuestionCard(
                 else -> ""
             }
             if (scoreText.isNotBlank()) {
-                Text(scoreText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = NoticeMeta)
+                Text(scoreText, fontSize = CdsType.caption, fontWeight = FontWeight.SemiBold, color = NoticeMeta)
             }
         }
 
         // 题干
         if (q.stem.isNotBlank()) {
-            Spacer(Modifier.height(9.dp))
-            Text(q.stem, fontSize = 13.sp, lineHeight = 22.sp, color = NoticeInk)
+            Spacer(Modifier.height(CdsSpace.sm))
+            Text(q.stem, fontSize = CdsType.body, lineHeight = 22.sp, color = NoticeInk)
         }
 
         // 题干图片
         if (q.stemImages.isNotEmpty()) {
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             ImageGrid(
                 urls = q.stemImages,
                 repo = repo,
@@ -696,17 +699,17 @@ private fun QuestionCard(
 
         // 选项（选择题）
         if (q.options.isNotEmpty()) {
-            Spacer(Modifier.height(9.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Spacer(Modifier.height(CdsSpace.sm))
+            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                 q.options.forEach { opt ->
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(CdsRadius.panel))
                             .background(NoticeBg)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                     ) {
-                        Text(opt, fontSize = 13.sp, lineHeight = 19.sp, color = NoticeSub)
+                        Text(opt, fontSize = CdsType.body, lineHeight = 19.sp, color = NoticeSub)
                     }
                 }
             }
@@ -715,21 +718,21 @@ private fun QuestionCard(
         // ── 作答区（只展示"我的答案"，不再做老师批改的翻页）
         val hasMine = q.myAnswer.isNotBlank() || q.myAnswerImages.isNotEmpty()
         if (hasMine) {
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(NoticeBg)
-                    .padding(12.dp),
+                    .padding(CdsSpace.md),
             ) {
-                Text("我的答案", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NoticeMeta)
+                Text("我的答案", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = NoticeMeta)
                 if (q.myAnswer.isNotBlank()) {
-                    Spacer(Modifier.height(5.dp))
-                    Text(q.myAnswer, fontSize = 13.sp, lineHeight = 20.sp, color = NoticeInk)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(q.myAnswer, fontSize = CdsType.body, lineHeight = 20.sp, color = NoticeInk)
                 }
                 if (q.myAnswerImages.isNotEmpty()) {
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                     ImageGrid(
                         urls = q.myAnswerImages,
                         repo = repo,
@@ -740,20 +743,20 @@ private fun QuestionCard(
             }
         } else {
             // 未作答：不能只留一片空白。给明确的空状态 + 去作答入口
-            Spacer(Modifier.height(11.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(NoticeBg)
-                    .padding(14.dp),
+                    .padding(CdsSpace.md),
             ) {
-                Text("我的答案", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NoticeMeta)
-                Spacer(Modifier.height(7.dp))
+                Text("我的答案", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = NoticeMeta)
+                Spacer(Modifier.height(CdsSpace.sm))
                 Text(
                     // 已提交但本题空着 → 不是「等你去写」，是「交卷时这题空着」
                     if (submittedAlready) "本题未作答（已交卷）" else "还没有作答",
-                    fontSize = 13.sp,
+                    fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
                     color = NoticeMeta,
                 )
@@ -761,28 +764,28 @@ private fun QuestionCard(
                 // 去作答按钮：学习通 dowork 页要服务端签名，只能在 App 内 WebView 里交。
                 // 点完返回会自动刷新本题状态，不用手动点右上角的刷新。
                 if (showAnswerButton && onAnswer != null) {
-                    Spacer(Modifier.height(11.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(NoticeBlue)
                             .clickable { onAnswer() }
-                            .padding(horizontal = 20.dp, vertical = 9.dp),
+                            .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             if (submittedAlready) "补充作答" else "去作答",
-                            fontSize = 13.sp,
+                            fontSize = CdsType.body,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White,
                         )
-                        Spacer(Modifier.width(5.dp))
+                        Spacer(Modifier.width(CdsSpace.xs))
                         Icon(
                             Icons.Outlined.Edit, null,
                             tint = Color.White, modifier = Modifier.size(14.dp),
                         )
                     }
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
                     Text(
                         // 分两种说法：抽到了作答页就是直连作答，
                         // 没抽到就是先进详情页再由学习通跳转 —— 别写成同一句，
@@ -791,7 +794,7 @@ private fun QuestionCard(
                             "在 App 内直接打开学习通作答页提交，返回后自动同步状态。"
                         else
                             "在 App 内打开学习通作答页（先落到作业详情，再由学习通跳转），提交后返回自动同步状态。",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 17.sp,
                         color = NoticeFaint,
                     )
@@ -801,27 +804,27 @@ private fun QuestionCard(
             // 未作答但已有参考答案时，仍然展示（便于复习）
             val hasStd = q.standardAnswer.isNotBlank() || q.standardAnswerImages.isNotEmpty()
             if (hasStd) {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 AnswerBlock("参考答案", q.standardAnswer, q.standardAnswerImages, repo, NoticeBlueSoft, NoticeBlue)
             }
         }
 
         // 附件
         if (q.attachments.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             q.attachments.forEach { name ->
                 Row(
-                    Modifier.padding(vertical = 2.dp),
+                    Modifier.padding(vertical = CdsSpace.hairline),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         Icons.Outlined.AttachFile, null,
                         tint = NoticeMeta, modifier = Modifier.size(13.dp),
                     )
-                    Spacer(Modifier.width(5.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         name,
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = NoticeMeta,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -873,8 +876,8 @@ private fun ImageGrid(
         } else {
             // 多张：一行两张，保持大尺寸
             urls.chunked(2).forEachIndexed { rowIndex, row ->
-                if (rowIndex > 0) Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (rowIndex > 0) Spacer(Modifier.height(CdsSpace.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     row.forEach { url ->
                         BigImageCell(
                             url = url,
@@ -890,12 +893,12 @@ private fun ImageGrid(
             }
         }
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
 
         // 分享这组图片：App 语义色，不用硬编码深色
         Row(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(NoticeBlueSoft)
                 .clickable(enabled = allReady) {
                     // 把**这一组全部图片**都发出去，而不是只发第一张。
@@ -906,7 +909,7 @@ private fun ImageGrid(
                         WorkImageShare.shareGroupAsync(ctx, bytesList, shareNamePrefix)
                     }
                 }
-                .padding(horizontal = 13.dp, vertical = 7.dp),
+                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -914,14 +917,14 @@ private fun ImageGrid(
                 tint = if (allReady) NoticeBlue else NoticeFaint,
                 modifier = Modifier.size(13.dp),
             )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(CdsSpace.xs))
             Text(
                 if (allReady) {
                     if (urls.size == 1) "分享这张图片" else "分享这组图片（${urls.size}张）"
                 } else {
                     "加载中 ${readyCount}/${urls.size}…"
                 },
-                fontSize = 11.sp,
+                fontSize = CdsType.caption,
                 fontWeight = FontWeight.Medium,
                 color = if (allReady) NoticeBlue else NoticeFaint,
             )
@@ -976,7 +979,7 @@ private fun BigImageCell(
         // 有图时不强制固定比例 —— 竖版作业照片若套 0.75 比例会被裁掉大半。
         // 只有加载中/失败时才用 aspect 占位，保持列表高度稳定。
         (if (bmp != null) modifier.fillMaxWidth() else modifier.fillMaxWidth().aspectRatio(aspect))
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(NoticeBg)
             .clickable(enabled = bmp != null, onClick = onOpen),
     ) {
@@ -992,7 +995,7 @@ private fun BigImageCell(
             )
 
             failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("图片加载失败", fontSize = 11.sp, color = NoticeFaint)
+                Text("图片加载失败", fontSize = CdsType.caption, color = NoticeFaint)
             }
 
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1099,15 +1102,15 @@ private fun FullImagePreview(
             if (urls.size > 1) {
                 Text(
                     "${pagerState.currentPage + 1} / ${urls.size}",
-                    fontSize = 12.sp,
+                    fontSize = CdsType.bodySm,
                     fontWeight = FontWeight.Medium,
                     color = androidx.compose.ui.graphics.Color(0xCCFFFFFF),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 54.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.panel))
                         .background(androidx.compose.ui.graphics.Color(0x66000000))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }
         }
@@ -1282,17 +1285,17 @@ private fun AnswerBlock(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(bg)
-            .padding(12.dp),
+            .padding(CdsSpace.md),
     ) {
-        Text(title, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accent)
+        Text(title, fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = accent)
         if (text.isNotBlank()) {
-            Spacer(Modifier.height(5.dp))
-            Text(text, fontSize = 13.sp, lineHeight = 20.sp, color = NoticeSub)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(text, fontSize = CdsType.body, lineHeight = 20.sp, color = NoticeSub)
         }
         if (images.isNotEmpty()) {
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
             ImageGrid(
                 urls = images,
                 repo = repo,
@@ -1319,7 +1322,7 @@ private fun LockedCard(notice: String, onOpenWeb: (String) -> Unit, url: String)
             .clip(NoticeCardShape)
             .background(NoticeCard)
             .border(1.dp, NoticeHairline, NoticeCardShape)
-            .padding(18.dp),
+            .padding(CdsSpace.lg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -1329,40 +1332,40 @@ private fun LockedCard(notice: String, onOpenWeb: (String) -> Unit, url: String)
                     .background(NoticeDangerBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("!", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = NoticeDangerFg)
+                Text("!", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = NoticeDangerFg)
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 "题目不可用",
-                fontSize = 15.sp,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
                 color = NoticeInk,
             )
         }
 
-        Spacer(Modifier.height(11.dp))
-        Text(notice, fontSize = 13.sp, lineHeight = 20.sp, color = NoticeSub)
+        Spacer(Modifier.height(CdsSpace.md))
+        Text(notice, fontSize = CdsType.body, lineHeight = 20.sp, color = NoticeSub)
 
-        Spacer(Modifier.height(9.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "常见原因：作业已过截止时间，学习通不再下发题目内容。",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             lineHeight = 17.sp,
             color = NoticeMeta,
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(CdsSpace.lg))
         Row(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(NoticeBlueSoft)
                 .clickable { onOpenWeb(url) }
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "仍要查看网页原页",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 fontWeight = FontWeight.Medium,
                 color = NoticeBlue,
             )
@@ -1380,10 +1383,10 @@ private fun PlainTextCard(text: String) {
             .clip(NoticeCardShape)
             .background(NoticeCard)
             .border(1.dp, NoticeHairline, NoticeCardShape)
-            .padding(15.dp),
+            .padding(CdsSpace.lg),
     ) {
-        Text("正文", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NoticeMeta)
-        Spacer(Modifier.height(7.dp))
-        Text(text, fontSize = 13.sp, lineHeight = 21.sp, color = NoticeInk)
+        Text("正文", fontSize = CdsType.caption, fontWeight = FontWeight.Bold, color = NoticeMeta)
+        Spacer(Modifier.height(CdsSpace.sm))
+        Text(text, fontSize = CdsType.body, lineHeight = 21.sp, color = NoticeInk)
     }
 }

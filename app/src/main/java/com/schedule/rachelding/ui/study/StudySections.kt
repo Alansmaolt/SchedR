@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -353,15 +356,15 @@ internal fun ScoreSection(
             }
 
             if (fetchedAt > 0L) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(CdsSpace.xs))
                 Text(
                     "更新于 ${formatTime(fetchedAt)}",
-                    fontSize = 11.sp,
+                    fontSize = CdsType.caption,
                     color = InkGray,
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             /*
              * 后台保持登录（现在真的会轮询成绩了）。
@@ -373,9 +376,9 @@ internal fun ScoreSection(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (IsDark) Color(0xFF1D1D22) else Color(0xFFF4F6F9))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // ── 设置按钮：轮询的全部设置与日志都在里面 ──
@@ -399,16 +402,16 @@ internal fun ScoreSection(
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
 
                 Column(Modifier.weight(1f)) {
                     Text(
                         "后台保持登录",
-                        fontSize = 12.sp,
+                        fontSize = CdsType.bodySm,
                         fontWeight = FontWeight.Medium,
                         color = InkDark,
                     )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         // 现在轮询是真的会跑的：每小时探活 + 抓成绩，
                         // 有新增就发通知。但教务 session 仍是固定 1 小时
@@ -417,12 +420,12 @@ internal fun ScoreSection(
                             "已开启：每小时检查新成绩，有更新会通知你"
                         else
                             "开启后每小时检查一次新成绩，发布时通知你",
-                        fontSize = 10.sp,
+                        fontSize = CdsType.caption,
                         lineHeight = 14.sp,
                         color = InkGray,
                     )
                 }
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CdsSpace.sm))
                 androidx.compose.material3.Switch(
                     checked = heartbeatServiceOn,
                     onCheckedChange = {
@@ -433,7 +436,7 @@ internal fun ScoreSection(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             when {
                 loader.loading -> LoadingRow("正在读取教务系统…")
@@ -460,7 +463,7 @@ internal fun ScoreSection(
                         Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                     ) {
                         grouped.forEach { (term, rows) ->
                             TermChip(
@@ -474,20 +477,20 @@ internal fun ScoreSection(
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(CdsSpace.md))
 
                     // 概览只统计当前选中的学期，否则数字和下面的列表对不上
                     ScoreOverview(scoreStatsOf(activeRows))
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "${termLabel(activeTerm)} · ${activeRows.size} 门",
-                        fontSize = 11.sp,
+                        fontSize = CdsType.caption,
                         color = InkGray,
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(CdsSpace.sm))
 
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(CdsSpace.xs))
                     activeRows.forEachIndexed { index, item ->
                         if (index > 0) {
                             Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
@@ -502,7 +505,7 @@ internal fun ScoreSection(
                             haptic()
                             loader.start(fetch = fetch, onItems = apply)
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(CdsSpace.md))
                     }
                     HintBlock(
                         title = if (loader.loadedOnce) "暂无成绩" else "读取成绩",
@@ -609,11 +612,11 @@ internal fun ExamSection(
             }
 
             if (fetchedAt > 0L) {
-                Spacer(Modifier.height(6.dp))
-                Text("更新于 ${formatTime(fetchedAt)}", fontSize = 11.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.xs))
+                Text("更新于 ${formatTime(fetchedAt)}", fontSize = CdsType.caption, color = InkGray)
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(CdsSpace.md))
 
             when {
                 loader.loading -> LoadingRow("正在读取教务系统…")
@@ -633,7 +636,7 @@ internal fun ExamSection(
                             haptic()
                             loader.start(fetch = fetch, onItems = apply)
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(CdsSpace.md))
                     }
                     HintBlock(
                         title = if (loader.loadedOnce) "暂无考试安排" else "读取考试安排",
@@ -695,14 +698,14 @@ private fun IconAction(
 ) {
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(CdsRadius.panel))
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = label, tint = InkMid, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 12.sp, color = InkMid)
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text(label, fontSize = CdsType.bodySm, color = InkMid)
     }
 }
 
@@ -741,14 +744,14 @@ private fun termLabel(term: String): String {
 private fun TermChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(CdsRadius.xl))
             .background(if (selected) BrandGreen else CardWhite)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
         Text(
             label,
-            fontSize = 12.sp,
+            fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) Color.White else InkMid,
         )
@@ -782,10 +785,10 @@ private fun ScoreOverview(stats: ScoreStats) {
         )
     }
     if (stats.unknownCount > 0) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(CdsSpace.sm))
         Text(
             "另有 ${stats.unknownCount} 门为等级制或缓考，未计入均分",
-            fontSize = 11.sp,
+            fontSize = CdsType.caption,
             color = InkGray,
         )
     }
@@ -796,13 +799,13 @@ private fun OverviewCell(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             value,
-            fontSize = 20.sp,
+            fontSize = CdsType.display,
             fontWeight = FontWeight.Bold,
             color = InkDark,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 11.sp, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.hairline))
+        Text(label, fontSize = CdsType.caption, color = InkGray)
     }
 }
 
@@ -814,21 +817,21 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(width = 3.dp, height = 34.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .clip(RoundedCornerShape(CdsRadius.xs))
                 .background(levelColor(level))
         )
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(CdsSpace.md))
 
         Column(Modifier.weight(1f)) {
             Text(
                 item.course,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
                 maxLines = 2,
@@ -840,22 +843,22 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
                 if (item.teacher.isNotBlank()) add(item.teacher)
             }.joinToString(" · ")
             if (meta.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(meta, fontSize = 11.sp, color = InkGray, maxLines = 1)
+                Spacer(Modifier.height(CdsSpace.hairline))
+                Text(meta, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
             }
         }
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(CdsSpace.md))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 item.score.ifBlank { "—" },
-                fontSize = 17.sp,
+                fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
                 color = if (level == ScoreLevel.Fail) Color(0xFFD14343) else InkDark,
             )
             if (level != ScoreLevel.Unknown) {
-                Spacer(Modifier.height(2.dp))
-                Text(level.label, fontSize = 10.sp, color = levelColor(level))
+                Spacer(Modifier.height(CdsSpace.hairline))
+                Text(level.label, fontSize = CdsType.caption, color = levelColor(level))
             }
         }
     }
@@ -879,12 +882,12 @@ private fun ExamRow(item: UrpRepository.ExamItem) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 item.course,
-                fontSize = 13.sp,
+                fontSize = CdsType.body,
                 fontWeight = FontWeight.Medium,
                 color = InkDark,
                 maxLines = 2,
@@ -895,8 +898,8 @@ private fun ExamRow(item: UrpRepository.ExamItem) {
                 if (item.seat.isNotBlank()) add("${item.seat} 号")
             }.joinToString(" ")
             if (placeText.isNotBlank()) {
-                Spacer(Modifier.width(10.dp))
-                Text(placeText, fontSize = 12.sp, color = InkMid, maxLines = 1)
+                Spacer(Modifier.width(CdsSpace.sm))
+                Text(placeText, fontSize = CdsType.bodySm, color = InkMid, maxLines = 1)
             }
         }
         val sub = buildList {
@@ -904,8 +907,8 @@ private fun ExamRow(item: UrpRepository.ExamItem) {
             if (item.name.isNotBlank()) add(item.name)
         }.joinToString(" · ")
         if (sub.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(sub, fontSize = 11.sp, color = InkGray, maxLines = 2)
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(sub, fontSize = CdsType.caption, color = InkGray, maxLines = 2)
         }
     }
 }
@@ -915,7 +918,7 @@ private fun LoadingRow(text: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 18.dp),
+            .padding(vertical = CdsSpace.lg),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -924,8 +927,8 @@ private fun LoadingRow(text: String) {
             strokeWidth = 2.dp,
             color = BrandGreen,
         )
-        Spacer(Modifier.width(10.dp))
-        Text(text, fontSize = 12.sp, color = InkMid)
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(text, fontSize = CdsType.bodySm, color = InkMid)
     }
 }
 
@@ -939,20 +942,20 @@ private fun HintBlock(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(vertical = CdsSpace.sm)
     ) {
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = InkDark)
-        Spacer(Modifier.height(6.dp))
-        Text(desc, fontSize = 12.sp, lineHeight = 19.sp, color = InkMid)
-        Spacer(Modifier.height(12.dp))
+        Text(title, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text(desc, fontSize = CdsType.bodySm, lineHeight = 19.sp, color = InkMid)
+        Spacer(Modifier.height(CdsSpace.md))
         Row(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(BrandGreen)
                 .clickable { onAction() }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         ) {
-            Text(action, fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(action, fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium)
         }
     }
 }

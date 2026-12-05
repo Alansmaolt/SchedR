@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,17 +111,17 @@ internal fun CetCountdownCard(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(CdsRadius.xxl))
             .background(CardWhite)
-            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(18.dp))
-            .padding(18.dp),
+            .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
+            .padding(CdsSpace.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 左侧品牌色块图标
         Box(
             Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(BrandGreenSoft),
             contentAlignment = Alignment.Center,
         ) {
@@ -130,15 +133,15 @@ internal fun CetCountdownCard(
             )
         }
 
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(CdsSpace.md))
 
         Column(Modifier.weight(1f)) {
             Text(
                 "距离六级考试",
-                fontSize = 12.sp,
+                fontSize = CdsType.bodySm,
                 color = InkMid,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(CdsSpace.hairline))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     headline,
@@ -147,18 +150,18 @@ internal fun CetCountdownCard(
                     color = InkDark,
                 )
                 if (days > 0) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         "天",
-                        fontSize = 13.sp,
+                        fontSize = CdsType.body,
                         color = InkMid,
-                        modifier = Modifier.padding(bottom = 5.dp),
+                        modifier = Modifier.padding(bottom = CdsSpace.xs),
                     )
                 }
             }
             if (sub.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(sub, fontSize = 11.sp, color = InkGray)
+                Spacer(Modifier.height(CdsSpace.hairline))
+                Text(sub, fontSize = CdsType.caption, color = InkGray)
             }
         }
 
@@ -167,11 +170,11 @@ internal fun CetCountdownCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     "${(days + 6) / 7}",
-                    fontSize = 17.sp,
+                    fontSize = CdsType.titleLg,
                     fontWeight = FontWeight.SemiBold,
                     color = InkDark,
                 )
-                Text("周", fontSize = 10.sp, color = InkGray)
+                Text("周", fontSize = CdsType.caption, color = InkGray)
             }
         }
     }

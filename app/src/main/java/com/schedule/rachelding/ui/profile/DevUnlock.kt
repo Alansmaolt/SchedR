@@ -1,6 +1,9 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.layout.Column
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,9 +44,9 @@ internal fun DevUnlockDialog(onDismiss: () -> Unit) {
             Column {
                 Text(
                     "输入口令后可在「高级设置」里打开隐藏功能（例如「回家」日历）。",
-                    fontSize = 12.sp, color = InkMid, lineHeight = 18.sp,
+                    fontSize = CdsType.bodySm, color = InkMid, lineHeight = 18.sp,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 OutlinedTextField(
                     value = pwd,
                     onValueChange = { pwd = it; error = false },
@@ -53,8 +56,8 @@ internal fun DevUnlockDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (error) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("口令不对", fontSize = 11.sp, color = Color(0xFFD2483F))
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text("口令不对", fontSize = CdsType.caption, color = CdsRole.danger)
                 }
             }
         },

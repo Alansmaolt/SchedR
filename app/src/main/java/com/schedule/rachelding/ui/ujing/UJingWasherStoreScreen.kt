@@ -231,7 +231,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(if (IsDark) Color(0xFF17181C) else CardWhite),
+                .background(if (IsDark) com.schedule.rachelding.ui.theme.FillSubtle else CardWhite),
         ) {
         Row(
             Modifier
@@ -421,7 +421,7 @@ private fun ProgramCard(
                                     "￥%.2f".format(opt.priceFen / 100.0),
                                     fontSize = CdsType.caption,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (on) Color.White.copy(alpha = 0.92f) else Color(0xFFD97A16),
+                                    color = if (on) Color.White.copy(alpha = 0.92f) else CdsRole.warning,
                                 )
                             }
                         }
