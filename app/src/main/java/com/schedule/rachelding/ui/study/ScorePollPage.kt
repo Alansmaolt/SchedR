@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -29,12 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -454,7 +450,7 @@ internal fun ScorePollPage(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    CdsIcons.AutoMirroredArrowBack,
                     contentDescription = "返回",
                     tint = InkDark,
                     modifier = Modifier.size(22.dp),
@@ -591,7 +587,7 @@ private fun SettingsAndLogTab(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -604,7 +600,7 @@ private fun SettingsAndLogTab(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.Settings, null,
+                CdsIcons.Settings, null,
                 tint = BrandGreen,
                 modifier = Modifier.size(16.dp),
             )
@@ -674,13 +670,13 @@ private fun PollWindowSection(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Rounded.Schedule, null,
+                CdsIcons.Schedule, null,
                 tint = BrandGreen,
                 modifier = Modifier.size(17.dp),
             )
@@ -775,7 +771,7 @@ private fun TimeField(
 private fun StatsSection(status: ScorePollStatus) {
     Column {
         InfoCard(
-            icon = Icons.Rounded.Key,
+            icon = CdsIcons.Key,
             title = "最近登录",
             value = if (status.lastLoginAt > 0L) {
                 buildString {
@@ -799,7 +795,7 @@ private fun StatsSection(status: ScorePollStatus) {
         Spacer(Modifier.height(CdsSpace.sm))
 
         InfoCard(
-            icon = Icons.Rounded.History,
+            icon = CdsIcons.History,
             title = "运行统计",
             value = buildString {
                 append("成功 ${status.successCount} 次")
@@ -814,8 +810,8 @@ private fun StatsSection(status: ScorePollStatus) {
         if (status.lastResult.isNotBlank() && status.lastMessage.isNotBlank()) {
             Spacer(Modifier.height(CdsSpace.sm))
             InfoCard(
-                icon = if (status.lastResult == "ok") Icons.Rounded.Schedule
-                       else Icons.Rounded.CloudOff,
+                icon = if (status.lastResult == "ok") CdsIcons.Schedule
+                       else CdsIcons.CloudOff,
                 title = "上次结果",
                 value = status.lastMessage,
                 accent = status.lastResult != "ok",
@@ -871,7 +867,7 @@ private fun LogSection(logText: String, onRefresh: () -> Unit, onClear: () -> Un
                 .fillMaxWidth()
                 .heightIn(min = 200.dp)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         ) {
@@ -908,7 +904,7 @@ private fun InfoCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically,
@@ -975,7 +971,7 @@ private fun TimePickerSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 40.dp)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {

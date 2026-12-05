@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.Animatable
@@ -37,17 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.EventNote
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.School
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.Icon
@@ -95,11 +85,6 @@ import com.schedule.rachelding.ui.navigation.LocalPageActive
 import com.schedule.rachelding.ui.schedule.ScheduleScreen
 import com.schedule.rachelding.data.pickup.IdentityCode
 import com.schedule.rachelding.data.pickup.PickupLauncher
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.LocalShipping
 import com.schedule.rachelding.data.local.BottomBarConfig
 import com.schedule.rachelding.data.local.TabId
 import com.schedule.rachelding.ui.theme.BarCenterVeil
@@ -153,15 +138,15 @@ private const val HOME_TAB = 1
  * 所以这里只做「查定义」，不再承担排序职责。
  */
 private val TabDefs: Map<Int, Pair<ImageVector, String>> = mapOf(
-    0 to (Icons.Rounded.CalendarMonth to "课程"),
+    0 to (CdsIcons.CalendarMonth to "课程"),
     // 日程用 Schedule（表盘 + 指针），与「课程」的 CalendarMonth（日历格子）在轮廓上
     // 区分明显；之前用的 EventNote 也是带横线的纸面，缩小到 22dp 后和日历几乎一样。
-    1 to (Icons.Rounded.Schedule to "首页"),
+    1 to (CdsIcons.Schedule to "首页"),
     // U净：校园共享设备（饮水 / 洗浴 / 吹风 / 洗衣），插在学习与我的之间
     2 to (com.schedule.rachelding.ui.ujing.UJingIcon to "U净"),
     // 「学习」承载校内学业相关入口（成绩/考试/六级/考研）
-    3 to (Icons.Rounded.School to "学习"),
-    4 to (Icons.Rounded.Person to "我的"),
+    3 to (CdsIcons.School to "学习"),
+    4 to (CdsIcons.Person to "我的"),
 )
 
 /** tab id 与 BottomBarConfig 里字符串 id 的映射（同一套语义，两处表示） */

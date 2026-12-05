@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -20,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,13 +90,13 @@ internal fun KaoyanSchoolPage(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.Search,
+                CdsIcons.Search,
                 contentDescription = null,
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
@@ -173,7 +173,7 @@ private fun OfferingCard(o: Offering) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(CdsSpace.md),
     ) {
@@ -248,13 +248,13 @@ internal fun KaoyanSchoolListPage(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.School,
+                CdsIcons.School,
                 contentDescription = null,
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
@@ -291,7 +291,7 @@ internal fun KaoyanSchoolListPage(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(CardWhite)
+                        .background(CardWhite).cdsTopHighlight()
                         .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
                         .padding(CdsSpace.md),
                     verticalAlignment = Alignment.CenterVertically,

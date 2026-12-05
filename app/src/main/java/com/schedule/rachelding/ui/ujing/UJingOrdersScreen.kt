@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -22,11 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.LocalLaundryService
-import androidx.compose.material.icons.rounded.Shower
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -90,7 +87,7 @@ internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    CdsIcons.AutoMirroredArrowBack,
                     contentDescription = "返回",
                     tint = InkDark,
                     modifier = Modifier.size(22.dp),
@@ -184,10 +181,10 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             ) {
                 Icon(
                     when (tab) {
-                        UJingTab.Water -> Icons.Rounded.WaterDrop
-                        UJingTab.Shower -> Icons.Rounded.Shower
-                        UJingTab.Dryer -> Icons.Rounded.Air
-                        UJingTab.Washer -> Icons.Rounded.LocalLaundryService
+                        UJingTab.Water -> CdsIcons.WaterDrop
+                        UJingTab.Shower -> CdsIcons.Shower
+                        UJingTab.Dryer -> CdsIcons.Air
+                        UJingTab.Washer -> CdsIcons.LocalLaundryService
                     },
                     null,
                     tint = if (on) Color.White else InkMid,
@@ -212,7 +209,7 @@ private fun OrderRow(order: UJingOrder) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -227,10 +224,10 @@ private fun OrderRow(order: UJingOrder) {
         ) {
             Icon(
                 when (order.kind) {
-                    UJingTab.Water -> Icons.Rounded.WaterDrop
-                    UJingTab.Shower -> Icons.Rounded.Shower
-                    UJingTab.Dryer -> Icons.Rounded.Air
-                    UJingTab.Washer -> Icons.Rounded.LocalLaundryService
+                    UJingTab.Water -> CdsIcons.WaterDrop
+                    UJingTab.Shower -> CdsIcons.Shower
+                    UJingTab.Dryer -> CdsIcons.Air
+                    UJingTab.Washer -> CdsIcons.LocalLaundryService
                 },
                 null,
                 tint = UJingInk,

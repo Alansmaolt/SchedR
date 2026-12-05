@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.Manifest
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -19,11 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -97,7 +93,7 @@ internal fun XuexitongLogin(
             trailingIcon = {
                 IconButton(onClick = { showPassword = !showPassword }) {
                     Icon(
-                        if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        if (showPassword) CdsIcons.VisibilityOff else CdsIcons.Visibility,
                         if (showPassword) "隐藏密码" else "显示密码",
                         tint = InkGray,
                     )
@@ -158,7 +154,7 @@ internal fun XuexitongAccountPage(state: XuexitongUiState, model: XuexitongViewM
             SettingsValue("最近抓取", NoticeFormat.fetchAge(state.lastFetchAt))
             SettingsItem(
                 "立即刷新",
-                Icons.Rounded.Refresh,
+                CdsIcons.Refresh,
                 value = if (state.busy) "抓取中" else null,
                 enabled = !state.busy,
             ) { model.refresh() }
@@ -166,7 +162,7 @@ internal fun XuexitongAccountPage(state: XuexitongUiState, model: XuexitongViewM
         SettingsSection("通知") {
             SettingsSwitchItem(
                 title = "后台通知",
-                icon = Icons.Rounded.Notifications,
+                icon = CdsIcons.Notifications,
                 subtitle = "每 ${com.schedule.rachelding.data.xuexitong.XuexitongNoticeScheduler.PERIOD_MINUTES} 分钟检查新通知",
                 checked = state.notifyEnabled,
                 onChange = model::setNotifyEnabled,
@@ -176,7 +172,7 @@ internal fun XuexitongAccountPage(state: XuexitongUiState, model: XuexitongViewM
         SettingsSection(danger = true) {
             SettingsItem(
                 "退出学习通账户",
-                Icons.AutoMirrored.Rounded.Logout,
+                CdsIcons.AutoMirroredLogout,
                 enabled = !state.busy,
                 danger = true,
             ) { model.logout() }

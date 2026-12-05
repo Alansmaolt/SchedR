@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -134,7 +135,7 @@ fun FreeTimeDialog(
             Modifier
                 .fillMaxWidth(0.94f)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

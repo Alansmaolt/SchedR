@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -23,8 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -82,7 +82,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                 .fillMaxWidth(0.9f)
                 .wrapContentHeight()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
@@ -195,7 +195,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                         .padding(CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+                    Icon(CdsIcons.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(CdsSpace.xs))
                     Text(msg, fontSize = CdsType.caption, color = InkDark)
                 }
@@ -365,12 +365,12 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
                 .fillMaxWidth(0.88f)
                 .wrapContentHeight()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Air, null, tint = UJingInk, modifier = Modifier.size(17.dp))
+                Icon(CdsIcons.Air, null, tint = UJingInk, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     "${unit?.name ?: "吹风机"} · 选择时长",

@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -28,8 +30,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -135,7 +135,7 @@ internal fun CaptchaDialog(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.xl),
         ) {
@@ -148,7 +148,7 @@ internal fun CaptchaDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Lock,
+                    CdsIcons.Lock,
                     contentDescription = null,
                     tint = BrandGreen,
                     modifier = Modifier.size(22.dp),
@@ -212,7 +212,7 @@ internal fun CaptchaDialog(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Rounded.Refresh,
+                            CdsIcons.Refresh,
                             contentDescription = "换一张",
                             tint = InkMid,
                             modifier = Modifier.size(15.dp),

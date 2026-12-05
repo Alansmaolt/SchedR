@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.login
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -23,8 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +80,7 @@ fun FetchProgressScreen(
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.xl)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -94,7 +94,7 @@ fun FetchProgressScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.ErrorOutline,
+                        CdsIcons.ErrorOutline,
                         contentDescription = null,
                         tint = CdsPalette.loginFetchProgressSFgRed,
                         modifier = Modifier.size(30.dp),
@@ -112,7 +112,7 @@ fun FetchProgressScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.CloudDownload,
+                        CdsIcons.CloudDownload,
                         contentDescription = null,
                         tint = BrandGreen,
                         modifier = Modifier.size(28.dp),

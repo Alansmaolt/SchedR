@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.seat
 
 import androidx.compose.animation.core.LinearEasing
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -30,8 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -101,7 +101,7 @@ fun MyReservePage(
                     .emilTap(onTap = onBack),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text(
@@ -130,7 +130,7 @@ fun MyReservePage(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Refresh,
+                    CdsIcons.Refresh,
                     "刷新",
                     tint = if (busy) BrandGreen else InkGray,
                     modifier = Modifier
@@ -202,7 +202,7 @@ private fun ReserveCard(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
             .padding(CdsSpace.md),
     ) {

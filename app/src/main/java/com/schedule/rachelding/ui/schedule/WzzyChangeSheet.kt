@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,7 +63,7 @@ fun WzzyChangeChip(count: Int, loading: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .clip(RoundedCornerShape(CdsRadius.panel))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .liquidPress(pressedScale = 0.985f) { onClick() }
             .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -159,7 +160,7 @@ fun WzzyChangeSheet(
                     .clip(RoundedCornerShape(CdsRadius.panel))
                     .liquidPress(pressedScale = 0.985f) { onRefresh() },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(17.dp)) }
+            ) { Icon(CdsIcons.Refresh, "刷新", tint = InkMid, modifier = Modifier.size(17.dp)) }
         }
 
         if (sorted.isEmpty()) {
@@ -210,7 +211,7 @@ private fun ChangeRow(
             .fillMaxWidth()
             .graphicsLayer { alpha = if (read) 0.55f else 1f }
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,7 +316,7 @@ private fun ReadChipButton(onClick: () -> Unit) {
         softWrap = false,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(1.dp, Hairline, RoundedCornerShape(50))
             .liquidPress(pressedScale = 0.94f, onClick = onClick)
             .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),

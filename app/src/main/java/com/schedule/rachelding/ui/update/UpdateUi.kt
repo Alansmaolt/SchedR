@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.update
 
 import android.content.Intent
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -113,7 +114,7 @@ fun UpdateRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.login
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -30,10 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -128,7 +126,7 @@ fun LoginScreen(viewModel: MainViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.CalendarMonth,
+                    CdsIcons.CalendarMonth,
                     contentDescription = null,
                     tint = BrandGreen,
                     modifier = Modifier.size(30.dp),
@@ -187,7 +185,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.composer))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
             .padding(20.dp)
     ) {
@@ -222,7 +220,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 Icon(
-                    if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    if (showPassword) CdsIcons.VisibilityOff else CdsIcons.Visibility,
                     contentDescription = "显示/隐藏密码",
                     tint = InkGray,
                     modifier = Modifier
@@ -388,7 +386,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
                         translationY = (1f - p) * 10.dp.toPx()
                     }
                     .clip(RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl))
-                    .background(CardWhite)
+                    .background(CardWhite).cdsTopHighlight()
                     .border(
                         0.5.dp,
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
@@ -480,7 +478,7 @@ private fun SchoolField(title: String, tag: String, onClick: () -> Unit) {
                 scaleY = scale
             }
             .clip(shape)
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, shape)
             .clickable(interactionSource = interaction, indication = null) { onClick() }
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
@@ -499,7 +497,7 @@ private fun SchoolField(title: String, tag: String, onClick: () -> Unit) {
             Spacer(Modifier.width(CdsSpace.sm))
         }
         Icon(
-            Icons.Rounded.ExpandMore,
+            CdsIcons.ExpandMore,
             contentDescription = "切换学校",
             tint = InkGray,
             modifier = Modifier.size(18.dp),

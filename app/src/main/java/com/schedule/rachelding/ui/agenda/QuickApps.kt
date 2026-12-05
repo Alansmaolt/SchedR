@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.agenda
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -21,19 +22,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.EventSeat
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -373,21 +361,21 @@ private fun QuickAppCell(
 }
 
 internal fun iconOf(id: String): ImageVector = when (id) {
-    QuickAppId.TIMETABLE -> Icons.Rounded.CalendarMonth
-    QuickAppId.GRADES -> Icons.Rounded.EmojiEvents
-    QuickAppId.EXAMS -> Icons.Rounded.School
-    QuickAppId.UJING -> Icons.Rounded.WaterDrop
-    QuickAppId.CET -> Icons.Rounded.DateRange
-    QuickAppId.KAOYAN -> Icons.Rounded.TrendingUp
-    QuickAppId.BACK_HOME -> Icons.Rounded.Home
-    QuickAppId.NOTICES -> Icons.Rounded.Notifications
-    QuickAppId.FRIENDS -> Icons.Rounded.People
-    QuickAppId.POWER -> Icons.Rounded.Bolt
-    QuickAppId.SEAT -> Icons.Rounded.EventSeat
+    QuickAppId.TIMETABLE -> CdsIcons.CalendarMonth
+    QuickAppId.GRADES -> CdsIcons.EmojiEvents
+    QuickAppId.EXAMS -> CdsIcons.School
+    QuickAppId.UJING -> CdsIcons.WaterDrop
+    QuickAppId.CET -> CdsIcons.DateRange
+    QuickAppId.KAOYAN -> CdsIcons.TrendingUp
+    QuickAppId.BACK_HOME -> CdsIcons.Home
+    QuickAppId.NOTICES -> CdsIcons.Notifications
+    QuickAppId.FRIENDS -> CdsIcons.People
+    QuickAppId.POWER -> CdsIcons.Bolt
+    QuickAppId.SEAT -> CdsIcons.EventSeat
     // 取件：身份码用扫码图标，待取列表用包裹图标
-    QuickAppId.PDD_CODE, QuickAppId.TB_CODE -> Icons.Rounded.QrCodeScanner
-    QuickAppId.PDD_PENDING, QuickAppId.TB_PENDING -> Icons.Rounded.Inventory2
+    QuickAppId.PDD_CODE, QuickAppId.TB_CODE -> CdsIcons.QrCodeScanner
+    QuickAppId.PDD_PENDING, QuickAppId.TB_PENDING -> CdsIcons.Inventory2
     // 好友快捷入口：用人物图标，跟固定入口区分开
-    else -> if (QuickAppId.isFriendEntry(id)) Icons.Rounded.People
-    else Icons.Rounded.CalendarMonth
+    else -> if (QuickAppId.isFriendEntry(id)) CdsIcons.People
+    else CdsIcons.CalendarMonth
 }

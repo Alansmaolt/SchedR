@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.schedule.rachelding.ui.theme.StylePreference
 
 /**
  * 触控目标下限。
@@ -213,5 +216,24 @@ fun CdsChip(
                 maxLines = 1,
             )
         }
+    }
+}
+
+/**
+ * 质感强化：卡片顶缘一条高光。
+ *
+ * 只在「质感强化」风格下生效；其余风格返回原 Modifier，零开销。
+ * 画在内容之上、裁剪之内 —— 所以高光会顺着卡片的圆角走，不会溢出到圆角外。
+ */
+fun Modifier.cdsTopHighlight(): Modifier = this.drawWithContent {
+    drawContent()
+    if (StylePreference.texture) {
+        val y = 0.5.dp.toPx()
+        drawLine(
+            color = Color.White,
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = 1.dp.toPx(),
+        )
     }
 }

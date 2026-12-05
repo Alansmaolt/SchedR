@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.animateDpAsState
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -145,7 +145,7 @@ fun IconStylePicker(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Rounded.Check,
+                                CdsIcons.Check,
                                 contentDescription = "已选",
                                 tint = Color.White,
                                 modifier = Modifier.size(10.dp),

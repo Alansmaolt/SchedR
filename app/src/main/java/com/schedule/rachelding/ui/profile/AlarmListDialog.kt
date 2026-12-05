@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.Animatable
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -28,11 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,7 +144,7 @@ fun AlarmListDialog(
                     translationY = (1f - enter.value) * 12.dp.toPx()
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
@@ -161,7 +158,7 @@ fun AlarmListDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Alarm, null,
+                        CdsIcons.Alarm, null,
                         tint = BrandGreen, modifier = Modifier.size(16.dp),
                     )
                 }
@@ -193,7 +190,7 @@ fun AlarmListDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Close, "关闭",
+                        CdsIcons.Close, "关闭",
                         tint = InkMid, modifier = Modifier.size(17.dp),
                     )
                 }
@@ -283,7 +280,7 @@ fun AlarmListDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.Add, null,
+                        CdsIcons.Add, null,
                         tint = BrandGreen, modifier = Modifier.size(15.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.xs))
@@ -405,8 +402,8 @@ private fun AlarmRow(
         }
 
         when {
-            active -> IconBtn(Icons.Rounded.Delete, "删除", onRemove)
-            removed -> IconBtn(Icons.Rounded.Refresh, "还原", onRestore, BrandGreen)
+            active -> IconBtn(CdsIcons.Delete, "删除", onRemove)
+            removed -> IconBtn(CdsIcons.Refresh, "还原", onRestore, BrandGreen)
             else -> Spacer(Modifier.width(28.dp))
         }
     }
@@ -454,7 +451,7 @@ private fun ManualRow(
             )
             Text(dayFmt.format(at), fontSize = CdsType.caption, color = InkGray)
         }
-        IconBtn(Icons.Rounded.Delete, "删除", onRemove)
+        IconBtn(CdsIcons.Delete, "删除", onRemove)
     }
 }
 

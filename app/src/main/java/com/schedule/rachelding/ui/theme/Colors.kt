@@ -64,7 +64,7 @@ val SageBg: Color get() = if (themeDark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1
 /** 卡片 = CDS Surface 2：明 #ffffff / 暗 #1A1A19 */
 val CardWhite: Color get() = when {
     themeDark -> Color(0xFF242426)  // ux:ignore
-    StylePreference.texture -> Color(0xFFFFFFFF)  // ux:ignore
+    StylePreference.texture -> Color(0xFFF8F9FD)  // ux:ignore
     else -> Color(0xFFFBFBFD)  // ux:ignore
 }  // ux:ignore
 

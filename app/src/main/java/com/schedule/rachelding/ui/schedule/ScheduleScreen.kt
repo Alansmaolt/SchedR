@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.widget.Toast
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -42,22 +43,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Checkroom
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EventBusy
-import androidx.compose.material.icons.rounded.LocationCity
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Notes
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
@@ -412,7 +397,7 @@ fun ScheduleScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            GlassCircleButton(Icons.Rounded.Add, "添加", scheduleBackdrop) { showPlusSheet = true }
+            GlassCircleButton(CdsIcons.Add, "添加", scheduleBackdrop) { showPlusSheet = true }
         }
 
         // ---- 智能双模卡片：学习通通知 / 临近上课 ----
@@ -656,16 +641,16 @@ fun ScheduleScreen(
             Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 28.dp)) {
                 Text("更多操作", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = InkDark)
                 Spacer(Modifier.height(CdsSpace.sm))
-                PlusAction(Icons.Rounded.Checkroom, "添加课程") {
+                PlusAction(CdsIcons.Checkroom, "添加课程") {
                     showPlusSheet = false
                     arrange = buildArrangeState(null, courses, settings.termWeeks, termStart, state.week)
                 }
-                PlusAction(Icons.Rounded.Search, "搜索课程") { showPlusSheet = false; showSearch = true }
-                PlusAction(Icons.Rounded.CalendarMonth, "切换学期 / 周次") { showPlusSheet = false; showWeekSheet = true }
-                PlusAction(Icons.Rounded.Refresh, "立即刷新") { showPlusSheet = false; viewModel.refresh() }
-                PlusAction(Icons.Rounded.Today, "回到本周") { showPlusSheet = false; viewModel.jumpToday() }
+                PlusAction(CdsIcons.Search, "搜索课程") { showPlusSheet = false; showSearch = true }
+                PlusAction(CdsIcons.CalendarMonth, "切换学期 / 周次") { showPlusSheet = false; showWeekSheet = true }
+                PlusAction(CdsIcons.Refresh, "立即刷新") { showPlusSheet = false; viewModel.refresh() }
+                PlusAction(CdsIcons.Today, "回到本周") { showPlusSheet = false; viewModel.jumpToday() }
                 HorizontalDivider(color = com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline)
-                PlusAction(Icons.AutoMirrored.Rounded.Logout, "退出登录", tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
+                PlusAction(CdsIcons.AutoMirroredLogout, "退出登录", tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
                     showPlusSheet = false
                     viewModel.logout()
                 }
@@ -1160,7 +1145,7 @@ private fun CourseDetailSheet(
                 // 放在「课程笔记」旁边会让人以为只能改笔记。
                 IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
                     Icon(
-                        Icons.Rounded.Edit,
+                        CdsIcons.Edit,
                         "编辑课程信息",
                         tint = InkMid,
                         modifier = Modifier.size(18.dp),
@@ -1169,18 +1154,18 @@ private fun CourseDetailSheet(
             }
             Spacer(Modifier.height(CdsSpace.lg))
             DetailInfoRow(
-                Icons.Rounded.Schedule, "时间",
+                CdsIcons.Schedule, "时间",
                 "${DAY_NAMES[course.dayOfWeek - 1]} ${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)}（${periodSpanText(course.startPeriod, course.endPeriod)}）",
             )
             DetailInfoRow(
-                Icons.Rounded.Notes, "周次",
+                CdsIcons.Notes, "周次",
                 course.weeksText.ifBlank { course.weeks.joinToString("、") }
                     + if (course.isOneOff) "（单周 · 调课/补课）" else "",
             )
-            DetailInfoRow(Icons.Rounded.LocationOn, "地点", course.place.ifBlank { "—" })
-            DetailInfoRow(Icons.Rounded.Person, "教师", course.teacher.ifBlank { "—" })
-            DetailInfoRow(Icons.Rounded.LocationCity, "校区", course.campus.ifBlank { "—" })
-            DetailInfoRow(Icons.Rounded.School, "教学班", course.className.ifBlank { "—" })
+            DetailInfoRow(CdsIcons.LocationOn, "地点", course.place.ifBlank { "—" })
+            DetailInfoRow(CdsIcons.Person, "教师", course.teacher.ifBlank { "—" })
+            DetailInfoRow(CdsIcons.LocationCity, "校区", course.campus.ifBlank { "—" })
+            DetailInfoRow(CdsIcons.School, "教学班", course.className.ifBlank { "—" })
 
             Spacer(Modifier.height(CdsSpace.lg))
             CourseNotesSection(
@@ -1237,7 +1222,7 @@ private fun SearchSheet(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text("搜索课程 / 教师 / 教室") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = InkGray) },
+                leadingIcon = { Icon(CdsIcons.Search, null, tint = InkGray) },
                 singleLine = true,
                 shape = RoundedCornerShape(CdsRadius.xl),
                 modifier = Modifier.fillMaxWidth(),

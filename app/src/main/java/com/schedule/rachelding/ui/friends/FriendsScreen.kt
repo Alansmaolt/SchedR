@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -39,18 +41,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -224,7 +214,7 @@ fun FriendsScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.ArrowBack, "返回",
+                    CdsIcons.ArrowBack, "返回",
                     tint = InkDark, modifier = Modifier.size(20.dp),
                 )
             }
@@ -247,7 +237,7 @@ fun FriendsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Add, "添加好友",
+                        CdsIcons.Add, "添加好友",
                         tint = BrandGreen, modifier = Modifier.size(22.dp),
                     )
                 }
@@ -414,7 +404,7 @@ private fun MyCodeCard(code: String, onCopy: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, Hairline, shape)
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
     ) {
@@ -436,7 +426,7 @@ private fun MyCodeCard(code: String, onCopy: () -> Unit) {
                     .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.xs),
             ) {
                 Icon(
-                    Icons.Rounded.ContentCopy, "复制好友码",
+                    CdsIcons.ContentCopy, "复制好友码",
                     tint = InkGray, modifier = Modifier.size(16.dp),
                 )
             }
@@ -458,7 +448,7 @@ private fun EmptyFriends(onAdd: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, Hairline, shape)
             .padding(vertical = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -510,7 +500,7 @@ private fun FriendRow(
             }
             .padding(bottom = CdsSpace.sm)
             .clip(shape)
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, Hairline, shape)
             .combinedClickable(
                 interactionSource = interaction,
@@ -555,7 +545,7 @@ private fun FriendRow(
         Spacer(Modifier.width(CdsSpace.xs))
         // 星标：把这个人放进首页「常用应用」，再点一次移出
         Icon(
-            imageVector = if (pinned) Icons.Rounded.Check else Icons.Rounded.StarBorder,
+            imageVector = if (pinned) CdsIcons.Check else CdsIcons.StarBorder,
             contentDescription = if (pinned) "移出常用应用" else "加入常用应用",
             tint = if (pinned) BrandGreen else InkGray,
             modifier = Modifier
@@ -656,7 +646,7 @@ private fun FriendDetail(
                     )
                 } else {
                     Icon(
-                        Icons.Rounded.Refresh, "刷新课表",
+                        CdsIcons.Refresh, "刷新课表",
                         tint = BrandGreen,
                         modifier = Modifier.size(18.dp),
                     )
@@ -792,7 +782,7 @@ private fun WeekStepper(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         NavArrow(
-            icon = Icons.Rounded.ChevronLeft,
+            icon = CdsIcons.ChevronLeft,
             enabled = week > 1,
         ) { onChange(week - 1) }
         if (onOpenFreeTime != null) {
@@ -820,7 +810,7 @@ private fun WeekStepper(
             )
         }
         NavArrow(
-            icon = Icons.Rounded.ChevronRight,
+            icon = CdsIcons.ChevronRight,
             enabled = week < max,
         ) { onChange(week + 1) }
     }
@@ -912,7 +902,7 @@ private fun AddFriendDialog(
                     scaleY = s
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
@@ -1034,7 +1024,7 @@ private fun AddMenuDialog(
                     scaleY = s
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(vertical = CdsSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1064,7 +1054,7 @@ private fun ShareTextDialog(text: String, onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.xl)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
@@ -1128,7 +1118,7 @@ private fun ImportFriendDialog(
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.xl)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {
@@ -1215,7 +1205,7 @@ private fun FriendMenuDialog(
                     scaleY = s
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(vertical = CdsSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1272,7 +1262,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
                     scaleY = s
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.lg),
         ) {

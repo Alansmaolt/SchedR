@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -15,8 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,7 +45,7 @@ internal fun SettingsPage(title: String, onBack: (() -> Unit)? = null, content: 
         verticalArrangement = Arrangement.spacedBy(CdsSpace.lg)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
+                Icon(CdsIcons.AutoMirroredArrowBack, "返回", tint = InkDark, modifier = Modifier.size(24.dp))
             }
             Text(title, color = InkDark, fontSize = if (onBack == null) 28.sp else 22.sp, fontWeight = FontWeight.Bold)
         }
@@ -79,7 +78,7 @@ internal fun SettingsItem(title: String, icon: ImageVector, subtitle: String? = 
             modifier = Modifier.widthIn(max = 148.dp),
         )
         Spacer(Modifier.width(CdsSpace.hairline))
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = if (danger) DangerFg else InkGray, modifier = Modifier.size(20.dp))
+        Icon(CdsIcons.AutoMirroredKeyboardArrowRight, null, tint = if (danger) DangerFg else InkGray, modifier = Modifier.size(20.dp))
     }
     if (divider) SettingsDivider()
 }
@@ -100,7 +99,7 @@ internal fun AccountItem(title: String, icon: ImageVector, account: String, logg
         if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = BrandGreen)
         else Text(if (loggedIn) "已登录" else "未登录", color = tint, fontSize = CdsType.caption,
             modifier = Modifier.clip(RoundedCornerShape(CdsRadius.composer)).background(tint.copy(alpha = 0.10f)).padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs))
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = InkGray, modifier = Modifier.size(20.dp))
+        Icon(CdsIcons.AutoMirroredKeyboardArrowRight, null, tint = InkGray, modifier = Modifier.size(20.dp))
     }
     if (divider) SettingsDivider()
 }

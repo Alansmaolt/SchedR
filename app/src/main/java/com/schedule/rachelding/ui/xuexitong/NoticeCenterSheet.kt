@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.animation.AnimatedVisibility
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -34,9 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -289,7 +287,7 @@ fun NoticeCenterSheet(
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))
                     Icon(
-                        Icons.Rounded.Refresh,
+                        CdsIcons.Refresh,
                         "刷新通知",
                         tint = NoticeMeta,
                         modifier = Modifier.size(13.dp),
@@ -312,7 +310,7 @@ fun NoticeCenterSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Rounded.Search,
+                    CdsIcons.Search,
                     null,
                     tint = NoticeFaint,
                     modifier = Modifier.size(16.dp),
@@ -335,7 +333,7 @@ fun NoticeCenterSheet(
                 }
                 if (query.isNotEmpty()) {
                     Icon(
-                        Icons.Rounded.Close,
+                        CdsIcons.Close,
                         "清空搜索",
                         tint = NoticeFaint,
                         modifier = Modifier

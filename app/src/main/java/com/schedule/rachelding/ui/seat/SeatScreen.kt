@@ -3,6 +3,8 @@
 package com.schedule.rachelding.ui.seat
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -32,8 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -366,7 +366,7 @@ fun SeatScreen(onBack: () -> Unit) {
                     .clickable { if (room != null) room = null else onBack() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text(
@@ -381,7 +381,7 @@ fun SeatScreen(onBack: () -> Unit) {
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(CdsRadius.panel))
-                        .background(CardWhite)
+                        .background(CardWhite).cdsTopHighlight()
                         .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.panel))
                         .padding(CdsSpace.hairline),
                     horizontalArrangement = Arrangement.spacedBy(CdsSpace.hairline),
@@ -425,7 +425,7 @@ fun SeatScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Refresh,
+                        CdsIcons.Refresh,
                         "刷新",
                         tint = if (loading) BrandGreen else InkGray,
                         modifier = Modifier
@@ -633,7 +633,7 @@ private fun RoomRow(
                 scaleY = s
             }
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
             // 用 clickable 而不是自绘手势：拖动的长按要能抢到事件，不能被 tap 手势先吃掉
             .clickable(
@@ -948,7 +948,7 @@ private fun CurrentReserveCard(
                     scaleY = s0
                 }
                 .clip(RoundedCornerShape(CdsRadius.xxl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
                 .padding(CdsSpace.lg),
         ) {

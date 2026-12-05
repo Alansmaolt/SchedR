@@ -64,19 +64,20 @@ object CdsSize {
  * （正文保持 13，避免信息密的页面被撑开）；质感强化不改字号，专注材质。
  */
 object CdsType {
-    val body: TextUnit get() = StylePreference.pick(13.sp, 14.sp, 13.sp, 13.sp)
-    val bodySm: TextUnit get() = StylePreference.pick(12.sp, 13.sp, 12.sp, 12.sp)
-    val caption: TextUnit get() = StylePreference.pick(11.sp, 12.sp, 11.sp, 12.sp)
-    val label: TextUnit get() = StylePreference.pick(12.sp, 13.sp, 12.sp, 12.sp)
-    val title: TextUnit get() = StylePreference.pick(15.sp, 16.sp, 15.sp, 16.sp)
-    val titleLg: TextUnit get() = StylePreference.pick(17.sp, 18.sp, 17.sp, 18.sp)
-    val display: TextUnit get() = StylePreference.pick(22.sp, 23.sp, 22.sp, 23.sp)
-    val numLg: TextUnit get() = StylePreference.pick(26.sp, 28.sp, 26.sp, 28.sp)
+    // 四种风格字号一致（统一用经典档），风格差异只体现在圆角、留白、颜色与材质上。
+    val body: TextUnit = 13.sp
+    val bodySm: TextUnit = 12.sp
+    val caption: TextUnit = 11.sp
+    val label: TextUnit = 12.sp
+    val title: TextUnit = 15.sp
+    val titleLg: TextUnit = 17.sp
+    val display: TextUnit = 22.sp
+    val numLg: TextUnit = 26.sp
 
     /** 页面唯一的主数字（电费余额），全 App 只允许一处用这个尺寸 */
     val numXl: TextUnit = 62.sp
 
-    /** 正文阅读区：不参与风格缩放 */
+    /** 正文阅读区 */
     val prose: TextUnit = 16.sp
     val proseLeading: TextUnit = 24.sp
 }

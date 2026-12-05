@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -23,9 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,7 +104,7 @@ internal fun KaoyanPlanPage(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.xxl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                 .padding(CdsSpace.lg),
         ) {
@@ -178,7 +177,7 @@ internal fun KaoyanPlanPage(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xxl))
-                    .background(CardWhite)
+                    .background(CardWhite).cdsTopHighlight()
                     .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                     .padding(CdsSpace.lg),
             ) {
@@ -265,7 +264,7 @@ internal fun KaoyanPlanPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.Add,
+                        CdsIcons.Add,
                         contentDescription = null,
                         tint = BrandGreen,
                         modifier = Modifier.size(14.dp),
@@ -335,7 +334,7 @@ private fun PlanTaskRow(
         ) {
             if (task.done) {
                 Icon(
-                    Icons.Rounded.Check,
+                    CdsIcons.Check,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(12.dp),
@@ -362,7 +361,7 @@ private fun PlanTaskRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.DeleteOutline,
+                CdsIcons.DeleteOutline,
                 contentDescription = "删除",
                 tint = InkGray.copy(alpha = 0.6f),
                 modifier = Modifier.size(14.dp),
@@ -387,7 +386,7 @@ private fun SimpleInputDialog(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
@@ -455,7 +454,7 @@ private fun TargetDialog(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp)
                 .heightIn(max = 620.dp)

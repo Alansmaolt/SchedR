@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.Image
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -11,8 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,7 +55,7 @@ internal fun SyncSummary(state: MainUiState, onSync: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xxl)).background(BrandGreenSoft).padding(CdsSpace.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-        Icon(Icons.Rounded.Sync, null, tint = BrandGreen, modifier = Modifier.size(24.dp))
+        Icon(CdsIcons.Sync, null, tint = BrandGreen, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
             Text("当前状态：$status", color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
             val at = state.settings.lastSyncAt
@@ -112,7 +111,7 @@ internal fun AboutPage(
     SettingsSection {
         SettingsItem(
             "开源许可",
-            Icons.Rounded.Description,
+            CdsIcons.Description,
             onClick = openLicenses,
             // 右侧感谢小字：两行，不占正文位置，
             // 小字 + 弱化颜色，不会和标题抢视线。

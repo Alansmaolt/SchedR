@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -26,9 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -444,7 +442,7 @@ fun ArrangePanel(
                     .clickable { state.addSlot() }
                     .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs)
             ) {
-                Icon(Icons.Rounded.Add, null, tint = BrandGreen, modifier = Modifier.size(13.dp))
+                Icon(CdsIcons.Add, null, tint = BrandGreen, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(CdsSpace.hairline))
                 Text(
                     "加时段",
@@ -486,7 +484,7 @@ fun ArrangePanel(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                Icons.Rounded.Close,
+                                CdsIcons.Close,
                                 null,
                                 tint = if (on) Color.White.copy(alpha = 0.85f) else InkGray,
                                 modifier = Modifier.size(11.dp),
@@ -695,7 +693,7 @@ fun ArrangePanel(
                     .padding(vertical = CdsSpace.sm)
             ) {
                 Icon(
-                    Icons.Rounded.Check,
+                    CdsIcons.Check,
                     null,
                     tint = if (valid) Color.White else InkGray,
                     modifier = Modifier.size(14.dp),

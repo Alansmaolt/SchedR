@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import kotlinx.coroutines.withContext
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -16,7 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -56,10 +57,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -200,7 +197,7 @@ internal fun StickyNoteWall(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Rounded.Add,
+                    CdsIcons.Add,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),
@@ -217,7 +214,7 @@ internal fun StickyNoteWall(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xxl))
-                    .background(CardWhite)
+                    .background(CardWhite).cdsTopHighlight()
                     .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                     .clickable {
                         haptic()
@@ -340,7 +337,7 @@ private fun StickyCard(
         modifier
             .heightIn(min = 92.dp)
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
             .clickable { onClick() }
             .padding(CdsSpace.md),
@@ -552,7 +549,7 @@ private fun NoteScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RoundIconButton(
-                        icon = Icons.Rounded.ArrowBack,
+                        icon = CdsIcons.ArrowBack,
                         label = "返回",
                         onClick = {
                             haptic()
@@ -591,7 +588,7 @@ private fun NoteScreen(
                     } else {
                         // 阅读态：删除（编辑按钮按主人要求去掉了）
                         RoundIconButton(
-                            icon = Icons.Rounded.DeleteOutline,
+                            icon = CdsIcons.DeleteOutline,
                             label = "删除",
                             onClick = {
                                 haptic()
@@ -750,7 +747,7 @@ private fun NoteScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Rounded.Close,
+                                                CdsIcons.Close,
                                                 contentDescription = "移除图片",
                                                 tint = Color.White,
                                                 modifier = Modifier.size(14.dp),
@@ -845,7 +842,7 @@ private fun ExitConfirmDialog(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp),
         ) {
@@ -1144,7 +1141,7 @@ private fun NoteFab(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.Rounded.Image,
+            CdsIcons.Image,
             contentDescription = "相册",
             tint = InkDark,
             modifier = Modifier.size(24.dp),
@@ -1241,7 +1238,7 @@ private fun NoteImageThumb(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Close,
+                    CdsIcons.Close,
                     contentDescription = "移除图片",
                     tint = Color.White,
                     modifier = Modifier.size(14.dp),

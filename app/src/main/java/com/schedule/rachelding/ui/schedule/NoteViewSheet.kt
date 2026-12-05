@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -26,11 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -120,7 +116,7 @@ fun NoteViewSheet(
                     )
                 }
                 Icon(
-                    Icons.Rounded.EditNote,
+                    CdsIcons.EditNote,
                     "编辑",
                     tint = InkDark,
                     modifier = Modifier
@@ -130,7 +126,7 @@ fun NoteViewSheet(
                         .padding(CdsSpace.sm),
                 )
                 Icon(
-                    Icons.Rounded.DeleteOutline,
+                    CdsIcons.DeleteOutline,
                     "删除",
                     tint = InkGray,
                     modifier = Modifier
@@ -151,7 +147,7 @@ fun NoteViewSheet(
                         .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.NotificationsNone, null, Modifier.size(15.dp), tint = InkMid)
+                    Icon(CdsIcons.NotificationsNone, null, Modifier.size(15.dp), tint = InkMid)
                     Spacer(Modifier.width(CdsSpace.sm))
                     Text(
                         "提醒 ${formatRemind(note.remindAt)}" +
@@ -208,7 +204,7 @@ private fun NoteBigImage(path: String, onClick: () -> Unit) {
                 .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.xl)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Image, null, Modifier.size(22.dp), tint = InkGray)
+            Icon(CdsIcons.Image, null, Modifier.size(22.dp), tint = InkGray)
         }
         return
     }
@@ -265,7 +261,7 @@ private fun FullScreenImage(path: String, onDismiss: () -> Unit) {
                 )
             }
             Icon(
-                Icons.Rounded.Close,
+                CdsIcons.Close,
                 "关闭",
                 tint = Color.White,
                 modifier = Modifier

@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.agenda
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,9 +34,6 @@ import com.schedule.rachelding.ui.theme.BrandGreenSoft
 import com.schedule.rachelding.ui.theme.FillSubtle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -556,7 +555,7 @@ private fun NowCard(
         // ── 第三行：时间 + 小节胶囊
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Rounded.AccessTime, null,
+                CdsIcons.AccessTime, null,
                 tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp),
             )
             Spacer(Modifier.width(CdsSpace.xs))
@@ -590,7 +589,7 @@ private fun NowCard(
             Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Rounded.LocationOn, null,
+                    CdsIcons.LocationOn, null,
                     tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -716,7 +715,7 @@ private fun CourseRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.course.place.isNotBlank()) {
                     Icon(
-                        Icons.Rounded.LocationOn, null, tint = InkGray,
+                        CdsIcons.LocationOn, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))
@@ -725,7 +724,7 @@ private fun CourseRow(
                 }
                 if (row.course.teacher.isNotBlank()) {
                     Icon(
-                        Icons.Rounded.Person, null, tint = InkGray,
+                        CdsIcons.Person, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))
@@ -814,7 +813,7 @@ private fun EmptyDayCard(inTerm: Boolean) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.composer))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
             .padding(CdsSpace.xl),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.foundation.background
@@ -20,10 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -440,9 +437,9 @@ private fun PreviewTab(
 }
 
 private fun tabIcon(id: String): ImageVector = when (id) {
-    TabId.COURSE -> Icons.Rounded.CalendarMonth
-    TabId.SCHEDULE -> Icons.Rounded.Schedule
+    TabId.COURSE -> CdsIcons.CalendarMonth
+    TabId.SCHEDULE -> CdsIcons.Schedule
     TabId.UJING -> com.schedule.rachelding.ui.ujing.UJingIcon
-    TabId.STUDY -> Icons.Rounded.School
-    else -> Icons.Rounded.Person
+    TabId.STUDY -> CdsIcons.School
+    else -> CdsIcons.Person
 }

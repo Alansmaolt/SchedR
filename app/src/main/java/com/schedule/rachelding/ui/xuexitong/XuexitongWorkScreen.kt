@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -39,13 +40,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.OpenInBrowser
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -343,7 +337,7 @@ private fun WorkTopBar(
     ) {
         IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
             Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack, "返回",
+                CdsIcons.AutoMirroredArrowBack, "返回",
                 tint = NoticeInk, modifier = Modifier.size(21.dp),
             )
         }
@@ -371,7 +365,7 @@ private fun WorkTopBar(
         if (onUpload != null) {
             IconButton(onClick = onUpload, modifier = Modifier.size(40.dp)) {
                 Icon(
-                    Icons.Rounded.AddPhotoAlternate,
+                    CdsIcons.AddPhotoAlternate,
                     if (uploadIsEdit) "修改图片答案" else "上传图片作答",
                     tint = NoticeBlue, modifier = Modifier.size(19.dp),
                 )
@@ -380,12 +374,12 @@ private fun WorkTopBar(
         // 打开网页版作业详情：原生解析不到的字段（如附件预览、作答入口）可回网页看
         IconButton(onClick = onOpenWeb, modifier = Modifier.size(40.dp)) {
             Icon(
-                Icons.Rounded.OpenInBrowser, "打开网页版",
+                CdsIcons.OpenInBrowser, "打开网页版",
                 tint = NoticeMeta, modifier = Modifier.size(19.dp),
             )
         }
         IconButton(onClick = onReload, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Rounded.Refresh, "刷新", tint = NoticeMeta, modifier = Modifier.size(19.dp))
+            Icon(CdsIcons.Refresh, "刷新", tint = NoticeMeta, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -782,7 +776,7 @@ private fun QuestionCard(
                         )
                         Spacer(Modifier.width(CdsSpace.xs))
                         Icon(
-                            Icons.Rounded.Edit, null,
+                            CdsIcons.Edit, null,
                             tint = Color.White, modifier = Modifier.size(14.dp),
                         )
                     }
@@ -819,7 +813,7 @@ private fun QuestionCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.AttachFile, null,
+                        CdsIcons.AttachFile, null,
                         tint = NoticeMeta, modifier = Modifier.size(13.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.xs))
@@ -914,7 +908,7 @@ private fun ImageGrid(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                androidx.compose.material.icons.Icons.Rounded.Share, null,
+                CdsIcons.Share, null,
                 tint = if (allReady) NoticeBlue else NoticeFaint,
                 modifier = Modifier.size(13.dp),
             )

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.common
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -48,7 +49,7 @@ internal fun LifeCard(content: @Composable ColumnScope.() -> Unit) {
             .fillMaxWidth()
             .then(com.schedule.rachelding.ui.theme.cds.CdsShadow.sm(shape))
             .clip(shape)
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(
                 0.5.dp,
                 com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,

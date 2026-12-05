@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -24,7 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,7 +74,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(CdsSpace.xl),
         ) {
@@ -82,7 +83,7 @@ internal fun UJingLoginDialog(s: UJingUiState, model: UJingViewModel) {
                     Modifier.size(44.dp).clip(RoundedCornerShape(CdsRadius.xl)).background(UJingSoft),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.PhoneAndroid, null, tint = UJingInk, modifier = Modifier.size(22.dp))
+                    Icon(CdsIcons.PhoneAndroid, null, tint = UJingInk, modifier = Modifier.size(22.dp))
                 }
             }
             Spacer(Modifier.height(CdsSpace.md))

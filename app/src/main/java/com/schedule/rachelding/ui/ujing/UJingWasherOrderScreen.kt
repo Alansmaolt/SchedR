@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.animation.core.LinearEasing
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -31,10 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -142,7 +139,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 Modifier.size(48.dp).clip(CircleShape).emilTap(onTap = model::closeWasherOrder),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(19.dp))
+                Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(19.dp))
             }
             Text(
                 "洗衣订单",
@@ -161,7 +158,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 if (s.washerRunningBusy) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.6.dp, color = InkGray)
                 } else {
-                    Icon(Icons.Rounded.Refresh, "刷新", tint = InkGray, modifier = Modifier.size(17.dp))
+                    Icon(CdsIcons.Refresh, "刷新", tint = InkGray, modifier = Modifier.size(17.dp))
                 }
             }
             // 「⋯」：危险动作与低频动作都收在这里
@@ -171,7 +168,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                         .emilTap(enabled = !s.washerBusy, onTap = { menu = true }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.MoreHoriz, "更多", tint = InkGray, modifier = Modifier.size(19.dp))
+                    Icon(CdsIcons.MoreHoriz, "更多", tint = InkGray, modifier = Modifier.size(19.dp))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -504,7 +501,7 @@ private fun HintBar(text: String) {
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+        Icon(CdsIcons.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(CdsSpace.sm))
         Text(text, fontSize = CdsType.bodySm, color = InkDark, lineHeight = 17.sp)
     }

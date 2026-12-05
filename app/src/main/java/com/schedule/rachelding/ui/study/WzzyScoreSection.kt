@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -21,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -258,7 +258,7 @@ fun WzzyScoreSection(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Refresh,
+                    CdsIcons.Refresh,
                     if (locked) "已锁定" else "刷新",
                     tint = when {
                         locked -> InkGray.copy(alpha = 0.4f)
@@ -288,7 +288,7 @@ fun WzzyScoreSection(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Settings,
+                    CdsIcons.Settings,
                     contentDescription = "保活设置",
                     tint = if (keepAliveEnabled) com.schedule.rachelding.ui.theme.BrandGreen else InkMid,
                     modifier = Modifier.size(19.dp),
@@ -371,7 +371,7 @@ fun WzzyScoreSection(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(CdsRadius.xl))
-                                .background(CardWhite)
+                                .background(CardWhite).cdsTopHighlight()
                                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

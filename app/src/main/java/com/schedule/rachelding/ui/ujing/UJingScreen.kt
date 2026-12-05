@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -26,17 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LocalLaundryService
-import androidx.compose.material.icons.rounded.Receipt
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shower
-import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -197,7 +188,7 @@ private fun UJingHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Rounded.AccountCircle, null,
+                    CdsIcons.AccountCircle, null,
                     tint = Color.White, modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -207,7 +198,7 @@ private fun UJingHeader(
             Row(
                 Modifier
                     .clip(RoundedCornerShape(CdsRadius.composer))
-                    .background(CardWhite)
+                    .background(CardWhite).cdsTopHighlight()
                     .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                     .clickable { showAccount = !showAccount }
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
@@ -264,7 +255,7 @@ private fun UJingHeader(
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
                 .clip(RoundedCornerShape(CdsRadius.xxl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                 .padding(CdsSpace.md),
             verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
@@ -295,7 +286,7 @@ private fun UJingHeader(
                             )
                         } else {
                             Icon(
-                                Icons.Rounded.Refresh,
+                                CdsIcons.Refresh,
                                 contentDescription = "刷新余额",
                                 tint = UJingInk,
                                 modifier = Modifier.size(13.dp),
@@ -381,10 +372,10 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             ) {
                 Icon(
                     when (tab) {
-                        UJingTab.Water -> Icons.Rounded.WaterDrop
-                        UJingTab.Shower -> Icons.Rounded.Shower
-                        UJingTab.Dryer -> Icons.Rounded.Air
-                        UJingTab.Washer -> Icons.Rounded.LocalLaundryService
+                        UJingTab.Water -> CdsIcons.WaterDrop
+                        UJingTab.Shower -> CdsIcons.Shower
+                        UJingTab.Dryer -> CdsIcons.Air
+                        UJingTab.Washer -> CdsIcons.LocalLaundryService
                     },
                     null,
                     tint = if (selected) Color.White else InkMid,
@@ -418,7 +409,7 @@ internal fun UJingScanChip(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.QrCodeScanner, null,
+            CdsIcons.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(13.dp),
         )
         Spacer(Modifier.width(CdsSpace.hairline))
@@ -443,7 +434,7 @@ internal fun UJingOldStyleScanButton(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.QrCodeScanner, null,
+            CdsIcons.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(CdsSpace.sm))
@@ -457,7 +448,7 @@ internal fun UJingCard(content: @Composable ColumnScopeAlias.() -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
             .padding(CdsSpace.lg),
         content = content,
@@ -485,7 +476,7 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.Receipt,
+            CdsIcons.Receipt,
             null,
             tint = UJingInk,
             modifier = Modifier.size(15.dp),
@@ -506,7 +497,7 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
         Text("查看全部", fontSize = CdsType.caption, color = InkGray)
         Spacer(Modifier.width(CdsSpace.hairline))
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            CdsIcons.AutoMirroredKeyboardArrowRight,
             null,
             tint = InkGray,
             modifier = Modifier.size(14.dp),
@@ -525,7 +516,7 @@ internal fun UJingHint(text: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            Icons.Rounded.Info, null,
+            CdsIcons.Info, null,
             tint = InkMid, modifier = Modifier.size(14.dp).padding(top = CdsSpace.hairline),
         )
         Spacer(Modifier.width(CdsSpace.xs))
@@ -572,7 +563,7 @@ internal fun UJingSecondaryButton(text: String, enabled: Boolean = true, onClick
             .fillMaxWidth()
             .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .clickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
@@ -589,12 +580,12 @@ internal fun UJingMessage(text: String?) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+        Icon(CdsIcons.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(CdsSpace.xs))
         Text(text, fontSize = CdsType.bodySm, color = InkDark)
     }

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.power
 
 import androidx.compose.foundation.Canvas
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -132,7 +133,7 @@ fun PowerTrendCard(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (compact) CdsRadius.xxl else CdsRadius.composer))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .padding(
                 horizontal = if (compact) CdsLayout.cardPadding else CdsLayout.cardPaddingLg,
                 vertical = if (compact) CdsSpace.md else CdsLayout.cardPaddingLg,

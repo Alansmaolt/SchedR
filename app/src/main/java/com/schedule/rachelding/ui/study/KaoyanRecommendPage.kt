@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -115,7 +116,7 @@ internal fun KaoyanRecommendPage(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.xxl))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
                 .padding(CdsSpace.lg),
         ) {
@@ -202,7 +203,7 @@ internal fun KaoyanRecommendPage(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(CardWhite)
+                    .background(CardWhite).cdsTopHighlight()
                     .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
                     .padding(CdsSpace.xs),
                 horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
@@ -327,7 +328,7 @@ private fun RecommendCard(r: Recommendation) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CardWhite)
+            .background(CardWhite).cdsTopHighlight()
             .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xl))
             .padding(CdsSpace.md),
     ) {
@@ -435,7 +436,7 @@ private fun ProfileDialog(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite)
+                .background(CardWhite).cdsTopHighlight()
                 .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
                 .padding(20.dp)
                 .heightIn(max = 640.dp)
