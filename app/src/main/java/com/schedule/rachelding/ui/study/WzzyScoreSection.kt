@@ -453,6 +453,17 @@ fun WzzyScoreSection(
                 }
             }
         }
+
+        if (exam) {
+            Spacer(Modifier.height(20.dp))
+            StickyNoteWall(
+                section = StudySection.EXAM,
+                notes = notes,
+                haptic = haptic,
+                title = "考试便签",
+                hint = "复习重点、要带的证件、找辅导员问的事…",
+            )
+        }
     }
 }
 
@@ -468,17 +479,6 @@ private fun scoreColor(score: String): Color {
         v < 60 -> CdsRole.danger
         v < 75 -> CdsRole.warning
         else -> InkDark
-        if (exam) {
-            Spacer(Modifier.height(20.dp))
-            StickyNoteWall(
-                section = StudySection.EXAM,
-                notes = notes,
-                haptic = haptic,
-                title = "考试便签",
-                hint = "复习重点、要带的证件、找辅导员问的事…",
-            )
-        }
-
     }
 }
 
