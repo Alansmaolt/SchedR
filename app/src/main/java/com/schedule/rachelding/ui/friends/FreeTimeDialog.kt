@@ -116,11 +116,11 @@ fun FreeTimeDialog(
     // 节次数按实际最大节取：有的学校 12 节、有的 14 节，
     // 以前写死 12，多出来的节次直接不画。
     // 8 / 10 两档保留，是为了节次少的学校表格不至于空一大片。
-    val rowCount = when {
-        maxPeriod <= 8 -> 8
-        maxPeriod <= 10 -> 10
-        else -> maxPeriod.coerceIn(11, 16)
-    }
+    // 行数 = 实际最大节次，但**至少 12 行**：
+    // 共同空闲的意义是「这一周哪几节大家都有空」，
+    // 不能因为两个人都没在 11、12 节上过课，就把这几节从表里抹掉。
+    // 上界 16 防极端配置把弹窗撑爆。
+    val rowCount = maxOf(maxPeriod, 12).coerceAtMost(16)
     // 行高与 FreeGrid 里的格子一致（18dp 格 + 1dp 行距），别再多留空白
     val gridHeight = (rowCount * 19 + 6).dp
 
@@ -145,7 +145,6 @@ fun FreeTimeDialog(
                 .heightIn(max = (screenHeightDp * 0.86f).dp)
                 .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite).cdsTopHighlight()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
