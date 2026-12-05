@@ -222,36 +222,32 @@ fun WzzyScoreSection(
 
     LaunchedEffect(mode) { load() }
 
-    Column(modifier) {
-        // 口径切换 + 刷新
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
-            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!exam) MODES.forEach { (key, label) ->
-                val on = key == mode
-                Text(
-                    label,
-                    fontSize = CdsType.bodySm,
-                    color = if (on) Color.White else InkMid,
-                    fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .background(if (on) CdsBrand.fill else CardWhite)
-                        .liquidPress(pressedScale = 0.985f) { if (!on) mode = key }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                )
-            }
+    Column(
+        modifier
+            .padding(horizontal = 20.dp)
+            .clip(RoundedCornerShape(CdsRadius.xxl))
+            .background(CardWhite)
+            .cdsTopHighlight()
+            .border(
+                0.5.dp,
+                com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
+                RoundedCornerShape(CdsRadius.xxl),
+            )
+            .padding(CdsSpace.lg),
+    ) {
+        // 标题行：和天津的 StudyCard + CardSectionTitle 对齐，
+        // 刷新按钮缩到 30dp 塞在标题右侧，不再单独占一行 48dp 的空白。
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CardSectionTitle(
+                icon = if (exam) CdsIcons.School else CdsIcons.EmojiEvents,
+                title = if (exam) "考试安排" else "成绩",
+                trailing = if (rows.isNotEmpty()) "${rows.size} ${if (exam) "场" else "门"}" else "",
+            )
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
-                    .size(48.dp)
+                    .size(30.dp)
                     .clip(RoundedCornerShape(CdsRadius.panel))
-                    // loading 时按钮不再自己转圈：整页只保留内容区那一个加载动画，
-                    // 两个圈同时转会让人以为是两件事。这里只把图标压暗并拦住重复点击。
                     .liquidPress(pressedScale = 0.985f) {
                         if (!locked && !loading) load(force = true)
                     },
@@ -265,16 +261,18 @@ fun WzzyScoreSection(
                         loading -> InkGray.copy(alpha = 0.5f)
                         else -> InkMid
                     },
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
+
+        Spacer(Modifier.height(CdsSpace.md))
 
         // ── 后台保持登录（复刻天津那张卡：齿轮 + 标题 + 说明 + 开关）
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
+                .padding(vertical = CdsSpace.xs)
                 .clip(RoundedCornerShape(CdsRadius.xl))
                 .background(if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
@@ -320,7 +318,7 @@ fun WzzyScoreSection(
                 fontSize = CdsType.bodySm,
                 color = CdsRole.danger,
                 lineHeight = 18.sp,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = CdsSpace.xs),
+                modifier = Modifier.padding(vertical = CdsSpace.xs),
             )
             // 报错时也给一个能点的出口：锁号要换账号，凭据解不开（备份带来的）
             // 要重新输一次密码 —— 没按钮时用户只能看到一行红字，无处下手。
@@ -364,7 +362,7 @@ fun WzzyScoreSection(
                 val termIdx = if (exam) colIndex(headers, "座位", "形式")
                               else colIndex(headers, "学期", "学年")
 
-                Column(Modifier.padding(horizontal = CdsSpace.lg)) {
+                Column {
                     rows.forEachIndexed { i, row ->
                         if (i == 0) Spacer(Modifier.height(CdsSpace.xs))
                         Row(
