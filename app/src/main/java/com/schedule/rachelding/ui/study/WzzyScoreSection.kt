@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -275,7 +276,7 @@ fun WzzyScoreSection(
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(if (keepAliveEnabled) Color(0x1400A87A) else Color(0x0F000000))
+                .background(if (keepAliveEnabled) CdsPalette.green33.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -180,7 +181,7 @@ internal fun HomeCalendarScreen(
             Spacer(Modifier.size(14.dp))
             LegendDot(InkGray.copy(alpha = 0.5f), "上班")
             Spacer(Modifier.size(14.dp))
-            LegendDot(Color(0xFFD14343), "手动改过")
+            LegendDot(CdsPalette.red54_5, "手动改过")
         }
     }
 
@@ -305,7 +306,7 @@ private fun DayCell(
                 lineHeight = 12.sp,
                 color = when (kind) {
                     // 夜班：20:00 才上班，白天在家，可以接
-                    ShiftKind.NIGHT -> Color(0xFF5B5BB8)
+                    ShiftKind.NIGHT -> CdsPalette.blue54
                     ShiftKind.REST -> BrandGreen.copy(alpha = 0.85f)
                     // 白班：08:00–20:00 在岗
                     ShiftKind.WHITE -> InkGray.copy(alpha = 0.8f)
@@ -321,7 +322,7 @@ private fun DayCell(
                     .padding(end = CdsSpace.xs, top = CdsSpace.xs)
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFD14343))
+                    .background(CdsPalette.red54_6)
             )
         }
 

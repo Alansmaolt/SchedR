@@ -429,7 +429,7 @@ private fun PermissionCard(onGrant: () -> Unit, onBack: () -> Unit) {
             Modifier
                 .padding(horizontal = CdsSpace.xxl)
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(Color(0xFF1B1D22))
+                .background(com.schedule.rachelding.ui.theme.TintNeutral)
                 .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

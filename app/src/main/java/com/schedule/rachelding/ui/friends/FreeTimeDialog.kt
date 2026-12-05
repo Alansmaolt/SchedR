@@ -286,7 +286,7 @@ private fun FreeGrid(
                     val busy = occupied[(d to p)] != null
                     // 底色 120ms EaseSnap 过渡：勾人 / 翻周时能看清哪几格被填掉
                     val fill by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (busy) Color(0x0F000000) else BrandGreenSoft,
+                        targetValue = if (busy) Color.Black.copy(alpha = 0.06f) else BrandGreenSoft,
                         animationSpec = androidx.compose.animation.core.tween(
                             durationMillis = if (com.schedule.rachelding.ui.theme.cds
                                 .CdsReduceMotion.enabled
@@ -336,7 +336,7 @@ private fun PersonChip(
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) BrandGreen else Color(0x0F000000))
+            .background(if (selected) BrandGreen else Color.Black.copy(alpha = 0.06f))
             .emilTap(enabled = enabled, onTap = onTap)
             .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,

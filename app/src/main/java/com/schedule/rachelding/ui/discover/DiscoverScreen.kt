@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.discover
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -51,17 +52,17 @@ import java.util.Date
 import java.util.Locale
 
 /** 卡片底色：与统计区包裹框一致 */
-private val CARD: Color get() = if (IsDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)
-private val TEXT_MAIN: Color get() = if (IsDark) Color(0xFFEFF0F3) else Color(0xFF1F2430)
-private val TEXT_SUB: Color get() = if (IsDark) Color(0xFFA9B0BC) else Color(0xFF5B6472)
-private val TEXT_WEAK: Color get() = if (IsDark) Color(0xFF828A9A) else Color(0xFF9AA3B2)
-private val INDIGO = Color(0xFF4E6EF2)
-private val GREEN_SOFT: Color get() = if (IsDark) Color(0xFF173428) else com.schedule.rachelding.ui.theme.TintSuccess
-private val GREEN_DEEP: Color get() = if (IsDark) Color(0xFF7FDCA8) else Color(0xFF179669)
-private val AMBER_SOFT: Color get() = if (IsDark) Color(0xFF3A2E14) else com.schedule.rachelding.ui.theme.TintWarning
-private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else CdsRole.warning
-private val RED_SOFT: Color get() = if (IsDark) Color(0xFF3A1F1F) else com.schedule.rachelding.ui.theme.TintDanger
-private val RED_DEEP: Color get() = if (IsDark) Color(0xFFF19994) else Color(0xFFD43C3C)
+private val CARD: Color get() = CdsPalette.gray100_red55
+private val TEXT_MAIN: Color get() = CdsPalette.red56_red97
+private val TEXT_SUB: Color get() = CdsPalette.red68_red83
+private val TEXT_WEAK: Color get() = CdsPalette.red80_red75
+private val INDIGO = CdsPalette.blue63_2
+private val GREEN_SOFT: Color get() = if (IsDark) CdsRole.successSoft else com.schedule.rachelding.ui.theme.TintSuccess
+private val GREEN_DEEP: Color get() = CdsPalette.pink55_pink75
+private val AMBER_SOFT: Color get() = if (IsDark) CdsRole.warningSoft else com.schedule.rachelding.ui.theme.TintWarning
+private val AMBER_DEEP: Color get() = if (IsDark) CdsPalette.amber71 else CdsRole.warning
+private val RED_SOFT: Color get() = if (IsDark) CdsRole.dangerSoft else com.schedule.rachelding.ui.theme.TintDanger
+private val RED_DEEP: Color get() = CdsPalette.amber62_amber80
 
 /**
  * 课程表洞察：课程异动（置顶）+ 课表统计，由“我的”进入。

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -294,9 +295,9 @@ internal fun KaoyanRecommendPage(
 
 /** 三档统一取色，徽标与分栏按钮共用 */
 private fun tierColor(tier: Ambition): Color = when (tier) {
-    Ambition.REACH -> Color(0xFFD14343)
+    Ambition.REACH -> CdsPalette.red54_11
     Ambition.MATCH -> BrandGreen
-    Ambition.SAFE -> Color(0xFF4A7BC8)
+    Ambition.SAFE -> CdsPalette.blue54_2
 }
 
 /** 冲刺 / 稳妥 / 保底 徽标 */
@@ -371,13 +372,13 @@ private fun RecommendCard(r: Recommendation) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(CdsRadius.md))
-                            .background(if (tag.contains("自划线")) Color(0x14D14343) else BrandGreenSoft)
+                            .background(if (tag.contains("自划线")) CdsPalette.red54_12.copy(alpha = 0.08f) else BrandGreenSoft)
                             .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
                             fontSize = CdsType.caption,
-                            color = if (tag.contains("自划线")) Color(0xFFD14343) else BrandGreen,
+                            color = if (tag.contains("自划线")) CdsPalette.red54_13 else BrandGreen,
                         )
                     }
                 }
@@ -401,7 +402,7 @@ private fun RecommendCard(r: Recommendation) {
                 notes.joinToString(" · "),
                 fontSize = CdsType.caption,
                 lineHeight = 15.sp,
-                color = if (r.score.warnings.isEmpty()) InkGray else Color(0xFFB06A2E),
+                color = if (r.score.warnings.isEmpty()) InkGray else CdsPalette.amber44,
             )
         }
     }

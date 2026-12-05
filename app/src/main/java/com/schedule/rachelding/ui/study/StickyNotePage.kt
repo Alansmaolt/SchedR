@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import kotlinx.coroutines.withContext
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -889,7 +890,7 @@ private fun ExitConfirmDialog(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(Color(0x14D14343))
+                    .background(CdsPalette.red54_19.copy(alpha = 0.08f))
                     .clickable { onExit() }
                     .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
@@ -898,7 +899,7 @@ private fun ExitConfirmDialog(
                     "退出",
                     fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFFD14343),
+                    color = CdsPalette.red54_20,
                 )
             }
 

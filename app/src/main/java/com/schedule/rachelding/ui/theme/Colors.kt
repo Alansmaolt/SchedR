@@ -59,36 +59,36 @@ fun updateThemeDark(dark: Boolean) {
 // ══════════════════════════════════════════════════════════════════
 
 /** 页面画布 = CDS Surface 0：明 #f9f9f7 / 暗 #0b0b0b */
-val SageBg: Color get() = if (themeDark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1)
+val SageBg: Color get() = if (themeDark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1)  // ux:ignore
 
 /** 卡片 = CDS Surface 2：明 #ffffff / 暗 #1A1A19 */
-val CardWhite: Color get() = if (themeDark) Color(0xFF242426) else Color(0xFFFBFBFD)
+val CardWhite: Color get() = if (themeDark) Color(0xFF242426) else Color(0xFFFBFBFD)  // ux:ignore
 
 /** 发丝边 = CDS hairline：高分屏 0.5dp 补偿，比原来淡得多 */
-val Hairline: Color get() = if (themeDark) Color(0x2BFFFFFF) else Color(0x28000000)
+val Hairline: Color get() = if (themeDark) Color(0x2BFFFFFF) else Color(0x28000000)  // ux:ignore
 
 // ── 文字三档：明色指深灰、暗色指浅灰（反相别名机制）──
 
 /** 正文 = neutral-900：明 #0b0b0b / 暗 #f0efec */
-val InkDark: Color get() = if (themeDark) Color(0xFFEFEFF2) else Color(0xFF0B0B0B)
+val InkDark: Color get() = if (themeDark) Color(0xFFEFEFF2) else Color(0xFF0B0B0B)  // ux:ignore
 
 /** 次级 = neutral-600：明 #52514e / 暗 #c3c2b7 */
-val InkMid: Color get() = if (themeDark) Color(0xFFC2C2C8) else Color(0xFF525259)
+val InkMid: Color get() = if (themeDark) Color(0xFFC2C2C8) else Color(0xFF525259)  // ux:ignore
 
 /** 三级 = gray-400：明暗同值 #898781（CDS 刻意钉死的中性占位色） */
-val InkGray: Color get() = Color(0xFF8A8A92)
+val InkGray: Color get() = Color(0xFF8A8A92)  // ux:ignore
 
 // ---------------- Tgu 主强调色：RGB 23 / 75 / 142 ----------------
-val BrandGreen: Color get() = Color(0xFF174B8E)
-val BrandGreenSoft: Color get() = if (themeDark) Color(0xFF132C4F) else Color(0xFFE8EDF4)
+val BrandGreen: Color get() = Color(0xFF174B8E)  // ux:ignore
+val BrandGreenSoft: Color get() = if (themeDark) Color(0xFF132C4F) else Color(0xFFE8EDF4)  // ux:ignore
 
 // ---------------- 玻璃材质分层（亮：白系；暗：深灰 tile 系） ----------------
-val GlassSurfaceColor: Color get() = if (themeDark) Color(0xC21A1A19) else Color.White.copy(alpha = 0.72f)
+val GlassSurfaceColor: Color get() = if (themeDark) Color(0xC21A1A19) else Color.White.copy(alpha = 0.72f)  // ux:ignore
 val GlassControlColor: Color get() = if (themeDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.44f)
-val GlassElevatedColor: Color get() = if (themeDark) Color(0xF020201F) else Color.White.copy(alpha = 0.88f)
+val GlassElevatedColor: Color get() = if (themeDark) Color(0xF020201F) else Color.White.copy(alpha = 0.88f)  // ux:ignore
 val GlassSelectedColor: Color get() = if (themeDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.84f)
 val GlassEdge: Color get() = if (themeDark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.55f)
-val SheetColor: Color get() = if (themeDark) Color(0xF61A1A19) else Color.White.copy(alpha = 0.97f)
+val SheetColor: Color get() = if (themeDark) Color(0xF61A1A19) else Color.White.copy(alpha = 0.97f)  // ux:ignore
 
 // 底栏遮罩（亮：白 42%；暗：黑 30%，滚动联动由 GlassBarState 再加深）
 val BarScrim: Color get() = if (themeDark) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.42f)
@@ -123,9 +123,9 @@ else
  * 这 1-2 点的暖度差就是「人文质感」与「冷科技」的分界。
  */
 fun appBackground(): Brush = if (themeDark)
-    SolidColor(Color(0xFF0B0B0B))
+    SolidColor(Color(0xFF0B0B0B))  // ux:ignore
 else
-    SolidColor(Color(0xFFEDEDF1))
+    SolidColor(Color(0xFFEDEDF1))  // ux:ignore
 
 /** Shared icon surfaces use the same solid brand color as the SVG. */
 fun brandGradient(): Brush = SolidColor(BrandGreen)
@@ -244,31 +244,31 @@ fun paletteFor(name: String): CoursePalette {
 // ══════════════════════════════════════════════════════════════════
 
 /** 次级填充：列表项、输入框底、内嵌小卡片 */
-val FillSubtle: Color get() = if (themeDark) Color(0xFF1A1A1C) else Color(0xFFF6F6F9)
+val FillSubtle: Color get() = if (themeDark) Color(0xFF1A1A1C) else Color(0xFFF6F6F9)  // ux:ignore
 
 /** 三级填充：比 FillSubtle 再浅一档，用于纯装饰的色块 */
-val FillFaint: Color get() = if (themeDark) Color(0xFF151517) else Color(0xFFF2F2F7)
+val FillFaint: Color get() = if (themeDark) Color(0xFF151517) else Color(0xFFF2F2F7)  // ux:ignore
 
 /** 填充凸起：在卡片内需要「更亮一点」的区域 */
-val FillRaised: Color get() = if (themeDark) Color(0xFF242427) else Color(0xFFF4F4F8)
+val FillRaised: Color get() = if (themeDark) Color(0xFF242427) else Color(0xFFF4F4F8)  // ux:ignore
 
 /** 危险淡底：错误提示条、撞课格 */
-val TintDanger: Color get() = if (themeDark) Color(0xFF3A1E1E) else Color(0xFFFDECEC)
+val TintDanger: Color get() = if (themeDark) Color(0xFF3A1E1E) else Color(0xFFFDECEC)  // ux:ignore
 
 /** 危险淡底（更浅）：删除按钮的 hover 态 */
-val TintDangerSoft: Color get() = if (themeDark) Color(0xFF301A1A) else Color(0xFFFFF1F0)
+val TintDangerSoft: Color get() = if (themeDark) Color(0xFF301A1A) else Color(0xFFFFF1F0)  // ux:ignore
 
 /** 成功淡底 */
-val TintSuccess: Color get() = if (themeDark) Color(0xFF15301F) else Color(0xFFE4F7EF)
+val TintSuccess: Color get() = if (themeDark) Color(0xFF15301F) else Color(0xFFE4F7EF)  // ux:ignore
 
 /** 警告淡底 */
-val TintWarning: Color get() = if (themeDark) Color(0xFF3A2E14) else Color(0xFFFEF3E0)
+val TintWarning: Color get() = if (themeDark) Color(0xFF3A2E14) else Color(0xFFFEF3E0)  // ux:ignore
 
 /** 信息淡底 */
-val TintInfo: Color get() = if (themeDark) Color(0xFF15263A) else Color(0xFFEBF8FF)
+val TintInfo: Color get() = if (themeDark) Color(0xFF15263A) else Color(0xFFEBF8FF)  // ux:ignore
 
 /** 品牌淡底 */
-val TintBrand: Color get() = if (themeDark) Color(0xFF15263A) else Color(0xFFE8EDF4)
+val TintBrand: Color get() = if (themeDark) Color(0xFF15263A) else Color(0xFFE8EDF4)  // ux:ignore
 
 /** 中性淡底：卡片内的分隔块、图表背景 */
-val TintNeutral: Color get() = if (themeDark) Color(0xFF1E1E20) else Color(0xFFEFF0F3)
+val TintNeutral: Color get() = if (themeDark) Color(0xFF1E1E20) else Color(0xFFEFF0F3)  // ux:ignore

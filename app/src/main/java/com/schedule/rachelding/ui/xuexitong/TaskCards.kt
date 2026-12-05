@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -145,9 +146,9 @@ fun TaskCard(
                     closed -> StatusTag("已结束", NoticeMeta, NoticeCapsule)
                     hasCountdown -> StatusTag(
                         if (urgent) "⏰ $countdown" else countdown,
-                        if (urgent) Color(0xFFE94814) else NoticeSub,
+                        if (urgent) CdsPalette.red50 else NoticeSub,
                         if (urgent) com.schedule.rachelding.ui.theme.TintDangerSoft else NoticeCapsule,
-                        borderColor = if (urgent) Color(0x33E94814) else null,
+                        borderColor = if (urgent) CdsPalette.red50_2.copy(alpha = 0.2f) else null,
                     )
                 }
             }
@@ -202,7 +203,7 @@ private fun DoneToggle(done: Boolean, onToggle: () -> Unit) {
     // 不像按钮，用户不会去点它。
     Text(
         if (done) "✓ 已完成" else "标记完成",
-        color = if (done) Color.White else Color(0xFF1560BD),
+        color = if (done) Color.White else CdsPalette.blue41,
         fontSize = CdsType.bodySm,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
@@ -362,7 +363,7 @@ fun ChangeCard(
                 ChangeKind.CANCEL -> CancelBlock(change)
                 ChangeKind.SYNC_HINT -> Text(
                     "⚠︎ ${change.excerpt.ifBlank { "原文未给出具体时间，需到教务系统确认" }}",
-                    color = Color(0xFF92400E),
+                    color = CdsPalette.amber31,
                     fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -401,7 +402,7 @@ fun ChangeCard(
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (applied) "✓ 已写入课表" else "改课表",
-                    color = if (applied) Color(0xFF047857) else Color.White,
+                    color = if (applied) CdsPalette.green24 else Color.White,
                     fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -512,7 +513,7 @@ private fun CompareBlock(    oldLabel: String,
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(if (IsDark) NoticeCapsule else Color(0xFFF5F7FA))
+            .background(if (IsDark) NoticeCapsule else com.schedule.rachelding.ui.theme.FillSubtle)
             .padding(CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -551,7 +552,7 @@ private fun CompareBlock(    oldLabel: String,
             Modifier
                 .weight(1.45f)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(if (IsDark) Color(0xFF16324F) else Color(0xFFEFF6FF))
+                .background(CdsPalette.pink97_red54)
                 .border(1.dp, NoticeBlue.copy(alpha = 0.22f), RoundedCornerShape(CdsRadius.xl))
                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
         ) {
@@ -575,7 +576,7 @@ private fun CompareBlock(    oldLabel: String,
             )
             Text(
                 newPlace,
-                color = if (IsDark) NoticeBlueSoft else Color(0xFF1D4ED8),
+                color = if (IsDark) NoticeBlueSoft else CdsPalette.blue48,
                 fontSize = CdsType.caption,
                 lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -593,7 +594,7 @@ private fun CancelBlock(change: ScheduleChange) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(if (IsDark) NoticeCapsule else Color(0xFFF5F7FA))
+            .background(if (IsDark) NoticeCapsule else com.schedule.rachelding.ui.theme.FillSubtle)
             .padding(CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

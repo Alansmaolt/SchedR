@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -221,13 +222,13 @@ private fun CatalogCard(s: SchoolItem) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(CdsRadius.md))
-                            .background(if (tag.contains("自划线")) Color(0x14D14343) else BrandGreenSoft)
+                            .background(if (tag.contains("自划线")) CdsPalette.red54_7.copy(alpha = 0.08f) else BrandGreenSoft)
                             .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
                             fontSize = CdsType.caption,
-                            color = if (tag.contains("自划线")) Color(0xFFD14343) else BrandGreen,
+                            color = if (tag.contains("自划线")) CdsPalette.red54_8 else BrandGreen,
                         )
                     }
                 }
@@ -245,16 +246,16 @@ private fun SmallStat(label: String, value: String) {
 }
 
 private fun tierBg(t: SchoolTier): Color = when (t) {
-    SchoolTier.C9 -> Color(0x1AD14343)
-    SchoolTier.PROJECT_985 -> Color(0x1AC8701E)
+    SchoolTier.C9 -> CdsPalette.red54_9.copy(alpha = 0.1f)
+    SchoolTier.PROJECT_985 -> CdsPalette.amber45.copy(alpha = 0.1f)
     SchoolTier.PROJECT_211 -> BrandGreenSoft
     SchoolTier.DOUBLE_FIRST_CLASS -> BrandGreenSoft
-    SchoolTier.REGULAR -> Color(0x0A000000)
+    SchoolTier.REGULAR -> Color.Black.copy(alpha = 0.04f)
 }
 
 private fun tierFg(t: SchoolTier): Color = when (t) {
-    SchoolTier.C9 -> Color(0xFFD14343)
-    SchoolTier.PROJECT_985 -> Color(0xFFC8701E)
+    SchoolTier.C9 -> CdsPalette.red54_10
+    SchoolTier.PROJECT_985 -> CdsPalette.amber45_2
     SchoolTier.PROJECT_211 -> BrandGreen
     SchoolTier.DOUBLE_FIRST_CLASS -> BrandGreen
     SchoolTier.REGULAR -> InkGray

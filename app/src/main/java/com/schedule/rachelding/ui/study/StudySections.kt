@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -377,7 +378,7 @@ internal fun ScoreSection(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(if (IsDark) Color(0xFF1D1D22) else Color(0xFFF4F6F9))
+                    .background(CdsPalette.red98_red56)
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -854,7 +855,7 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
                 item.score.ifBlank { "—" },
                 fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
-                color = if (level == ScoreLevel.Fail) Color(0xFFD14343) else InkDark,
+                color = if (level == ScoreLevel.Fail) CdsPalette.red54_21 else InkDark,
             )
             if (level != ScoreLevel.Unknown) {
                 Spacer(Modifier.height(CdsSpace.hairline))
@@ -865,12 +866,12 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
 }
 
 private fun levelColor(level: ScoreLevel): Color = when (level) {
-    ScoreLevel.Excellent -> Color(0xFF2E9E5B)
-    ScoreLevel.Good -> Color(0xFF4A90D9)
-    ScoreLevel.Middle -> Color(0xFF9B8AE6)
-    ScoreLevel.Pass -> Color(0xFFC8A03A)
-    ScoreLevel.Fail -> Color(0xFFD14343)
-    ScoreLevel.Unknown -> Color(0xFFB0B0B8)
+    ScoreLevel.Excellent -> CdsPalette.green40
+    ScoreLevel.Good -> CdsPalette.blue57
+    ScoreLevel.Middle -> CdsPalette.violet72
+    ScoreLevel.Pass -> CdsPalette.amber51
+    ScoreLevel.Fail -> CdsPalette.red54_22
+    ScoreLevel.Unknown -> CdsPalette.gray71
 }
 
 private fun format1(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)

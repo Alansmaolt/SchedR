@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.stats
 
 import androidx.compose.foundation.Canvas
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -82,47 +83,47 @@ import com.schedule.rachelding.ui.common.AppAlertDialog
 // ============================================================ 设计 Token（发现页 · 统计模块，深浅双套）
 
 // 中性
-private val PAGE_CARD: Color get() = if (IsDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)
-private val TEXT_MAIN: Color get() = if (IsDark) Color(0xFFEFF0F3) else Color(0xFF1F2430)
-private val TEXT_SUB: Color get() = if (IsDark) Color(0xFFA9B0BC) else Color(0xFF5B6472)
-private val TEXT_WEAK: Color get() = if (IsDark) Color(0xFF828A9A) else Color(0xFF9AA3B2)
-private val TRACK: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFEDF0F5)
-private val ZERO_GRAY: Color get() = if (IsDark) Color(0xFF3A3E4A) else Color(0xFFD7DCE5)
-private val LEGEND_OFF: Color get() = if (IsDark) Color(0xFF5A6170) else Color(0xFFC2C9D6)
+private val PAGE_CARD: Color get() = CdsPalette.gray100_red55_2
+private val TEXT_MAIN: Color get() = CdsPalette.red56_red97_2
+private val TEXT_SUB: Color get() = CdsPalette.red68_red83_2
+private val TEXT_WEAK: Color get() = CdsPalette.red80_red75_2
+private val TRACK: Color get() = CdsPalette.red96_red58
+private val ZERO_GRAY: Color get() = CdsPalette.red92_red61
+private val LEGEND_OFF: Color get() = CdsPalette.red88_red68
 
 /** 次级浅底（建议条 / 面板内小卡） */
-private val SURFACE_ALT: Color get() = if (IsDark) Color(0xFF23252B) else Color(0xFFF6F7F9)
+private val SURFACE_ALT: Color get() = CdsPalette.red98_red57
 
 /** 选择器未选中底 */
-private val SELECTOR_IDLE: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFF2F4F8)
+private val SELECTOR_IDLE: Color get() = CdsPalette.red97_red58
 
 // 品牌主色：靛蓝
-private val INDIGO = Color(0xFF4E6EF2)
-private val INDIGO_SOFT: Color get() = if (IsDark) Color(0xFF232A45) else Color(0xFFECEEFE)
-private val INDIGO_DEEP: Color get() = if (IsDark) Color(0xFFA8BDF8) else Color(0xFF3A54D4)
+private val INDIGO = CdsPalette.blue63_3
+private val INDIGO_SOFT: Color get() = CdsPalette.red96_red57_2
+private val INDIGO_DEEP: Color get() = CdsPalette.red61_red83
 
 // 语义色（主色双模式通用；浅底/深字随主题切换）
-private val GREEN = Color(0xFF2EBE86)
-private val GREEN_SOFT: Color get() = if (IsDark) Color(0xFF173428) else com.schedule.rachelding.ui.theme.TintSuccess
-private val GREEN_DEEP: Color get() = if (IsDark) Color(0xFF7FDCA8) else Color(0xFF179669)
-private val AMBER = Color(0xFFF5A623)
-private val AMBER_SOFT: Color get() = if (IsDark) Color(0xFF3A2E14) else com.schedule.rachelding.ui.theme.TintWarning
-private val AMBER_DEEP: Color get() = if (IsDark) Color(0xFFFFC96B) else CdsRole.warning
-private val PURPLE = Color(0xFF8B6CF0)
-private val PURPLE_SOFT: Color get() = if (IsDark) Color(0xFF292348) else Color(0xFFF0ECFD)
-private val PURPLE_DEEP: Color get() = if (IsDark) Color(0xFFBBA6F5) else Color(0xFF6B4BD4)
-private val RED = Color(0xFFF25757)
-private val RED_SOFT: Color get() = if (IsDark) Color(0xFF3A1F1F) else com.schedule.rachelding.ui.theme.TintDanger
-private val RED_DEEP: Color get() = if (IsDark) Color(0xFFF19994) else Color(0xFFD43C3C)
+private val GREEN = CdsPalette.green46
+private val GREEN_SOFT: Color get() = if (IsDark) CdsRole.successSoft else com.schedule.rachelding.ui.theme.TintSuccess
+private val GREEN_DEEP: Color get() = CdsPalette.pink55_pink75_2
+private val AMBER = CdsPalette.amber55
+private val AMBER_SOFT: Color get() = if (IsDark) CdsRole.warningSoft else com.schedule.rachelding.ui.theme.TintWarning
+private val AMBER_DEEP: Color get() = if (IsDark) CdsPalette.amber71_2 else CdsRole.warning
+private val PURPLE = CdsPalette.violet68
+private val PURPLE_SOFT: Color get() = CdsPalette.red96_red57_3
+private val PURPLE_DEEP: Color get() = CdsPalette.red65_red83
+private val RED = CdsPalette.red65
+private val RED_SOFT: Color get() = if (IsDark) CdsRole.dangerSoft else com.schedule.rachelding.ui.theme.TintDanger
+private val RED_DEEP: Color get() = CdsPalette.amber62_amber80_2
 
 // 柱状图主色明度序列（低 → 高）
-private val BAR_RAMP = listOf(Color(0xFFC9D4FB), Color(0xFF93A8F6), Color(0xFF4E6EF2), Color(0xFF3A54D4))
+private val BAR_RAMP = listOf(CdsPalette.blue89, CdsPalette.blue77, CdsPalette.blue63_4, CdsPalette.blue53)
 
 // 空闲时间轴绿序列
-private val FREE_BIG = Color(0xFF2EBE86)
-private val FREE_SHORT = Color(0xFF8FDCC0)
-private val FREE_FRAG = Color(0xFFF5C451)
-private val BUSY_TRACK: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFE3E7EF)
+private val FREE_BIG = CdsPalette.green46_2
+private val FREE_SHORT = CdsPalette.green71
+private val FREE_FRAG = CdsPalette.amber64
+private val BUSY_TRACK: Color get() = CdsPalette.red95_red58
 
 private val DAY_NAMES = listOf("一", "二", "三", "四", "五", "六", "日")
 
@@ -452,7 +453,7 @@ private fun SemesterCard(
                 .height(8.dp)
         ) {
             drawRoundRect(
-                brush = Brush.horizontalGradient(listOf(INDIGO, Color(0xFF8FDCC0))),
+                brush = Brush.horizontalGradient(listOf(INDIGO, CdsPalette.green71_2)),
                 cornerRadius = CornerRadius(4.dp.toPx()),
                 size = size,
             )
@@ -566,7 +567,7 @@ private fun TuitionCard(
                 HBar(
                     if (maxValue > 0) (value / maxValue).toFloat() else 0f,
                     Brush.horizontalGradient(
-                        if (isToday) listOf(Color(0xFFFFD666), Color(0xFFE8890C))
+                        if (isToday) listOf(CdsPalette.amber70, CdsPalette.amber48)
                         else listOf(AMBER.copy(alpha = 0.55f), AMBER)
                     ),
                     Modifier.weight(1f),
@@ -597,7 +598,7 @@ private fun TuitionCard(
                 tint = AMBER,
             )
             Spacer(Modifier.width(CdsSpace.xs))
-            HBar(burn.value, Brush.horizontalGradient(listOf(Color(0xFFFFD666), Color(0xFFE8890C))), Modifier.weight(1f))
+            HBar(burn.value, Brush.horizontalGradient(listOf(CdsPalette.amber70_2, CdsPalette.amber48_2)), Modifier.weight(1f))
             Text(
                 " ${progress.percent}%",
                 fontSize = CdsType.caption,
@@ -781,7 +782,7 @@ private fun TypeCard(
                 .height(8.dp)
         ) {
             drawRoundRect(
-                brush = Brush.horizontalGradient(listOf(INDIGO, Color(0xFF8FDCC0))),
+                brush = Brush.horizontalGradient(listOf(INDIGO, CdsPalette.green71_3)),
                 cornerRadius = CornerRadius(4.dp.toPx()),
                 size = size,
             )

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -308,7 +309,7 @@ internal fun KaoyanSchoolListPage(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
-                        if (s.selfMarking) TagBadge("自划线", Color(0xFFD14343))
+                        if (s.selfMarking) TagBadge("自划线", CdsPalette.red54_14)
                         if (s.doubleFirstClass) TagBadge("双一流", BrandGreen)
                     }
                 }

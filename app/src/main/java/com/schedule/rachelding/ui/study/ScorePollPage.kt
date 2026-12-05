@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -703,7 +704,7 @@ private fun PollWindowSection(
             )
             Badge(
                 text = if (inWindow) "时段内" else "时段外",
-                color = if (inWindow) Color(0xFF34A853) else Color(0xFFE8A33D),
+                color = if (inWindow) CdsPalette.green43 else CdsPalette.amber57,
             )
         }
 

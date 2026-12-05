@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.animation.core.LinearEasing
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -639,7 +640,7 @@ private fun statusTint(status: String): Color = when (status) {
     "1" -> UJingInk
     "2" -> com.schedule.rachelding.ui.theme.cds.CdsRole.success
     "3" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
-    "4" -> Color(0xFF9A9AA0)
+    "4" -> CdsPalette.gray62
     "0", "" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
     else -> UJingInk
 }

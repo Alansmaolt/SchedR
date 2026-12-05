@@ -329,7 +329,7 @@ private fun TimeRow(label: String, value: String, modifier: Modifier = Modifier,
     }
 }
 
-private val Color0F = androidx.compose.ui.graphics.Color(0x0F000000)
+private val Color0F = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f)
 
 /** 时/分两个输入框，够用且不引入新的选择器依赖 */
 @Composable

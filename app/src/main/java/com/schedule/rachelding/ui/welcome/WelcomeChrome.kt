@@ -19,6 +19,7 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.SageBg
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 
 /**
  * 欢迎流程用的轻量主题与卡片容器。
@@ -29,7 +30,7 @@ import com.schedule.rachelding.ui.theme.SageBg
 internal fun WelcomeTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(
-            primary = if (IsDark) Color(0xFFA8CFFF) else com.schedule.rachelding.ui.theme.BrandGreen,
+            primary = if (IsDark) CdsBrand.onSoft else com.schedule.rachelding.ui.theme.BrandGreen,
             surface = CardWhite,
             onSurface = InkDark,
             onSurfaceVariant = InkMid,

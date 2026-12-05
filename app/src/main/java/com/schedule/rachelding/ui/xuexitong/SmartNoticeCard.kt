@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.animation.animateColorAsState
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -250,11 +251,11 @@ fun SmartNoticeCard(
     ) {
         StackDot(
             active = classFace,
-            color = if (IsDark) Color(0xFF7FB2FF) else Color(0xFF2563EB),
+            color = CdsPalette.pink57_pink75,
         )
         StackDot(
             active = !classFace,
-            color = if (IsDark) Color(0xFFFF93A8) else Color(0xFFF43F5E),
+            color = CdsPalette.amber62_amber79,
         )
     }
     }
@@ -265,7 +266,7 @@ fun SmartNoticeCard(
 private fun StackDot(active: Boolean, color: Color) {
     val h by animateDpAsState(if (active) 14.dp else 6.dp, tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase), label = "dot-h")
     val c by animateColorAsState(
-        if (active) color else if (IsDark) Color(0xFF3A3F4B) else Color(0xFFCBD5E1),
+        if (active) color else CdsPalette.red90_red61,
         tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase),
         label = "dot-c",
     )
@@ -444,12 +445,12 @@ private fun GlassModeCard(backdrop: Backdrop, content: @Composable () -> Unit) {
 }
 
 /** 课程绿：下节课卡的主色，与课表格子的绿色胶囊呼应。 */
-private val ClassAccent: Color get() = if (IsDark) Color(0xFF7FD9BC) else Color(0xFF11644B)
-private val ClassSoft: Color get() = if (IsDark) Color(0xFF12332B) else Color(0xFFE6FAF3)
+private val ClassAccent: Color get() = CdsPalette.pink53_pink75
+private val ClassSoft: Color get() = CdsPalette.pink95_red54
 
 /** 中性小胶囊的底色：和白卡只差一点点，用来把「标签」和「正文」分开。 */
-private val ChipNeutral: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFF2F5F9)
-private val ChipNeutralText: Color get() = if (IsDark) Color(0xFFC3C8D2) else Color(0xFF4A5568)
+private val ChipNeutral: Color get() = CdsPalette.red97_red58_2
+private val ChipNeutralText: Color get() = CdsPalette.red65_red88_2
 
 /**
  * 通知视图（学习通那一面）。

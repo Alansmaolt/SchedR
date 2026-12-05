@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -291,7 +292,7 @@ internal fun NoteKindChip(kind: NoteKind) {
     val (fg, bg) = when (kind) {
         NoteKind.HOMEWORK -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning to com.schedule.rachelding.ui.theme.TintWarning
         NoteKind.NOTE -> com.schedule.rachelding.ui.theme.cds.CdsBrand.ink to com.schedule.rachelding.ui.theme.TintInfo
-        NoteKind.POINT -> Color(0xFF805AD5) to com.schedule.rachelding.ui.theme.TintInfo
+        NoteKind.POINT -> CdsPalette.violet59 to com.schedule.rachelding.ui.theme.TintInfo
     }
     Text(
         kind.label,

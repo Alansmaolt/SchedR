@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -403,7 +404,7 @@ fun FriendsScreen(
     }
 }
 
-private val Hairline = Color(0x28000000)
+private val Hairline = Color.Black.copy(alpha = 0.16f)
 
 @Composable
 private fun MyCodeCard(code: String, onCopy: () -> Unit) {
@@ -1231,7 +1232,7 @@ private fun FriendMenuDialog(
                 modifier = Modifier.padding(vertical = CdsSpace.sm),
             )
             MenuAction("改昵称", BrandGreen, onRename)
-            MenuAction("删除好友", androidx.compose.ui.graphics.Color(0xFFD14343), onDelete)
+            MenuAction("删除好友", CdsPalette.red54, onDelete)
         }
     }
 }

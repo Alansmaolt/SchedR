@@ -236,7 +236,7 @@ fun CourseAdjustDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(CdsRadius.panel))
-                                .background(Color(0x11000000))
+                                .background(Color.Black.copy(alpha = 0.07f))
                                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -323,7 +323,7 @@ private fun ToggleChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .clip(RoundedCornerShape(CdsRadius.panel))
-            .background(if (selected) CdsBrand.fill.copy(alpha = 0.12f) else Color(0x11000000))
+            .background(if (selected) CdsBrand.fill.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f))
             .clickable(onClick = onClick)
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {

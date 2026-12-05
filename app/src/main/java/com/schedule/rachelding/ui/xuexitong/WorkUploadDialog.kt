@@ -434,7 +434,7 @@ fun WorkUploadDialog(
                                             .align(Alignment.TopEnd)
                                             .size(17.dp)
                                             .clip(RoundedCornerShape(CdsRadius.panel))
-                                            .background(Color(0xCC000000))
+                                            .background(Color.Black.copy(alpha = 0.8f))
                                             .clickable {
                                                 picked[q.index] =
                                                     picked[q.index].orEmpty() - uri

@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.runtime.LaunchedEffect
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import androidx.compose.runtime.mutableStateOf
@@ -197,9 +198,9 @@ private fun NowTimeLine(
 
 /** 白色网格底 + 浅灰网格线 */
 private val GridBg: Color
-    get() = if (IsDark) Color(0xFF1B1B20) else Color.White
+    get() = if (IsDark) com.schedule.rachelding.ui.theme.FillSubtle else Color.White
 private val GridLine: Color
-    get() = if (IsDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF1F1F3)
+    get() = if (IsDark) Color.White.copy(alpha = 0.08f) else com.schedule.rachelding.ui.theme.TintNeutral
 
 /**
  * 二维网格（对照参考图）：
@@ -244,7 +245,7 @@ fun ScheduleGrid(
     val shownDays = if (showWeekend) 1..7 else 1..5
     val maxPeriod = maxOf(8, weekCourses.maxOfOrNull { it.endPeriod } ?: 8)
     val narrow = shownDays.last > 5
-    val headerBg = if (IsDark) Color(0xFF1C1C20) else Color.White
+    val headerBg = if (IsDark) com.schedule.rachelding.ui.theme.TintNeutral else Color.White
     val weekendColor = BrandGreen
 
     // ── 节假日：先同步读本地缓存（毫秒级，不闪），再后台补一次网络
@@ -669,7 +670,7 @@ private fun CourseCard(
             .then(
                 if (isPh) Modifier
                     .clip(RoundedCornerShape(CdsRadius.panel))
-                    .background(if (IsDark) Color(0xFF26262B) else Color(0xFFEDEDF0))
+                    .background(CdsPalette.red96_red57)
                     .border(
                         0.5.dp,
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
@@ -727,7 +728,7 @@ private fun CourseCard(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(if (IsDark) Color(0xFF303037) else Color(0xFFE2E2E8))
+                    .background(CdsPalette.red94_red59)
                     .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

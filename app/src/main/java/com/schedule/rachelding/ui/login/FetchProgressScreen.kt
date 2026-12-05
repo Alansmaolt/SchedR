@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.login
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -95,7 +96,7 @@ fun FetchProgressScreen(
                     Icon(
                         Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = Color(0xFFD64545),
+                        tint = CdsPalette.red55,
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -133,7 +134,7 @@ fun FetchProgressScreen(
                 LinearProgressIndicator(
                     progress = { 1f },
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFFD64545),
+                    color = CdsPalette.red55_2,
                     trackColor = com.schedule.rachelding.ui.theme.TintSuccess,
                 )
             }

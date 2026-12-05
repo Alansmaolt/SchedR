@@ -39,31 +39,31 @@ private fun lightScheme() = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = BrandGreenSoft,
     onPrimaryContainer = BrandGreen,
-    secondary = Color(0xFF5A6172),
+    secondary = Color(0xFF5A6172),  // ux:ignore
     background = SageBg,
     onBackground = InkDark,
     surface = CardWhite,
     onSurface = InkDark,
-    surfaceVariant = Color(0xFFE6ECFA),
+    surfaceVariant = Color(0xFFE6ECFA),  // ux:ignore
     onSurfaceVariant = InkMid,
-    outlineVariant = Color(0xFFD8E0F2),
-    error = Color(0xFFD64541),
+    outlineVariant = Color(0xFFD8E0F2),  // ux:ignore
+    error = Color(0xFFD64541),  // ux:ignore
 )
 
 private fun darkScheme() = darkColorScheme(
     primary = BrandGreen,
     onPrimary = Color.White,
     primaryContainer = BrandGreenSoft,
-    onPrimaryContainer = Color(0xFFA8CFFF),
-    secondary = Color(0xFF9AA1B0),
+    onPrimaryContainer = Color(0xFFA8CFFF),  // ux:ignore
+    secondary = Color(0xFF9AA1B0),  // ux:ignore
     background = SageBg,
     onBackground = InkDark,
     surface = CardWhite,
     onSurface = InkDark,
-    surfaceVariant = Color(0xFF23262E),
+    surfaceVariant = Color(0xFF23262E),  // ux:ignore
     onSurfaceVariant = InkMid,
-    outlineVariant = Color(0xFF2A2D36),
-    error = Color(0xFFFF6B61),
+    outlineVariant = Color(0xFF2A2D36),  // ux:ignore
+    error = Color(0xFFFF6B61),  // ux:ignore
 )
 
 private val AppTypography = Typography(

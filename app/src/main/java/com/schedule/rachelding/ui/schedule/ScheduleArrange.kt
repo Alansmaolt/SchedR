@@ -58,6 +58,7 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.SheetColor
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 
 /**
  * 画布排课模式（对照 demo 的方案 A）。
@@ -728,8 +729,8 @@ private fun ArrangeField(
             .clip(RoundedCornerShape(CdsRadius.xl))
             // 表单在白色抽屉上：GlassControlColor 是半透明白，压在白底上等于没有边界，
             // 所以输入框改用实心浅灰底 + 略深的描边，让人一眼看出这里可以打字
-            .background(if (IsDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF1F5F9))
-            .border(1.dp, if (IsDark) GlassEdge else Color(0xFFE2E8F0), RoundedCornerShape(CdsRadius.xl))
+            .background(if (IsDark) Color.White.copy(alpha = 0.10f) else com.schedule.rachelding.ui.theme.FillRaised)
+            .border(1.dp, if (IsDark) GlassEdge else CdsBrand.soft, RoundedCornerShape(CdsRadius.xl))
             .padding(horizontal = CdsSpace.sm),
         contentAlignment = Alignment.CenterStart,
     ) {

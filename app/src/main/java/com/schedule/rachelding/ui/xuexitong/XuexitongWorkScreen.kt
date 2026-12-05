@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -1083,7 +1084,7 @@ private fun FullImagePreview(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(androidx.compose.ui.graphics.Color(0xFF000000)),
+                .background(CdsPalette.gray0),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -1104,12 +1105,12 @@ private fun FullImagePreview(
                     "${pagerState.currentPage + 1} / ${urls.size}",
                     fontSize = CdsType.bodySm,
                     fontWeight = FontWeight.Medium,
-                    color = androidx.compose.ui.graphics.Color(0xCCFFFFFF),
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 54.dp)
                         .clip(RoundedCornerShape(CdsRadius.panel))
-                        .background(androidx.compose.ui.graphics.Color(0x66000000))
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
                         .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
             }

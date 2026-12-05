@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -30,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.ui.theme.*
 
 internal val DangerBg: Color get() = if (IsDark) CdsRole.danger.copy(alpha = 0.2f) else com.schedule.rachelding.ui.theme.TintDangerSoft
-internal val DangerFg: Color get() = if (IsDark) Color(0xFFFF9B95) else CdsRole.danger
+internal val DangerFg: Color get() = if (IsDark) CdsPalette.red79 else CdsRole.danger
 
 @Composable
 internal fun SettingsTheme(content: @Composable () -> Unit) {
@@ -148,7 +149,7 @@ internal fun SettingsHint(text: String, error: Boolean = false) {
             .clip(RoundedCornerShape(CdsRadius.xl))
             .background(
                 if (error) MaterialTheme.colorScheme.errorContainer.copy(alpha = .35f)
-                else if (IsDark) Color(0xFF232326) else com.schedule.rachelding.ui.theme.FillRaised
+                else if (IsDark) com.schedule.rachelding.ui.theme.CardWhite else com.schedule.rachelding.ui.theme.FillRaised
             )
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {

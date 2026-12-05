@@ -126,7 +126,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                         Row(
                             Modifier
                                 .clip(CircleShape)
-                                .background(if (on) UJingFill else (if (IsDark) Color.White.copy(alpha = 0.06f) else Color(0xFFEDEDF6)))
+                                .background(if (on) UJingFill else (if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.TintNeutral))
                                 .emilTap(enabled = !s.washerBusy, onTap = { model.selectWasherDeviceType(d.deviceTypeId) })
                                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,

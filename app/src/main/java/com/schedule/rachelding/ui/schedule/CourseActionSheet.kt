@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -77,12 +78,12 @@ fun CourseActionSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmDelete by remember { mutableStateOf(false) }
     val pal = paletteFor(course.name)
-    val cardBg = if (IsDark) Color(0xFF1E1E22) else Color.White
+    val cardBg = if (IsDark) com.schedule.rachelding.ui.theme.TintNeutral else Color.White
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (IsDark) Color(0xFF16161A) else Color(0xFFF7F7F9),
+        containerColor = CdsPalette.red98_red54,
     ) {
         SyncSystemBarIcons()
         Column(Modifier.fillMaxWidth().padding(horizontal = CdsLayout.gutter)) {
@@ -167,7 +168,7 @@ fun CourseActionSheet(
                             tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, modifier = Modifier.size(18.dp),
                         )
                     },
-                    bg = if (IsDark) Color(0xFF2A1A1A) else com.schedule.rachelding.ui.theme.TintDangerSoft,
+                    bg = if (IsDark) CdsPalette.red13 else com.schedule.rachelding.ui.theme.TintDangerSoft,
                     textColor = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     // 删除不可逆，先弹确认
                 ) { confirmDelete = true }

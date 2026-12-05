@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui
 
 import androidx.compose.animation.AnimatedContent
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
@@ -124,7 +125,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 private val TabInk: Color
-    get() = Color(0xFF9AA3B2)
+    get() = CdsPalette.blue65
 
 /** 课表滚动联动：滚动时底栏遮罩加深（ScheduleScreen 写入，底栏读取） */
 object GlassBarState {
@@ -891,7 +892,7 @@ private fun GlassBottomBar(
                         .layerBackdrop(tabsBackdrop)
                         .graphicsLayer {
                             translationX = panelOffset
-                            colorFilter = ColorFilter.tint(Color(0xFF4E6EF2))
+                            colorFilter = ColorFilter.tint(CdsPalette.blue63)
                         }
                         .padding(horizontal = CdsSpace.xs)
                         .fillMaxWidth()

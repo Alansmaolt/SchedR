@@ -213,7 +213,7 @@ fun NoticeCenterSheet(
         sheetState = sheetState,
         containerColor = NoticeBg,
         shape = NoticeSheetShape,
-        scrimColor = Color(0x591A202C),
+        scrimColor = com.schedule.rachelding.ui.theme.FillRaised.copy(alpha = 0.35f),
         dragHandle = {
             Box(Modifier.fillMaxWidth().padding(top = CdsSpace.sm, bottom = CdsSpace.hairline), contentAlignment = Alignment.Center) {
                 Box(

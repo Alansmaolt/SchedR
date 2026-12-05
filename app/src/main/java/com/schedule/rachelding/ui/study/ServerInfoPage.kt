@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -143,14 +144,14 @@ internal fun ServerInfoPage(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(Color(0x14D14343))
+                    .background(CdsPalette.red54_15.copy(alpha = 0.08f))
                     .padding(CdsSpace.md),
             ) {
                 Text(
                     "调用失败",
                     fontSize = CdsType.caption,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFD14343),
+                    color = CdsPalette.red54_16,
                 )
                 Spacer(Modifier.height(CdsSpace.xs))
                 Text(
@@ -398,9 +399,9 @@ private fun SectionHeader(
     onRefresh: (() -> Unit)? = null,
 ) {
     val color = when (status) {
-        StatusDot.GOOD -> Color(0xFF34A853)
-        StatusDot.WARN -> Color(0xFFE8A33D)
-        StatusDot.BAD -> Color(0xFFD14343)
+        StatusDot.GOOD -> CdsPalette.green43_2
+        StatusDot.WARN -> CdsPalette.amber57_2
+        StatusDot.BAD -> CdsPalette.red54_17
         StatusDot.BUSY -> BrandGreen
         StatusDot.IDLE -> InkGray
     }
@@ -461,9 +462,9 @@ private fun SectionHeader(
 private fun LatencyChart(probe: UrpRepository.ServerProbe) {
     val segs = listOf(
         Triple("DNS", probe.dnsMs, BrandGreen),
-        Triple("TCP", probe.tcpMs, Color(0xFF5B8DEF)),
-        Triple("TLS", probe.tlsMs, Color(0xFF9C6ADE)),
-        Triple("首字节", probe.ttfbMs, Color(0xFFE8A33D)),
+        Triple("TCP", probe.tcpMs, CdsPalette.blue65_2),
+        Triple("TLS", probe.tlsMs, CdsPalette.violet64),
+        Triple("首字节", probe.ttfbMs, CdsPalette.amber57_3),
     )
     val maxVal = segs.map { it.second }.filter { it > 0 }.maxOrNull() ?: 1L
 
@@ -582,8 +583,8 @@ private fun GaugeRow(
                     .clip(RoundedCornerShape(CdsRadius.xs))
                     .background(
                         when {
-                            fraction > 0.85f -> Color(0xFFD14343)
-                            fraction > 0.6f -> Color(0xFFE8A33D)
+                            fraction > 0.85f -> CdsPalette.red54_18
+                            fraction > 0.6f -> CdsPalette.amber57_4
                             else -> BrandGreen
                         }
                     )

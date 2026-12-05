@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
 import android.graphics.BitmapFactory
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -267,7 +268,7 @@ internal fun CaptchaDialog(
                     error,
                     fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
-                    color = Color(0xFFD14343),
+                    color = CdsPalette.red54_2,
                 )
             }
 
@@ -330,20 +331,20 @@ internal fun ErrorBanner(message: String, onRetry: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(Color(0x14D14343))
+            .background(CdsPalette.red54_3.copy(alpha = 0.08f))
             .padding(CdsSpace.md),
     ) {
         Text(
             message,
             fontSize = CdsType.bodySm,
             lineHeight = 19.sp,
-            color = Color(0xFFC03A3A),
+            color = CdsPalette.red49,
         )
         Spacer(Modifier.height(CdsSpace.sm))
         Row(
             Modifier
                 .clip(RoundedCornerShape(CdsRadius.lg))
-                .background(Color(0xFFD14343))
+                .background(CdsPalette.red54_4)
                 .clickable { onRetry() }
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         ) {

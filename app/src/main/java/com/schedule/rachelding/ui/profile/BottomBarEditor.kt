@@ -122,8 +122,8 @@ fun BottomBarEditor(
                     val fill = if (draggingId != null && draggingFromBar) {
                         BrandGreen.copy(alpha = 0.06f)
                     } else {
-                        if (com.schedule.rachelding.ui.theme.IsDark) Color(0xFF151517)
-                        else Color(0xFFF2F2F7)
+                        if (com.schedule.rachelding.ui.theme.IsDark) com.schedule.rachelding.ui.theme.FillFaint
+                        else com.schedule.rachelding.ui.theme.FillFaint
                     }
                     drawRoundRect(
                         color = fill,
@@ -300,9 +300,9 @@ fun BottomBarEditor(
                     val radius = 20.dp.toPx()
                     drawRoundRect(
                         color = if (com.schedule.rachelding.ui.theme.IsDark) {
-                            Color(0xFF242426)
+                            com.schedule.rachelding.ui.theme.CardWhite
                         } else {
-                            Color(0xFFFBFBFD)
+                            com.schedule.rachelding.ui.theme.CardWhite
                         },
                         size = Size(size.width, size.height),
                         cornerRadius = CornerRadius(radius, radius),

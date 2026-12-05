@@ -26,6 +26,7 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.SageBg
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 
 /**
  * 通用卡片容器（CDS 化）。
@@ -94,7 +95,7 @@ internal fun ServiceMessage(
 @Composable
 internal fun LifeTheme(kind: Color = Color.Unspecified, content: @Composable () -> Unit) {
     val primary = if (kind == Color.Unspecified) {
-        if (IsDark) Color(0xFFA8CFFF) else com.schedule.rachelding.ui.theme.BrandGreen
+        if (IsDark) CdsBrand.onSoft else com.schedule.rachelding.ui.theme.BrandGreen
     } else {
         kind
     }

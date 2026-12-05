@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsRole
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
@@ -15,31 +16,31 @@ import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.paletteFor
 
 // 设计稿强调色：科技蓝
-val NoticeBlue: Color get() = if (IsDark) Color(0xFF8EC3F0) else CdsBrand.ink
-val NoticeBlueSoft: Color get() = if (IsDark) Color(0xFF17324D) else com.schedule.rachelding.ui.theme.TintInfo
-val NoticeBg: Color get() = if (IsDark) Color(0xFF0A0A0D) else Color(0xFFF7F8FA)
-val NoticeCard: Color get() = if (IsDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)
-val NoticeHairline: Color get() = if (IsDark) Color(0xFF2C2F37) else Color(0xFFF0F4F8)
-val NoticeCapsule: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFEDF2F7)
-val NoticeInk: Color get() = if (IsDark) Color(0xFFF0F1F5) else Color(0xFF1A202C)
-val NoticeSub: Color get() = if (IsDark) Color(0xFFC3C8D2) else Color(0xFF4A5568)
+val NoticeBlue: Color get() = if (IsDark) CdsPalette.blue75 else CdsBrand.ink
+val NoticeBlueSoft: Color get() = if (IsDark) CdsBrand.soft else com.schedule.rachelding.ui.theme.TintInfo
+val NoticeBg: Color get() = CdsPalette.red98_red52
+val NoticeCard: Color get() = CdsPalette.gray100_red55_3
+val NoticeHairline: Color get() = CdsPalette.pink97_red59
+val NoticeCapsule: Color get() = CdsPalette.pink96_red58
+val NoticeInk: Color get() = CdsPalette.red55_red97
+val NoticeSub: Color get() = CdsPalette.red65_red88
 
 // 11–12sp 的 meta 文字按 WCAG AA 要 4.5:1。#718096 在白底只有 4.02、
 // 在画布 #F7F8FA 上 3.78，属不合格；#667085 是 4.97 / 4.68，跨这两种底都过线。
-val NoticeMeta: Color get() = if (IsDark) Color(0xFF98A0AE) else Color(0xFF667085)
+val NoticeMeta: Color get() = CdsPalette.red70_red80
 
 // 只用于「非文字」场景（图标 tint、轨道、占位装饰）。任何会被阅读的小字
 // 都不该用它：它在白底只有 2.26:1，正是 P4 那批不合格文字的来源。
-val NoticeFaint: Color get() = if (IsDark) Color(0xFF737B89) else Color(0xFFA0AEC0)
+val NoticeFaint: Color get() = CdsPalette.red81_red73
 
 // 作业红：原来的 #E53E3E 落在 #FFF5F5 上只有 3.86:1，#C53030 是 5.11:1。
-val NoticeDangerFg: Color get() = if (IsDark) Color(0xFFF3A0A0) else CdsRole.danger
-val NoticeDangerBg: Color get() = if (IsDark) Color(0xFF3A1F1F) else com.schedule.rachelding.ui.theme.TintDangerSoft
-val NoticeDangerBorder: Color get() = if (IsDark) Color(0xFF7C3A3A) else Color(0xFFFEB2B2)
-val NoticeNeutral: Color get() = if (IsDark) Color(0xFF56606E) else Color(0xFFCBD5E0)
+val NoticeDangerFg: Color get() = if (IsDark) CdsPalette.red79_2 else CdsRole.danger
+val NoticeDangerBg: Color get() = if (IsDark) CdsRole.dangerSoft else com.schedule.rachelding.ui.theme.TintDangerSoft
+val NoticeDangerBorder: Color get() = CdsPalette.amber85_amber61
+val NoticeNeutral: Color get() = CdsPalette.red90_red67
 
 /** 玻璃卡外缘描边：白卡落在浅灰背景上，需要一点冷灰对比才看得出玻璃边 */
-val GlassEdgeShadow: Color get() = if (IsDark) Color(0xFF11131A) else Color(0x1A2B3441)
+val GlassEdgeShadow: Color get() = if (IsDark) com.schedule.rachelding.ui.theme.FillFaint else CdsPalette.blue21.copy(alpha = 0.1f)
 
 val NoticeCardShape = RoundedCornerShape(CdsRadius.composer)
 val NoticeSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
@@ -54,11 +55,11 @@ data class NoticeCourseVisual(
 /** 设计稿指定的课表马卡龙联动色；其余课程沿用应用既有课程色。 */
 fun courseBaseColor(courseName: String): Color = when {
     courseName.isBlank() -> NoticeNeutral
-    courseName.contains("软件工程") -> Color(0xFFF4B8B8)
+    courseName.contains("软件工程") -> CdsPalette.red84
     courseName.contains("WEB应用开发", ignoreCase = true) ||
-        courseName.contains("WEB 应用开发", ignoreCase = true) -> Color(0xFFF2C6B6)
-    courseName.contains("计算机网络") -> Color(0xFFE9B8D2)
-    courseName.contains("操作系统") -> Color(0xFFC3CEEA)
+        courseName.contains("WEB 应用开发", ignoreCase = true) -> CdsPalette.red83
+    courseName.contains("计算机网络") -> CdsPalette.pink82
+    courseName.contains("操作系统") -> CdsBrand.border
     else -> paletteFor(courseName).container
 }
 
