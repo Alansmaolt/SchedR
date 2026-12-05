@@ -1,7 +1,9 @@
 package com.schedule.rachelding.ui.homework
 
-import androidx.compose.animation.animateColorAsState
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,28 +35,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkError
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkItem
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkSummary
-import com.schedule.rachelding.ui.glass.liquidPress
-import com.schedule.rachelding.ui.theme.cds.CdsRadius
-import com.schedule.rachelding.ui.theme.cds.CdsRole
-import com.schedule.rachelding.ui.theme.cds.CdsSpace
-import com.schedule.rachelding.ui.theme.cds.CdsSurface
-import com.schedule.rachelding.ui.theme.cds.CdsText
-import com.schedule.rachelding.ui.theme.cds.CdsType
 import kotlinx.coroutines.delay
 
 /**
- * 作业页。
+ * 作业列表页。
  *
- * 结构：sticky 汇总条 → 按课程分组的条目 → 底部留白。
- *
- * 它不复制口袋那套蓝色视觉，只借它的信息层级：
- * 课程分组、状态胶囊、倒计时、顶部汇总。颜色全部走 [CdsRole] / [CdsText]。
+ * 视觉完全照口袋微工具箱的 `homework.wxss`：
+ *   nav-bar 88rpx / 标题 32rpx 700 / 卡片 16rpx 圆角 + 2rpx #e5e8ee 描边
+ *   左侧 6rpx 状态条、天数块、28rpx 标题、chip、20rpx 截止、21rpx 状态
+ * 尺寸统一走 [rpx]，换算规则 750rpx = 屏宽，与它一致。
  */
 @Composable
 fun HomeworkScreen(
@@ -62,19 +61,20 @@ fun HomeworkScreen(
     onRefresh: () -> Unit,
     onOpenItem: (HomeworkItem) -> Unit,
     onConsumeFocus: () -> Unit,
-    /** 长按刷新：清掉 9010 / 403 的本地冷却并立即重试。 */
     onClearCooling: () -> Unit = {},
+    onLoadCaptcha: () -> Unit = {},
+    onSubmitCaptcha: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     var highlightKey by remember { mutableStateOf<String?>(null) }
+    var codeInput by remember { mutableStateOf("") }
 
-    // 定位：从通知/顶部卡带进来的 key，滚动到它并高亮两秒
     LaunchedEffect(state.focusKey, state.items.size) {
         val key = state.focusKey ?: return@LaunchedEffect
         if (state.items.isEmpty()) return@LaunchedEffect
         val index = state.items.indexOfFirst { it.key == key || it.workId == key }
         if (index >= 0) {
-            listState.animateScrollToItem(index)
+            listState.animateScrollToItem(index + 2)
             highlightKey = state.items[index].key
             delay(2000)
             highlightKey = null
@@ -82,14 +82,14 @@ fun HomeworkScreen(
         onConsumeFocus()
     }
 
-    Column(Modifier.fillMaxSize().background(CdsSurface.s0)) {
-        HomeworkTopBar(
+    // 有验证码挑战会自动拉一次图
+    LaunchedEffect(state.captcha?.imgUrl) {
+        if (state.captcha != null && state.captchaImage == null) onLoadCaptcha()
+    }
+
+    Column(Modifier.fillMaxSize().background(PocketColor.bg)) {
+        PocketNavBar(
             title = "作业",
-            subtitle = if (state.snapshot.fromCache && state.snapshot.fetchedAt > 0L) {
-                "缓存 · 下拉刷新"
-            } else {
-                ""
-            },
             onBack = onBack,
             onRefresh = onRefresh,
             refreshing = state.refreshing,
@@ -97,64 +97,61 @@ fun HomeworkScreen(
         )
 
         when (state.phase) {
-            HomeworkUiState.Phase.LOADING -> LoadingState()
-            HomeworkUiState.Phase.EMPTY -> EmptyStateBlock(
-                title = "没有作业",
-                subtitle = "学习通里的作业、测验会汇总到这里",
-            )
-            HomeworkUiState.Phase.ERROR -> ErrorStateBlock(
-                message = state.snapshot.message.ifBlank { "刷新失败" },
+            HomeworkUiState.Phase.LOADING -> LoadingSkeleton()
+            HomeworkUiState.Phase.EMPTY -> EmptyCard("暂无作业", "学习通里的作业、测验会汇总到这里")
+            HomeworkUiState.Phase.ERROR -> ErrorCard(
+                message = state.snapshot.message.ifBlank { "加载失败" },
                 detail = state.snapshot.detail,
-                kind = state.snapshot.error,
                 onRetry = onRefresh,
             )
-            HomeworkUiState.Phase.OFFLINE -> ErrorStateBlock(
+            HomeworkUiState.Phase.OFFLINE -> ErrorCard(
                 message = "网络不通",
-                detail = "检查连接后下拉刷新",
-                kind = HomeworkError.OFFLINE,
+                detail = "检查连接后重试",
                 onRetry = onRefresh,
             )
-            HomeworkUiState.Phase.READY -> {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = CdsSpace.xxl),
-                ) {
-                    item(key = "summary") {
-                        HomeworkSummaryBar(state.snapshot.summary)
+            HomeworkUiState.Phase.READY -> LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = rpx(24), end = rpx(24), top = rpx(16), bottom = rpx(48),
+                ),
+            ) {
+                // 9010 验证码：原地过验证，不用跳浏览器
+                state.captcha?.let {
+                    item(key = "captcha") {
+                        CaptchaBlock(
+                            image = state.captchaImage,
+                            busy = state.captchaBusy,
+                            code = codeInput,
+                            onCodeChange = { codeInput = it },
+                            onReload = onLoadCaptcha,
+                            onSubmit = { onSubmitCaptcha(codeInput) },
+                        )
                     }
-                    // 部分成功：列表照常显示，顶部留一条提示
-                    if (state.snapshot.error != HomeworkError.NONE &&
-                        state.snapshot.message.isNotBlank()
-                    ) {
-                        item(key = "warn") {
-                            InlineBanner(
-                                text = state.snapshot.message,
-                                detail = state.snapshot.detail,
-                            )
-                        }
+                }
+
+                item(key = "stats") { StatRow(state.snapshot.summary) }
+
+                val nearest = state.snapshot.summary.nearestText()
+                if (nearest.isNotBlank()) {
+                    item(key = "near") { NearCard(nearest, state.snapshot.summary) }
+                }
+
+                state.message?.let { msg ->
+                    item(key = "msg") { WarnCard(msg) }
+                }
+
+                val grouped = state.items.groupBy { it.courseName.ifBlank { "未分组" } }
+                grouped.forEach { (course, rows) ->
+                    item(key = "head-$course") {
+                        GroupHead(course = course, count = rows.size)
                     }
-                    // 点开作业失败的原因（不显示的话，用户只会觉得「点不开」）
-                    state.message?.let { msg ->
-                        item(key = "msg") {
-                            InlineBanner(
-                                text = msg,
-                                detail = if (state.detailLoading) "正在打开…" else "",
-                            )
-                        }
-                    }
-                    val grouped = state.items.groupBy { it.courseName.ifBlank { "未分组" } }
-                    grouped.forEach { (course, rows) ->
-                        item(key = "head-$course") {
-                            CourseHeader(course = course, count = rows.size)
-                        }
-                        items(rows, key = { it.key }) { item ->
-                            HomeworkRow(
-                                item = item,
-                                highlighted = highlightKey == item.key,
-                                onClick = { onOpenItem(item) },
-                            )
-                        }
+                    items(rows, key = { it.key }) { item ->
+                        HwCard(
+                            item = item,
+                            highlighted = highlightKey == item.key,
+                            onClick = { onOpenItem(item) },
+                        )
                     }
                 }
             }
@@ -162,287 +159,447 @@ fun HomeworkScreen(
     }
 }
 
+/** nav-bar：白底 88rpx 高，标题 32rpx 700，底部 2rpx #eef1f5。 */
 @Composable
-private fun HomeworkTopBar(
+private fun PocketNavBar(
     title: String,
-    subtitle: String,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     refreshing: Boolean,
-    onClearCooling: () -> Unit = {},
+    onClearCooling: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "‹",
-            color = CdsText.primary,
-            fontSize = CdsType.display,
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CdsRadius.shapePill)
-                .liquidPress(pressedScale = 0.94f, onClick = onBack)
-                .padding(start = CdsSpace.sm),
-        )
-        Column(Modifier.weight(1f)) {
+    Column(Modifier.fillMaxWidth().background(PocketColor.white).statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth().height(rpx(88))) {
+            Text(
+                "‹",
+                color = PocketColor.ink,
+                fontSize = 26.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(rpx(88))
+                    .height(rpx(88))
+                    .clickable(onClick = onBack),
+                textAlign = TextAlign.Center,
+            )
             Text(
                 title,
-                color = CdsText.primary,
-                fontSize = CdsType.titleLg,
-                fontWeight = FontWeight.SemiBold,
+                color = PocketColor.ink,
+                fontSize = rpx(32).value.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = rpx(1).value.sp,
+                modifier = Modifier.align(Alignment.Center),
             )
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, color = CdsText.muted, fontSize = CdsType.caption)
-            }
+            Text(
+                if (refreshing) "刷新中" else "刷新",
+                color = PocketColor.muted,
+                fontSize = rpx(23).value.sp,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .height(rpx(88))
+                    .padding(horizontal = rpx(24))
+                    .clickable(enabled = !refreshing, onClick = onRefresh),
+            )
         }
-        // 单击刷新；长按清掉风控冷却（9010 停了 1 小时时用这个立即重试）
-        Text(
-            if (refreshing) "刷新中…" else "刷新",
-            color = if (refreshing) CdsText.muted else CdsRole.info,
-            fontSize = CdsType.label,
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(CdsRadius.shapePill)
-                .liquidPress(
-                    enabled = !refreshing,
-                    pressedScale = 0.94f,
-                    onLongClick = onClearCooling,
-                    onClick = onRefresh,
-                )
-                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
-        )
+        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
     }
 }
 
-/** 顶部汇总条。口径和口袋一致：未交 / 今天 / 已交 / 已截止 / 最近剩余。 */
+/** 统计卡：.stat-card 白底 16rpx 圆角 2rpx 描边。 */
 @Composable
-private fun HomeworkSummaryBar(summary: HomeworkSummary) {
+private fun StatRow(summary: HomeworkSummary) {
+    Row(Modifier.fillMaxWidth().padding(top = rpx(16))) {
+        StatCell("未交", summary.todoCount, PocketColor.danger, Modifier.weight(1f))
+        Spacer(Modifier.width(rpx(16)))
+        StatCell("今天", summary.todayCount, PocketColor.warn, Modifier.weight(1f))
+        Spacer(Modifier.width(rpx(16)))
+        StatCell("已交", summary.doneCount, PocketColor.success, Modifier.weight(1f))
+        Spacer(Modifier.width(rpx(16)))
+        StatCell("已截止", summary.expiredCount, PocketColor.faint, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(rpx(16)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
+            .padding(start = rpx(20), end = rpx(20), top = rpx(20), bottom = rpx(16)),
+    ) {
+        Text(
+            value.toString(),
+            color = if (value == 0) PocketColor.faint else color,
+            fontSize = rpx(40).value.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(label, color = PocketColor.muted, fontSize = rpx(21).value.sp)
+    }
+}
+
+/** 最近截止：.near-card 黑卡 16rpx 圆角。 */
+@Composable
+private fun NearCard(text: String, summary: HomeworkSummary) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = CdsSpace.lg)
-            .clip(CdsRadius.shapeXxl)
-            .background(CdsSurface.s2)
-            .padding(CdsSpace.lg),
+            .padding(top = rpx(16))
+            .clip(RoundedCornerShape(rpx(16)))
+            .background(PocketColor.ink)
+            .padding(rpx(24)),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SummaryCell("未交", summary.todoCount.toString(), CdsRole.danger, Modifier.weight(1f))
-            SummaryCell("今天", summary.todayCount.toString(), CdsRole.warning, Modifier.weight(1f))
-            SummaryCell("已交", summary.doneCount.toString(), CdsRole.success, Modifier.weight(1f))
-            SummaryCell("已截止", summary.expiredCount.toString(), CdsText.muted, Modifier.weight(1f))
-        }
-        val nearest = summary.nearestText()
-        if (nearest.isNotBlank()) {
-            Spacer(Modifier.height(CdsSpace.sm))
-            Text(
-                listOf(nearest, "${summary.courseCount} 门课程").joinToString(" · "),
-                color = CdsText.secondary,
-                fontSize = CdsType.bodySm,
-            )
-        }
+        Text(
+            "最近截止",
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = rpx(20).value.sp,
+            letterSpacing = rpx(1).value.sp,
+        )
+        Spacer(Modifier.height(rpx(8)))
+        Text(
+            text,
+            color = Color.White,
+            fontSize = rpx(34).value.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(rpx(4)))
+        Text(
+            "${summary.todoCount} 项未交 · ${summary.courseCount} 门课程",
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = rpx(21).value.sp,
+        )
     }
 }
 
+/** 分组头：.group-head margin 32rpx 4rpx 12rpx。 */
 @Composable
-private fun SummaryCell(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier.padding(vertical = CdsSpace.xs)) {
-        Text(value, color = color, fontSize = CdsType.titleLg, fontWeight = FontWeight.SemiBold)
-        Text(label, color = CdsText.muted, fontSize = CdsType.caption)
-    }
-}
-
-@Composable
-private fun CourseHeader(course: String, count: Int) {
+private fun GroupHead(course: String, count: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.lg, bottom = CdsSpace.sm),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = rpx(4), end = rpx(4), top = rpx(32), bottom = rpx(12)),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(CdsRole.info))
-        Spacer(Modifier.width(CdsSpace.sm))
         Text(
             course,
-            color = CdsText.primary,
-            fontSize = CdsType.body,
-            fontWeight = FontWeight.Medium,
+            color = PocketColor.groupTitle,
+            fontSize = rpx(23).value.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = rpx(1).value.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text("$count 项", color = CdsText.muted, fontSize = CdsType.caption)
+        Text(
+            "$count 项",
+            color = PocketColor.faint,
+            fontSize = rpx(22).value.sp,
+            modifier = Modifier.padding(start = rpx(12)),
+        )
     }
 }
 
+/**
+ * 作业卡：.hw-card
+ * 白底 / 2rpx #e5e8ee / 圆角 16rpx / padding 24rpx / 左侧 6rpx 状态条
+ */
 @Composable
-private fun HomeworkRow(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(
-        targetValue = when {
-            highlighted -> CdsRole.warningSoft
-            else -> CdsSurface.s2
-        },
-        label = "hwRowBg",
-    )
-    val statusColor = when {
-        item.isDone -> CdsText.muted
-        item.isClosed -> CdsText.muted
-        item.leftMinutes <= 24 * 60 -> CdsRole.danger
-        else -> CdsRole.warning
+private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit) {
+    val barColor = when {
+        item.isDone -> PocketColor.barDone
+        item.isClosed -> PocketColor.barExpired
+        else -> PocketColor.barPending
     }
-    val statusText = when {
-        item.isDone -> "已交"
-        item.isClosed -> "已截止"
-        item.statusText.isNotBlank() -> item.statusText
-        else -> "未交"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = rpx(16))
+            .clip(RoundedCornerShape(rpx(16)))
+            .background(if (highlighted) Color(0xFFFFFBEB) else PocketColor.white)
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
+            .clickable(onClick = onClick)
+            .heightIn(min = rpx(140)),
+    ) {
+        Box(Modifier.width(rpx(6)).height(rpx(140)).background(barColor))
+        Row(Modifier.padding(rpx(24)).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // 天数块 hw-days
+            Column(
+                Modifier.width(rpx(90)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val (num, unit, color) = dayBlock(item)
+                Text(
+                    num,
+                    color = color,
+                    fontSize = rpx(if (num.length > 2) 34 else 46).value.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = (rpx(46).value * 1.05f).sp,
+                )
+                if (unit.isNotBlank()) {
+                    Text(
+                        unit,
+                        color = PocketColor.muted,
+                        fontSize = rpx(19).value.sp,
+                        modifier = Modifier.padding(top = rpx(4)),
+                    )
+                }
+            }
+            Spacer(Modifier.width(rpx(16)))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.name,
+                    color = PocketColor.ink,
+                    fontSize = rpx(28).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = (rpx(28).value * 1.4f).sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(rpx(12)))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val stateText = stateLabel(item)
+                    Text(
+                        stateText,
+                        color = stateColor(item),
+                        fontSize = rpx(21).value.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (item.leftText.isNotBlank()) {
+                        Spacer(Modifier.width(rpx(12)))
+                        Text(
+                            item.leftText,
+                            color = PocketColor.faint,
+                            fontSize = rpx(20).value.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
+}
 
+/** 左侧天数块：未交给剩余天数，已交给「已交」，过期给「过期」。 */
+private fun dayBlock(item: HomeworkItem): Triple<String, String, Color> = when {
+    item.isDone -> Triple("✓", "已交", PocketColor.success)
+    item.isClosed -> Triple("—", "已截止", PocketColor.danger)
+    item.leftMinutes == Int.MAX_VALUE -> Triple("?", "未知", PocketColor.faint)
+    item.leftMinutes <= 0 -> Triple("0", "已到期", PocketColor.danger)
+    item.leftMinutes < 60 -> Triple(item.leftMinutes.toString(), "分钟", PocketColor.warn)
+    item.leftMinutes < 24 * 60 -> Triple((item.leftMinutes / 60).toString(), "小时", PocketColor.warn)
+    else -> Triple((item.leftMinutes / (24 * 60)).toString(), "天", PocketColor.ink)
+}
+
+private fun stateLabel(item: HomeworkItem): String = when {
+    item.isDone -> "已完成"
+    item.isClosed -> "已截止"
+    item.statusText.isNotBlank() -> item.statusText
+    else -> "未提交"
+}
+
+private fun stateColor(item: HomeworkItem): Color = when {
+    item.isDone -> PocketColor.successText
+    item.isClosed -> PocketColor.muted
+    item.leftMinutes <= 24 * 60 -> PocketColor.danger
+    else -> PocketColor.muted
+}
+
+/** 9010 验证码区块：虚线框 + 图 + 输入 + 黑色按钮，照 .captcha-* 样式。 */
+@Composable
+private fun CaptchaBlock(
+    image: ByteArray?,
+    busy: Boolean,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    onReload: () -> Unit,
+    onSubmit: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
-            .clip(CdsRadius.shapeXxl)
-            .background(bg)
-            .liquidPress(pressedScale = 0.985f, onClick = onClick)
-            .heightIn(min = 64.dp)
-            .padding(CdsSpace.md),
+            .padding(bottom = rpx(16))
+            .clip(RoundedCornerShape(rpx(16)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
+            .padding(rpx(24)),
     ) {
+        Text(
+            "超星要求输入验证码",
+            color = PocketColor.ink,
+            fontSize = rpx(26).value.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            "过掉这一次，后面一小时就不会再被打断",
+            color = PocketColor.muted,
+            fontSize = rpx(21).value.sp,
+            modifier = Modifier.padding(top = rpx(4)),
+        )
+        Spacer(Modifier.height(rpx(16)))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.name,
-                color = CdsText.primary,
-                fontSize = CdsType.body,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(CdsSpace.sm))
-            StatusPill(text = statusText, color = statusColor)
+            Box(
+                Modifier
+                    .size(width = rpx(260), height = rpx(100))
+                    .clip(RoundedCornerShape(rpx(12)))
+                    .background(Color(0xFFF2F4F7))
+                    .border(rpx(2), Color(0xFFC9CFD9), RoundedCornerShape(rpx(12)))
+                    .clickable(onClick = onReload),
+                contentAlignment = Alignment.Center,
+            ) {
+                val bitmap = remember(image) {
+                    image?.takeIf { it.isNotEmpty() }?.let {
+                        runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                            .getOrNull()?.asImageBitmap()
+                    }
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "验证码",
+                        modifier = Modifier.fillMaxSize().padding(rpx(6)),
+                    )
+                } else {
+                    Text(
+                        if (busy) "加载中…" else "点击加载",
+                        color = PocketColor.muted,
+                        fontSize = rpx(22).value.sp,
+                    )
+                }
+            }
+            Spacer(Modifier.width(rpx(16)))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(rpx(72))
+                    .clip(RoundedCornerShape(rpx(12)))
+                    .background(PocketColor.fill)
+                    .padding(horizontal = rpx(20)),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (code.isEmpty()) {
+                    Text("输入验证码", color = PocketColor.muted, fontSize = rpx(22).value.sp)
+                }
+                BasicTextField(
+                    value = code,
+                    onValueChange = onCodeChange,
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = PocketColor.ink,
+                        fontSize = rpx(26).value.sp,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
-        if (item.leftText.isNotBlank() || item.statusText.isNotBlank()) {
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                listOfNotNull(
-                    item.leftText.takeIf { it.isNotBlank() },
-                    item.statusText.takeIf { it.isNotBlank() && !item.isDone },
-                ).joinToString(" · "),
-                color = CdsText.secondary,
-                fontSize = CdsType.caption,
-            )
-        }
+        Spacer(Modifier.height(rpx(16)))
+        Text(
+            if (busy) "提交中…" else "提交验证",
+            color = Color.White,
+            fontSize = rpx(26).value.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(rpx(72))
+                .clip(RoundedCornerShape(rpx(12)))
+                .background(PocketColor.ink)
+                .clickable(enabled = !busy && code.isNotBlank(), onClick = onSubmit)
+                .padding(vertical = rpx(22)),
+        )
     }
 }
 
 @Composable
-private fun StatusPill(text: String, color: Color) {
+private fun WarnCard(text: String) {
     Text(
         text,
-        color = color,
-        fontSize = CdsType.caption,
+        color = Color(0xFFA1610C),
+        fontSize = rpx(22).value.sp,
         modifier = Modifier
-            .clip(CdsRadius.shapePill)
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = CdsSpace.sm, vertical = 2.dp),
+            .fillMaxWidth()
+            .padding(top = rpx(16))
+            .clip(RoundedCornerShape(rpx(12)))
+            .background(Color(0xFFFDF8F1))
+            .border(rpx(2), Color(0xFFF2E6D4), RoundedCornerShape(rpx(12)))
+            .padding(rpx(20)),
     )
 }
 
 @Composable
-private fun InlineBanner(text: String, detail: String) {
+private fun EmptyCard(title: String, subtitle: String) {
     Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
-            .clip(CdsRadius.shapeLg)
-            .background(CdsRole.warningSoft)
-            .padding(CdsSpace.md),
+        Modifier.fillMaxSize().padding(rpx(48)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(text, color = CdsRole.warning, fontSize = CdsType.bodySm)
-        if (detail.isNotBlank()) {
-            Text(detail, color = CdsText.muted, fontSize = CdsType.caption, maxLines = 3)
-        }
+        Text(title, color = PocketColor.ink, fontSize = rpx(28).value.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            subtitle,
+            color = PocketColor.muted,
+            fontSize = rpx(24).value.sp,
+            modifier = Modifier.padding(top = rpx(12)),
+        )
     }
 }
 
 @Composable
-private fun LoadingState() {
+private fun ErrorCard(message: String, detail: String, onRetry: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(CdsSpace.lg),
-        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = rpx(24), vertical = rpx(40))
+            .clip(RoundedCornerShape(rpx(24)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(24)))
+            .padding(rpx(48)),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .clip(CdsRadius.shapeXxl)
-                .background(CdsSurface.s1),
+        Text("加载失败", color = PocketColor.ink, fontSize = rpx(28).value.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            message,
+            color = PocketColor.sub,
+            fontSize = rpx(24).value.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = rpx(12)),
         )
-        repeat(4) {
+        if (detail.isNotBlank()) {
+            Text(
+                detail,
+                color = PocketColor.muted,
+                fontSize = rpx(20).value.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = rpx(8)),
+            )
+        }
+        Text(
+            "重试",
+            color = Color.White,
+            fontSize = rpx(26).value.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .padding(top = rpx(28))
+                .clip(RoundedCornerShape(rpx(40)))
+                .background(PocketColor.ink)
+                .clickable(onClick = onRetry)
+                .padding(horizontal = rpx(48), vertical = rpx(16)),
+        )
+    }
+}
+
+@Composable
+private fun LoadingSkeleton() {
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = rpx(24), vertical = rpx(16)),
+        verticalArrangement = Arrangement.spacedBy(rpx(16)),
+    ) {
+        repeat(5) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
-                    .clip(CdsRadius.shapeXxl)
-                    .background(CdsSurface.s1),
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyStateBlock(title: String, subtitle: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = CdsText.primary, fontSize = CdsType.title)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(subtitle, color = CdsText.muted, fontSize = CdsType.caption)
-        }
-    }
-}
-
-@Composable
-private fun ErrorStateBlock(
-    message: String,
-    detail: String,
-    kind: HomeworkError,
-    onRetry: () -> Unit,
-) {
-    val title = when (kind) {
-        HomeworkError.NEED_LOGIN -> "登录已失效"
-        HomeworkError.CAPTCHA -> "需要过一次验证码"
-        HomeworkError.FORBIDDEN -> "被超星拒绝了"
-        HomeworkError.FREQ -> "访问太频繁"
-        HomeworkError.COOLING -> "暂停中"
-        HomeworkError.FACE -> "需要先过人脸"
-        HomeworkError.READ_ONLY -> "只读作业"
-        HomeworkError.OFFLINE -> "网络不通"
-        else -> "加载失败"
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(CdsSpace.xl),
-        ) {
-            Text(title, color = CdsText.primary, fontSize = CdsType.title)
-            Spacer(Modifier.height(CdsSpace.sm))
-            Text(message, color = CdsText.secondary, fontSize = CdsType.bodySm)
-            if (detail.isNotBlank()) {
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text(detail, color = CdsText.muted, fontSize = CdsType.caption, maxLines = 4)
-            }
-            Spacer(Modifier.height(CdsSpace.lg))
-            Text(
-                "重试",
-                color = CdsRole.info,
-                fontSize = CdsType.label,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(CdsRadius.shapePill)
-                    .liquidPress(pressedScale = 0.94f, onClick = onRetry)
-                    .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
+                    .height(rpx(140))
+                    .clip(RoundedCornerShape(rpx(16)))
+                    .background(PocketColor.white)
+                    .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16))),
             )
         }
     }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.schedule.rachelding.TimetableApp
+import com.schedule.rachelding.data.xuexitong.homework.CaptchaChallenge
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkError
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkException
@@ -36,6 +37,11 @@ data class HomeworkUiState(
     val focusKey: String? = null,
     /** 上传完成事件：UI 消费后把 [html] 拼进对应题的答案。 */
     val attachmentEvent: AttachmentEvent? = null,
+    /** 命中 9010 时的验证码挑战；非空则列表页显示验证码区块。 */
+    val captcha: CaptchaChallenge? = null,
+    /** 已下载的验证码图片。 */
+    val captchaImage: ByteArray? = null,
+    val captchaBusy: Boolean = false,
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -95,6 +101,7 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                     s.copy(
                         refreshing = false,
                         snapshot = snapshot,
+                        captcha = snapshot.captcha,
                         phase = phase,
                         message = snapshot.message.takeIf { it.isNotBlank() },
                         messageIsError = snapshot.error != HomeworkError.NONE,
@@ -112,10 +119,12 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val kind = (e as? HomeworkException)?.kind ?: HomeworkError.STRUCTURE
+                val he = e as? HomeworkException
+                val kind = he?.kind ?: HomeworkError.STRUCTURE
                 _state.update { s ->
                     s.copy(
                         refreshing = false,
+                        captcha = he?.captcha ?: s.captcha,
                         phase = if (s.items.isEmpty()) HomeworkUiState.Phase.ERROR
                         else HomeworkUiState.Phase.READY,
                         message = e.message ?: "刷新失败",
@@ -254,6 +263,73 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
         HomeworkGuard.reset()
         _state.update { it.copy(message = "已清除本地冷却，正在重试…", messageIsError = false) }
         refresh(force = true)
+    }
+
+    /** 下载验证码图片。 */
+    fun loadCaptcha() {
+        val challenge = _state.value.captcha ?: return
+        if (_state.value.captchaBusy) return
+        _state.update { it.copy(captchaBusy = true) }
+        viewModelScope.launch {
+            try {
+                val bytes = repo.captchaImage(challenge)
+                _state.update { it.copy(captchaBusy = false, captchaImage = bytes) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        captchaBusy = false,
+                        message = e.message ?: "验证码图片下载失败",
+                        messageIsError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    /** 提交用户输入的验证码，过了就清冷却并重试。 */
+    fun submitCaptcha(code: String) {
+        val challenge = _state.value.captcha ?: return
+        if (code.isBlank() || _state.value.captchaBusy) return
+        _state.update { it.copy(captchaBusy = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val ok = repo.submitCaptcha(challenge, code.trim())
+                if (ok) {
+                    HomeworkGuard.reset()
+                    _state.update {
+                        it.copy(
+                            captchaBusy = false,
+                            captcha = null,
+                            captchaImage = null,
+                            message = "验证通过，正在刷新…",
+                            messageIsError = false,
+                        )
+                    }
+                    refresh(force = true)
+                } else {
+                    _state.update {
+                        it.copy(
+                            captchaBusy = false,
+                            message = "验证码不对，换一张再试",
+                            messageIsError = true,
+                        )
+                    }
+                    loadCaptcha()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        captchaBusy = false,
+                        message = e.message ?: "验证码提交失败",
+                        messageIsError = true,
+                    )
+                }
+            }
+        }
     }
 
     /**

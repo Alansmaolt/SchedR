@@ -165,6 +165,22 @@ data class HomeworkUploadResult(
     val message: String = "",
 )
 
+/**
+ * 9010 图片验证码挑战。
+ *
+ * 口袋的做法是：把超星挡住时返回的那张页面里的「图片地址 + form action + 字段」
+ * 解析出来，在自己界面里显示图片让用户输入，再 POST 回去。
+ * 这样不用跳出 App 去浏览器过验证。
+ */
+data class CaptchaChallenge(
+    val imgUrl: String = "",
+    val formAction: String = "",
+    val fields: List<Pair<String, String>> = emptyList(),
+    val codeName: String = "",
+    val method: String = "POST",
+    val pageUrl: String = "",
+)
+
 /** 回读校验结果：提交后重新拉作答页，把答案逐题比一遍。 */
 data class HomeworkReadback(
     val checked: Int = 0,

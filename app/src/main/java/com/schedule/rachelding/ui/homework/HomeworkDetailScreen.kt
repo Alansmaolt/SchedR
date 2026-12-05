@@ -1,7 +1,10 @@
 package com.schedule.rachelding.ui.homework
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,17 +19,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,28 +38,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkQuestion
 import com.schedule.rachelding.data.xuexitong.homework.QuestionKind
 import com.schedule.rachelding.data.xuexitong.homework.QuestionOption
-import com.schedule.rachelding.ui.glass.liquidPress
-import com.schedule.rachelding.ui.theme.cds.CdsBorder
-import com.schedule.rachelding.ui.theme.cds.CdsRadius
-import com.schedule.rachelding.ui.theme.cds.CdsRole
-import com.schedule.rachelding.ui.theme.cds.CdsSpace
-import com.schedule.rachelding.ui.theme.cds.CdsSurface
-import com.schedule.rachelding.ui.theme.cds.CdsText
-import com.schedule.rachelding.ui.theme.cds.CdsType
 
 /**
  * 作答页。
  *
- * 只做一件事：把题目渲染出来、把答案收集到 `answers`、交给 ViewModel。
- * 提交策略是**两段式**：暂存（幂等）→ 人确认 → 正式交卷，中间不让程序自己决定。
+ * 视觉照口袋的 `homework-detail.wxss`：
+ *   q-card 白底 2rpx #eaedf2 / 圆角 20rpx / padding 28rpx
+ *   option-row 2rpx #e5e8ee / 圆角 10rpx / padding 14rpx 20rpx
+ *   option-key 32rpx 圆（多选 7rpx 方）/ 选中黑底白字
+ *   submit-btn 黑底 / 圆角 16rpx / 28rpx 字 / padding 24rpx
  */
 @Composable
 fun HomeworkDetailScreen(
@@ -70,13 +68,10 @@ fun HomeworkDetailScreen(
     onSaveDraft: (Map<String, String>) -> Unit,
     onSubmit: (Map<String, String>) -> Unit,
     onConsumeMessage: () -> Unit,
-    /** 上传图片：题号 + 字节。 */
     onUploadImage: (String, ByteArray) -> Unit = { _, _ -> },
-    /** 打开附件（交给宿主用浏览器）。 */
     onOpenAttachment: (String) -> Unit = {},
     attachmentEvent: HomeworkUiState.AttachmentEvent? = null,
     onConsumeAttachment: () -> Unit = {},
-    /** 只读页里点「尝试重做」。 */
     onRedo: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -93,6 +88,7 @@ fun HomeworkDetailScreen(
         }
         pickFor = null
     }
+
     val answers = remember(detail) {
         mutableStateMapOf<String, String>().apply {
             detail.questions.forEach { q ->
@@ -100,115 +96,66 @@ fun HomeworkDetailScreen(
             }
         }
     }
-    // 上传成功后把 <p><img></p> 拼进那道题的答案（必须放在 answers 之后）
+
     LaunchedEffect(attachmentEvent) {
         val e = attachmentEvent ?: return@LaunchedEffect
         val cur = answers[e.questionId].orEmpty()
         answers[e.questionId] = if (cur.isBlank()) e.html else cur + e.html
         onConsumeAttachment()
     }
+
     var confirmSubmit by remember { mutableStateOf(false) }
     val answered = answers.count { it.value.isNotBlank() }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(CdsSurface.s0)
-            .imePadding(),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹",
-                color = CdsText.primary,
-                fontSize = CdsType.display,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CdsRadius.shapePill)
-                    .liquidPress(pressedScale = 0.94f, onClick = onBack)
-                    .padding(start = CdsSpace.sm),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    detail.title,
-                    color = CdsText.primary,
-                    fontSize = CdsType.title,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
-                Text(
-                    listOfNotNull(
-                        detail.courseName.takeIf { it.isNotBlank() },
-                        "已答 $answered/${detail.questions.size}",
-                        detail.deadlineText.takeIf { it.isNotBlank() },
-                    ).joinToString(" · "),
-                    color = CdsText.muted,
-                    fontSize = CdsType.caption,
-                )
-            }
-        }
+    Column(Modifier.fillMaxSize().background(PocketColor.bg).imePadding()) {
+        DetailNavBar(
+            title = detail.title,
+            subtitle = "已答 $answered/${detail.questions.size}",
+            onBack = onBack,
+        )
 
         if (message != null) {
-            Row(
-                Modifier
+            Text(
+                message,
+                color = if (messageIsError) PocketColor.danger else PocketColor.successText,
+                fontSize = rpx(22).value.sp,
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
-                    .clip(CdsRadius.shapeLg)
-                    .background(if (messageIsError) CdsRole.dangerSoft else CdsRole.successSoft)
-                    .padding(CdsSpace.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    message,
-                    color = if (messageIsError) CdsRole.danger else CdsRole.success,
-                    fontSize = CdsType.bodySm,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "×",
-                    color = CdsText.muted,
-                    fontSize = CdsType.label,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CdsRadius.shapePill)
-                        .liquidPress(pressedScale = 0.9f, onClick = onConsumeMessage)
-                        .padding(start = CdsSpace.sm),
-                )
-            }
+                    .padding(horizontal = rpx(24), vertical = rpx(12))
+                    .clip(RoundedCornerShape(rpx(12)))
+                    .background(if (messageIsError) Color(0xFFFDECEC) else PocketColor.successSoft)
+                    .clickable(onClick = onConsumeMessage)
+                    .padding(rpx(16)),
+            )
         }
 
         if (detail.readOnly) {
-            Box(
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
-                    .clip(CdsRadius.shapeLg)
-                    .background(CdsRole.warningSoft)
-                    .padding(CdsSpace.md),
+                    .padding(horizontal = rpx(24), vertical = rpx(12))
+                    .clip(RoundedCornerShape(rpx(16)))
+                    .background(Color(0xFFFDF8F1))
+                    .border(rpx(2), Color(0xFFF2E6D4), RoundedCornerShape(rpx(16)))
+                    .padding(rpx(24)),
             ) {
-                Column {
-                    Text(
-                        "这是只读详情页（已提交或已批阅），超星没有下发提交表单，只能看不能交。",
-                        color = CdsRole.warning,
-                        fontSize = CdsType.bodySm,
-                    )
-                    Spacer(Modifier.height(CdsSpace.sm))
-                    Text(
-                        "尝试重做",
-                        color = CdsRole.info,
-                        fontSize = CdsType.caption,
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(CdsRadius.shapePill)
-                            .liquidPress(pressedScale = 0.94f, onClick = onRedo)
-                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                    )
-                }
+                Text(
+                    "这是只读页（已提交或已批阅），超星没有下发提交表单。",
+                    color = Color(0xFFA1610C),
+                    fontSize = rpx(22).value.sp,
+                )
+                Spacer(Modifier.height(rpx(12)))
+                Text(
+                    "尝试重做",
+                    color = PocketColor.ink,
+                    fontSize = rpx(23).value.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(rpx(12)))
+                        .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(12)))
+                        .clickable(onClick = onRedo)
+                        .padding(horizontal = rpx(24), vertical = rpx(12)),
+                )
             }
         }
 
@@ -216,38 +163,24 @@ fun HomeworkDetailScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
-                verticalArrangement = Arrangement.spacedBy(CdsSpace.xs),
+                    .padding(horizontal = rpx(24), vertical = rpx(8)),
             ) {
-                Text("附件 ${detail.attachments.size} 个", color = CdsText.muted, fontSize = CdsType.caption)
                 detail.attachments.forEach { att ->
-                    Row(
-                        Modifier
+                    Text(
+                        att.name,
+                        color = PocketColor.sub,
+                        fontSize = rpx(22).value.sp,
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
-                            .clip(CdsRadius.shapeLg)
-                            .background(CdsSurface.s1)
-                            .liquidPress(
-                                enabled = att.href.isNotBlank(),
-                                pressedScale = 0.99f,
-                                onClick = { if (att.href.isNotBlank()) onOpenAttachment(att.href) },
-                            )
-                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            att.name,
-                            color = CdsText.primary,
-                            fontSize = CdsType.bodySm,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            listOfNotNull(att.type.takeIf { it.isNotBlank() },
-                                att.size.takeIf { it.isNotBlank() }).joinToString(" · "),
-                            color = CdsText.muted,
-                            fontSize = CdsType.caption,
-                        )
-                    }
+                            .padding(bottom = rpx(8))
+                            .clip(RoundedCornerShape(rpx(10)))
+                            .background(PocketColor.white)
+                            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(10)))
+                            .clickable(enabled = att.href.isNotBlank()) {
+                                if (att.href.isNotBlank()) onOpenAttachment(att.href)
+                            }
+                            .padding(horizontal = rpx(20), vertical = rpx(16)),
+                    )
                 }
             }
         }
@@ -255,15 +188,11 @@ fun HomeworkDetailScreen(
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(
-                start = CdsSpace.lg,
-                end = CdsSpace.lg,
-                top = CdsSpace.sm,
-                bottom = CdsSpace.xxl,
+                start = rpx(24), end = rpx(24), top = rpx(8), bottom = rpx(32),
             ),
-            verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
         ) {
             items(detail.questions, key = { it.questionId.ifBlank { it.index.toString() } }) { q ->
-                QuestionBlock(
+                QuestionCard(
                     question = q,
                     value = answers[q.questionId].orEmpty(),
                     editable = !detail.readOnly,
@@ -277,7 +206,15 @@ fun HomeworkDetailScreen(
             }
             if (detail.questions.isEmpty() && detail.fallbackText.isNotBlank()) {
                 item {
-                    Text(detail.fallbackText, color = CdsText.secondary, fontSize = CdsType.bodySm)
+                    Text(
+                        detail.fallbackText,
+                        color = PocketColor.sub,
+                        fontSize = rpx(24).value.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(rpx(20)))
+                            .background(PocketColor.white)
+                            .padding(rpx(28)),
+                    )
                 }
             }
         }
@@ -287,23 +224,40 @@ fun HomeworkDetailScreen(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .background(CdsSurface.s2)
-                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
-                horizontalArrangement = Arrangement.spacedBy(CdsSpace.md),
+                    .background(PocketColor.white)
+                    .padding(horizontal = rpx(24), vertical = rpx(16)),
+                horizontalArrangement = Arrangement.spacedBy(rpx(20)),
             ) {
-                ActionButton(
-                    text = if (submitting) "处理中…" else "暂存",
-                    filled = false,
-                    enabled = !submitting,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSaveDraft(answers.toMap()) },
+                // 次要：暂存（白底描边）
+                Text(
+                    if (submitting) "处理中…" else "暂存草稿",
+                    color = PocketColor.sub,
+                    fontSize = rpx(26).value.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(rpx(84))
+                        .clip(RoundedCornerShape(rpx(12)))
+                        .background(PocketColor.white)
+                        .border(rpx(4), Color(0xFFD3D8E1), RoundedCornerShape(rpx(12)))
+                        .clickable(enabled = !submitting) { onSaveDraft(answers.toMap()) }
+                        .padding(vertical = rpx(24)),
                 )
-                ActionButton(
-                    text = if (submitting) "处理中…" else "提交作业",
-                    filled = true,
-                    enabled = !submitting,
-                    modifier = Modifier.weight(1f),
-                    onClick = { confirmSubmit = true },
+                // 主操作：提交（黑底）
+                Text(
+                    if (submitting) "处理中…" else "提交作业",
+                    color = Color.White,
+                    fontSize = rpx(28).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(rpx(84))
+                        .clip(RoundedCornerShape(rpx(16)))
+                        .background(PocketColor.ink)
+                        .clickable(enabled = !submitting) { confirmSubmit = true }
+                        .padding(vertical = rpx(24)),
                 )
             }
         }
@@ -315,9 +269,7 @@ fun HomeworkDetailScreen(
             title = { Text("确认提交作业") },
             text = {
                 Text(
-                    "提交后超星通常不允许再改（部分作业支持重交）。\n" +
-                        "已答 $answered/${detail.questions.size} 题。\n" +
-                        "建议先用「暂存」验证一次，确认无误再交卷。",
+                    "提交后通常不能撤回。\n已答 $answered/${detail.questions.size} 题。\n建议先「暂存草稿」验证一次。",
                 )
             },
             confirmButton = {
@@ -334,85 +286,141 @@ fun HomeworkDetailScreen(
 }
 
 @Composable
-private fun QuestionBlock(
+private fun DetailNavBar(title: String, subtitle: String, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(PocketColor.white).statusBarsPadding()) {
+        Row(
+            Modifier.fillMaxWidth().height(rpx(96)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "‹",
+                color = PocketColor.ink,
+                fontSize = 26.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .width(rpx(88))
+                    .height(rpx(88))
+                    .clickable(onClick = onBack),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    color = PocketColor.ink,
+                    fontSize = rpx(30).value.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                Text(subtitle, color = PocketColor.muted, fontSize = rpx(21).value.sp)
+            }
+            Spacer(Modifier.width(rpx(16)))
+        }
+        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
+    }
+}
+
+/** 题目卡：.q-card 白底 2rpx #eaedf2 / 圆角 20rpx / padding 28rpx。 */
+@Composable
+private fun QuestionCard(
     question: HomeworkQuestion,
     value: String,
     editable: Boolean,
     canUpload: Boolean,
     onChange: (String) -> Unit,
-    onPickImage: () -> Unit = {},
+    onPickImage: () -> Unit,
 ) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(CdsRadius.shapeXxl)
-            .background(CdsSurface.s2)
-            .padding(CdsSpace.lg),
+            .padding(bottom = rpx(20))
+            .clip(RoundedCornerShape(rpx(20)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.lineCard, RoundedCornerShape(rpx(20)))
+            .padding(rpx(28)),
     ) {
         Row(verticalAlignment = Alignment.Top) {
+            if (question.groupId.isNotBlank() && question.groupStem.isNotBlank()) {
+                Box(Modifier.width(rpx(4)).height(rpx(40)).background(Color(0xFFD5DAE2)))
+                Spacer(Modifier.width(rpx(12)))
+            }
             Text(
                 "${question.index}.",
-                color = CdsText.muted,
-                fontSize = CdsType.bodySm,
-                modifier = Modifier.width(CdsSpace.xl),
+                color = PocketColor.ink,
+                fontSize = rpx(25).value.sp,
+                fontWeight = FontWeight.Bold,
             )
+            Spacer(Modifier.width(rpx(10)))
             Text(
-                question.stem.ifBlank { "（题干为空）" },
-                color = CdsText.primary,
-                fontSize = CdsType.body,
-                modifier = Modifier.weight(1f),
+                question.typeLabel(),
+                color = PocketColor.muted,
+                fontSize = rpx(20).value.sp,
+                modifier = Modifier.padding(top = rpx(4)),
             )
+            Spacer(Modifier.weight(1f))
             question.score?.let {
-                Spacer(Modifier.width(CdsSpace.sm))
-                Text("${it.toInt()} 分", color = CdsText.muted, fontSize = CdsType.caption)
+                Text("${it.toInt()} 分", color = PocketColor.muted, fontSize = rpx(20).value.sp)
             }
         }
 
-        Spacer(Modifier.height(CdsSpace.md))
+        Spacer(Modifier.height(rpx(14)))
+        Text(
+            question.stem.ifBlank { "（题干为空）" },
+            color = PocketColor.textStem,
+            fontSize = rpx(25).value.sp,
+            lineHeight = (rpx(25).value * 1.75f).sp,
+        )
+        Spacer(Modifier.height(rpx(20)))
 
         when (question.kind) {
             QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
-                ChoiceAnswers(question, value, editable, onChange)
-            QuestionKind.FILL -> FillAnswer(question, value, editable, onChange)
-            else -> EssayAnswer(value, editable, onChange)
+                OptionList(question, value, editable, onChange)
+            QuestionKind.FILL -> FillArea(question, value, editable, onChange)
+            else -> EssayArea(value, editable, onChange)
         }
 
         if (editable && canUpload &&
             (question.kind == QuestionKind.ESSAY || question.kind == QuestionKind.FILL)
         ) {
-            Spacer(Modifier.height(CdsSpace.sm))
             Text(
-                "＋ 插入图片",
-                color = CdsRole.info,
-                fontSize = CdsType.caption,
+                "上传图片",
+                color = PocketColor.keyText,
+                fontSize = rpx(22).value.sp,
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(CdsRadius.shapePill)
-                    .liquidPress(pressedScale = 0.94f, onClick = onPickImage)
-                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                    .padding(top = rpx(16))
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .background(PocketColor.fill)
+                    .clickable(onClick = onPickImage)
+                    .padding(horizontal = rpx(20), vertical = rpx(12)),
             )
         }
     }
 }
 
+private fun HomeworkQuestion.typeLabel(): String = when (kind) {
+    QuestionKind.SINGLE -> "单选题"
+    QuestionKind.MULTI -> "多选题"
+    QuestionKind.JUDGE -> "判断题"
+    QuestionKind.FILL -> "填空题"
+    QuestionKind.ESSAY -> "简答题"
+    QuestionKind.GROUP -> "大题"
+    else -> ""
+}
+
+/** 选项：.option-row 2rpx #e5e8ee / 圆角 10rpx；选中 #f7f8fa + #1a1d24。 */
 @Composable
-private fun ChoiceAnswers(
+private fun OptionList(
     question: HomeworkQuestion,
     value: String,
     editable: Boolean,
     onChange: (String) -> Unit,
 ) {
     val options = if (question.kind == QuestionKind.JUDGE && question.options.isEmpty()) {
-        listOf(
-            QuestionOption(key = "true", label = "对", text = "正确"),
-            QuestionOption(key = "false", label = "错", text = "错误"),
-        )
+        listOf(QuestionOption("true", "对", "正确"), QuestionOption("false", "错", "错误"))
     } else {
         question.options
     }
     val selected = value.replace(Regex("[,\\s、，]"), "")
 
-    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+    Column {
         options.forEach { opt ->
             val checked = if (question.kind == QuestionKind.MULTI) {
                 selected.contains(opt.key)
@@ -422,48 +430,65 @@ private fun ChoiceAnswers(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(CdsRadius.shapeLg)
-                    .background(if (checked) CdsRole.infoSoft else CdsSurface.s1)
-                    .liquidPress(
-                        enabled = editable,
-                        pressedScale = 0.99f,
-                        onClick = {
-                            if (editable) {
-                                if (question.kind == QuestionKind.MULTI) {
-                                    val letter = opt.key.firstOrNull()
-                                    if (letter != null) {
-                                        val merged = if (checked) {
-                                            selected.filterNot { it == letter }
-                                        } else {
-                                            selected + letter
-                                        }
-                                        onChange(
-                                            merged.toSet().sorted().joinToString(""),
-                                        )
-                                    }
-                                } else {
-                                    onChange(opt.key)
-                                }
-                            }
-                        },
+                    .padding(bottom = rpx(12))
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .background(if (checked) PocketColor.optionSelectedBg else PocketColor.white)
+                    .border(
+                        rpx(2),
+                        if (checked) PocketColor.ink else PocketColor.line,
+                        RoundedCornerShape(rpx(10)),
                     )
-                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
+                    .clickable(enabled = editable) {
+                        if (!editable) return@clickable
+                        if (question.kind == QuestionKind.MULTI) {
+                            val letter = opt.key.firstOrNull() ?: return@clickable
+                            val merged = if (checked) {
+                                selected.filterNot { it == letter }
+                            } else {
+                                selected + letter
+                            }
+                            onChange(merged.toSet().sorted().joinToString(""))
+                        } else {
+                            onChange(opt.key)
+                        }
+                    }
+                    .padding(horizontal = rpx(20), vertical = rpx(14)),
+                verticalAlignment = Alignment.Top,
             ) {
                 Box(
                     Modifier
-                        .size(18.dp)
-                        .clip(if (question.kind == QuestionKind.MULTI) CdsRadius.shapeSm else CircleShape)
-                        .background(if (checked) CdsRole.info else CdsSurface.s3)
-                        .border(1.dp, if (checked) CdsRole.info else CdsBorder.normal,
-                            if (question.kind == QuestionKind.MULTI) CdsRadius.shapeSm else CircleShape),
-                )
-                Spacer(Modifier.width(CdsSpace.sm))
+                        .padding(top = rpx(4))
+                        .size(rpx(32))
+                        .clip(
+                            if (question.kind == QuestionKind.MULTI) {
+                                RoundedCornerShape(rpx(7))
+                            } else {
+                                CircleShape
+                            },
+                        )
+                        .background(if (checked) PocketColor.ink else PocketColor.white)
+                        .border(rpx(2), if (checked) PocketColor.ink else PocketColor.keyBorder,
+                            if (question.kind == QuestionKind.MULTI) {
+                                RoundedCornerShape(rpx(7))
+                            } else {
+                                CircleShape
+                            }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        opt.label.take(1),
+                        color = if (checked) Color.White else PocketColor.keyText,
+                        fontSize = rpx(19).value.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.width(rpx(14)))
                 Text(
-                    "${opt.label}. ${opt.text}".trim(),
-                    color = CdsText.primary,
-                    fontSize = CdsType.bodySm,
+                    opt.text.ifBlank { opt.label },
+                    color = PocketColor.text,
+                    fontSize = rpx(24).value.sp,
+                    lineHeight = (rpx(24).value * 1.55f).sp,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -471,7 +496,7 @@ private fun ChoiceAnswers(
 }
 
 @Composable
-private fun FillAnswer(
+private fun FillArea(
     question: HomeworkQuestion,
     value: String,
     editable: Boolean,
@@ -479,35 +504,37 @@ private fun FillAnswer(
 ) {
     val blanks = question.blanks.coerceAtLeast(1)
     val parts = value.split("|")
-    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+    Column {
         for (i in 0 until blanks) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = rpx(12)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    "第 ${i + 1} 空",
-                    color = CdsText.muted,
-                    fontSize = CdsType.caption,
-                    modifier = Modifier.width(52.dp),
+                    "${i + 1}",
+                    color = PocketColor.muted,
+                    fontSize = rpx(20).value.sp,
+                    modifier = Modifier.width(rpx(32)),
                 )
-                EditField(
+                InputBox(
                     value = parts.getOrNull(i).orEmpty(),
                     placeholder = "填写答案",
                     singleLine = true,
                     editable = editable,
                     modifier = Modifier.weight(1f),
-                    onChange = { text ->
-                        val next = MutableList(blanks) { parts.getOrNull(it).orEmpty() }
-                        next[i] = text
-                        onChange(next.joinToString("|"))
-                    },
-                )
+                ) { text ->
+                    val next = MutableList(blanks) { parts.getOrNull(it).orEmpty() }
+                    next[i] = text
+                    onChange(next.joinToString("|"))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun EssayAnswer(value: String, editable: Boolean, onChange: (String) -> Unit) {
-    EditField(
+private fun EssayArea(value: String, editable: Boolean, onChange: (String) -> Unit) {
+    InputBox(
         value = value,
         placeholder = "作答内容",
         singleLine = false,
@@ -518,7 +545,7 @@ private fun EssayAnswer(value: String, editable: Boolean, onChange: (String) -> 
 }
 
 @Composable
-private fun EditField(
+private fun InputBox(
     value: String,
     placeholder: String,
     singleLine: Boolean,
@@ -528,14 +555,15 @@ private fun EditField(
 ) {
     Box(
         modifier
-            .heightIn(min = if (singleLine) 48.dp else 120.dp)
-            .clip(CdsRadius.shapeLg)
-            .background(CdsSurface.s1)
-            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-        contentAlignment = Alignment.CenterStart,
+            .heightIn(min = if (singleLine) rpx(72) else rpx(220))
+            .clip(RoundedCornerShape(rpx(10)))
+            .background(Color(0xFFFCFCFD))
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(10)))
+            .padding(horizontal = rpx(20), vertical = rpx(16)),
+        contentAlignment = Alignment.TopStart,
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = CdsText.muted, fontSize = CdsType.bodySm)
+            Text(placeholder, color = PocketColor.faint, fontSize = rpx(23).value.sp)
         }
         BasicTextField(
             value = value,
@@ -543,37 +571,11 @@ private fun EditField(
             enabled = editable,
             singleLine = singleLine,
             textStyle = androidx.compose.ui.text.TextStyle(
-                color = CdsText.primary,
-                fontSize = CdsType.body,
+                color = PocketColor.text,
+                fontSize = rpx(24).value.sp,
             ),
-            cursorBrush = SolidColor(CdsRole.info),
+            cursorBrush = SolidColor(PocketColor.blue),
             modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun ActionButton(
-    text: String,
-    filled: Boolean,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(CdsRadius.shapePill)
-            .background(if (filled) CdsRole.info else CdsSurface.s3)
-            .liquidPress(enabled = enabled, pressedScale = 0.97f, onClick = onClick)
-            .padding(vertical = CdsSpace.md),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            color = if (filled) androidx.compose.ui.graphics.Color.White else CdsText.primary,
-            fontSize = CdsType.body,
-            fontWeight = FontWeight.Medium,
         )
     }
 }

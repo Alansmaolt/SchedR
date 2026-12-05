@@ -107,6 +107,7 @@ class HomeworkRepository(
         var firstError = HomeworkError.NONE
         var firstMessage = ""
         var firstDetail = ""
+        var firstCaptcha: CaptchaChallenge? = null
         val collected = ArrayList<HomeworkItem>()
 
         val courseList = try {
@@ -142,6 +143,7 @@ class HomeworkRepository(
                     firstError = e.kind
                     firstMessage = e.message.orEmpty()
                     firstDetail = "${course.name}：${e.detail}"
+                    firstCaptcha = e.captcha
                 }
                 // 验证码/登录失效属于全局问题，继续打其他课没意义，直接停
                 if (e.kind == HomeworkError.CAPTCHA || e.kind == HomeworkError.NEED_LOGIN) break
@@ -162,6 +164,7 @@ class HomeworkRepository(
             error = firstError,
             message = firstMessage,
             detail = firstDetail,
+            captcha = firstCaptcha,
             fetchedAt = System.currentTimeMillis(),
         )
 
@@ -209,6 +212,14 @@ class HomeworkRepository(
     ): HomeworkUploadResult = withContext(Dispatchers.IO) {
         api.uploadFile(ticket, bytes, fileName, contentType)
     }
+
+    /** 下载验证码图片。 */
+    suspend fun captchaImage(challenge: CaptchaChallenge): ByteArray =
+        withContext(Dispatchers.IO) { api.loadCaptchaImage(challenge) }
+
+    /** 提交验证码。 */
+    suspend fun submitCaptcha(challenge: CaptchaChallenge, code: String): Boolean =
+        withContext(Dispatchers.IO) { api.submitCaptcha(challenge, code) }
 
     /** 重做（老师允许时）。 */
     suspend fun redo(item: HomeworkItem): Boolean = withContext(Dispatchers.IO) {

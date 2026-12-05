@@ -71,6 +71,8 @@ class HomeworkActivity : ComponentActivity() {
                         onOpenItem = vm::openDetail,
                         onConsumeFocus = vm::consumeFocus,
                         onClearCooling = vm::clearCoolingAndRefresh,
+                        onLoadCaptcha = vm::loadCaptcha,
+                        onSubmitCaptcha = vm::submitCaptcha,
                     )
                 }
             }

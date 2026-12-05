@@ -55,6 +55,17 @@ class HomeworkApi(private val session: HomeworkSession) {
                 continue
             }
 
+            // 9010：把验证码挑战解析出来，交给 UI 原地过验证
+            if (HomeworkGuard.classify(raw.code, raw.body) == HomeworkError.CAPTCHA) {
+                HomeworkGuard.onFailure(HomeworkError.CAPTCHA)
+                throw HomeworkException(
+                    messageFor(HomeworkError.CAPTCHA),
+                    HomeworkError.CAPTCHA,
+                    detail = host + " 9010 len=" + raw.body.length,
+                    captcha = parseCaptcha(raw.body, url),
+                )
+            }
+
             // 人脸课：这一跳会直接给 startface
             if (FACE_RE.containsMatchIn(raw.body)) {
                 throw HomeworkException(
@@ -121,6 +132,9 @@ class HomeworkApi(private val session: HomeworkSession) {
                 messageFor(err), err,
                 detail = "list code=${raw.code} len=${raw.body.length} " +
                     "goTask=${raw.body.contains("goTask")}",
+                captcha = if (err == HomeworkError.CAPTCHA) {
+                    parseCaptcha(raw.body, url)
+                } else null,
             )
         }
 
@@ -257,6 +271,93 @@ class HomeworkApi(private val session: HomeworkSession) {
         )
     }
 
+
+    // ── 9010 图片验证码 ──────────────────────────────────────────
+
+    /**
+     * 从被挡住的页面里解析验证码挑战。
+     *
+     * 口袋的做法：找图（优先 src 含 code/captcha/verify 的那张）、
+     * 找 form 的 action/method、收集 hidden 字段、认出输入框的 name。
+     */
+    fun parseCaptcha(html: String, pageUrl: String): CaptchaChallenge? {
+        if (html.isBlank()) return null
+
+        val imgSrc = Regex("(?is)<img\\b([^>]*)>").findAll(html).mapNotNull { m ->
+            Regex("\\bsrc=[\"']?([^\"'\\s>]+)").find(m.groupValues[1])
+                ?.groupValues?.get(1)
+        }.firstOrNull { Regex("code|captcha|verify|valid|yzm|imgcode|check", RegexOption.IGNORE_CASE)
+            .containsMatchIn(it) } ?: return null
+
+        val formMatch = Regex("(?is)<form\\b([^>]*)>").find(html)
+        val formAttrs = formMatch?.groupValues?.get(1).orEmpty()
+        val action = Regex("\\baction=[\"']?([^\"'\\s>]+)").find(formAttrs)
+            ?.groupValues?.get(1).orEmpty()
+        val method = Regex("\\bmethod=[\"']?(\\w+)").find(formAttrs)
+            ?.groupValues?.get(1).orEmpty().ifBlank { "POST" }
+
+        // form 体（到 </form> 为止），字段只收 hidden
+        val formStart = formMatch?.range?.last ?: 0
+        val formEnd = html.indexOf("</form>", formStart).takeIf { it > 0 } ?: html.length
+        val formBody = html.substring(formStart.coerceAtMost(html.length), formEnd.coerceAtMost(html.length))
+        val fields = HomeworkParser.parseHiddenPairs(formBody)
+
+        val codeName = Regex("(?is)<input\\b([^>]*)>").findAll(formBody).mapNotNull { m ->
+            val attrs = m.groupValues[1]
+            val name = Regex("\\bname=\"([^\"]*)\"").find(attrs)?.groupValues?.get(1).orEmpty()
+            if (name.isNotBlank() &&
+                Regex("code|captcha|verify|valid|yzm", RegexOption.IGNORE_CASE).containsMatchIn(name)
+            ) name else null
+        }.firstOrNull()
+            ?: fields.firstOrNull {
+                Regex("code|captcha|verify|valid|yzm", RegexOption.IGNORE_CASE).containsMatchIn(it.first)
+            }?.first
+            ?: "code"
+
+        return CaptchaChallenge(
+            imgUrl = HomeworkParser.absolutize(imgSrc),
+            formAction = if (action.isBlank()) pageUrl else HomeworkParser.absolutize(action),
+            fields = fields,
+            codeName = codeName,
+            method = method.uppercase(),
+            pageUrl = pageUrl,
+        )
+    }
+
+    /** 拉验证码图片（要带会话，所以走同一个 client）。 */
+    fun loadCaptchaImage(challenge: CaptchaChallenge): ByteArray {
+        if (challenge.imgUrl.isBlank()) return ByteArray(0)
+        return session.getBytes(challenge.imgUrl, referer = challenge.pageUrl.ifBlank { "$BASE/" })
+    }
+
+    /**
+     * 提交验证码。
+     *
+     * 成功判据：页面不再出现 9010 / 验证码字样。成功后清掉本地冷却，
+     * 否则调用方还得等一小时才能重试。
+     */
+    fun submitCaptcha(challenge: CaptchaChallenge, code: String): Boolean {
+        val fields = ArrayList(challenge.fields)
+        // 覆盖同名输入
+        val idx = fields.indexOfFirst { it.first == challenge.codeName }
+        if (idx >= 0) fields[idx] = challenge.codeName to code else fields += challenge.codeName to code
+
+        val raw = if (challenge.method.equals("GET", true)) {
+            val q = fields.joinToString("&") { (k, v) ->
+                HomeworkSession.encode(k) + "=" + HomeworkSession.encode(v)
+            }
+            session.get(
+                challenge.formAction + (if (challenge.formAction.contains("?")) "&" else "?") + q,
+                referer = challenge.pageUrl,
+            )
+        } else {
+            session.postForm(challenge.formAction, fields, referer = challenge.pageUrl)
+        }
+
+        val stillBlocked = Regex("9010|验证码|操作异常").containsMatchIn(raw.body)
+        if (!stillBlocked) HomeworkGuard.reset()
+        return !stillBlocked
+    }
 
     // ── 上传 / 回读 / 重做 ────────────────────────────────────────
 

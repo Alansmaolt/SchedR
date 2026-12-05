@@ -120,6 +120,8 @@ class HomeworkStore(context: Context) {
  */
 data class HomeworkSnapshot(
     val items: List<HomeworkItem> = emptyList(),
+    /** 命中 9010 时带出来的验证码挑战；UI 原地弹验证。 */
+    val captcha: CaptchaChallenge? = null,
     val summary: HomeworkSummary = HomeworkSummary(),
     val error: HomeworkError = HomeworkError.NONE,
     val message: String = "",

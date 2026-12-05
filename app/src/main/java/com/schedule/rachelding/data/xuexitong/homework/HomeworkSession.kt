@@ -59,6 +59,23 @@ class HomeworkSession(jar: CookieJar) {
             .build(),
     )
 
+    /** 取二进制（验证码图片）。 */
+    fun getBytes(url: String, referer: String = "https://mooc1.chaoxing.com/"): ByteArray = try {
+        client.newCall(
+            Request.Builder()
+                .url(url)
+                .header("User-Agent", UA)
+                .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                .header("Referer", referer)
+                .get()
+                .build(),
+        ).execute().use { resp ->
+            resp.body?.bytes() ?: ByteArray(0)
+        }
+    } catch (e: IOException) {
+        throw HomeworkNetworkException("验证码图片下载失败：${e.message}", e)
+    }
+
     /** POST 表单（`x-www-form-urlencoded`）。提交作业与上传都走这个。 */
     fun postForm(
         url: String,
@@ -171,4 +188,6 @@ class HomeworkException(
     message: String,
     val kind: HomeworkError = HomeworkError.STRUCTURE,
     val detail: String = "",
+    /** 命中 9010 时带上挑战信息，UI 可以在原地弹验证码。 */
+    val captcha: CaptchaChallenge? = null,
 ) : IllegalStateException(message)
