@@ -275,13 +275,15 @@ fun WzzyScoreSection(
             }
         }
 
-        if (fetchedAt > 0L) {
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "更新于 ${formatFetchTime(fetchedAt)}",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
+        // 固定 20dp 占位：切学校时数据清空，这行消失会让下面的保活卡往上跳
+        Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
+            if (fetchedAt > 0L) {
+                Text(
+                    "更新于 ${formatFetchTime(fetchedAt)}",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
+            }
         }
 
         Spacer(Modifier.height(CdsSpace.md))
