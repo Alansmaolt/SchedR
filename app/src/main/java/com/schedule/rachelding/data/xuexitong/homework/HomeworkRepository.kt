@@ -83,7 +83,7 @@ class HomeworkRepository(
             )
         }
         HomeworkGuard.onSuccess()
-        out
+        return out
     }
 
     /**
@@ -220,7 +220,7 @@ class HomeworkRepository(
      * 一页通常 15 条左右；少于这个数说明到底了。最多翻 5 页 ——
      * 再多属于异常情况，继续翻只会加重风控。
      */
-    private fun listAllPages(cred: HomeworkCredential): List<HomeworkItem> {
+    private suspend fun listAllPages(cred: HomeworkCredential): List<HomeworkItem> {
         val first = api.list(cred, page = 1)
         if (first.size < PAGE_FULL) return first
         val all = ArrayList<HomeworkItem>(first)

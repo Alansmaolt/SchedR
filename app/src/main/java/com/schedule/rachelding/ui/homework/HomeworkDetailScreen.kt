@@ -93,19 +93,19 @@ fun HomeworkDetailScreen(
         }
         pickFor = null
     }
-    // 上传成功后把 <p><img></p> 拼进那道题的答案
-    LaunchedEffect(attachmentEvent) {
-        val e = attachmentEvent ?: return@LaunchedEffect
-        val cur = answers[e.questionId].orEmpty()
-        answers[e.questionId] = if (cur.isBlank()) e.html else cur + e.html
-        onConsumeAttachment()
-    }
     val answers = remember(detail) {
         mutableStateMapOf<String, String>().apply {
             detail.questions.forEach { q ->
                 if (q.existingAnswer.isNotBlank()) put(q.questionId, q.existingAnswer)
             }
         }
+    }
+    // 上传成功后把 <p><img></p> 拼进那道题的答案（必须放在 answers 之后）
+    LaunchedEffect(attachmentEvent) {
+        val e = attachmentEvent ?: return@LaunchedEffect
+        val cur = answers[e.questionId].orEmpty()
+        answers[e.questionId] = if (cur.isBlank()) e.html else cur + e.html
+        onConsumeAttachment()
     }
     var confirmSubmit by remember { mutableStateOf(false) }
     val answered = answers.count { it.value.isNotBlank() }
@@ -431,7 +431,7 @@ private fun ChoiceAnswers(
                         onClick = {
                             if (editable) {
                                 if (question.kind == QuestionKind.MULTI) {
-                                    val set = selected.toMutableSet()
+                                    val set = selected.toSet().toMutableSet()
                                     if (checked) set.remove(opt.key) else set.add(opt.key.first())
                                     onChange(set.sorted().joinToString(""))
                                 } else {
