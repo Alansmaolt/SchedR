@@ -121,8 +121,10 @@ fun FreeTimeDialog(
     // 不能因为两个人都没在 11、12 节上过课，就把这几节从表里抹掉。
     // 上界 16 防极端配置把弹窗撑爆。
     val rowCount = maxOf(maxPeriod, 12).coerceAtMost(16)
-    // 行高与 FreeGrid 里的格子一致（18dp 格 + 1dp 行距），别再多留空白
-    val gridHeight = (rowCount * 19 + 6).dp
+    // 行高按实际算：格子 18dp + CdsSpace.hairline(2dp) = 20dp/行。
+    // 之前按 19dp 估，12 行的高度只够画 10 行出头，第 11 节就被裁掉了。
+    val rowHeight = 20.dp
+    val gridHeight = rowHeight * rowCount + 4.dp
 
     val safeWeeks = termWeeks.coerceAtLeast(1)
     val pagerState = rememberPagerState(
@@ -284,7 +286,10 @@ private fun FreeGrid(
 
     Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.hairline)) {
         for (p in 1..rowCount) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().height(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     "$p",
                     fontSize = CdsType.caption,
