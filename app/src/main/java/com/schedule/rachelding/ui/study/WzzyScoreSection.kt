@@ -268,47 +268,54 @@ fun WzzyScoreSection(
 
         Spacer(Modifier.height(CdsSpace.md))
 
-        // ── 后台保持登录（复刻天津那张卡：齿轮 + 标题 + 说明 + 开关）
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = CdsSpace.xs)
-                .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
-                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        // 保活只服务「查成绩」：考试页不轮询成绩，整块不显示。
+        if (!exam) {
+            // ── 后台保持登录（复刻天津那张卡：齿轮 + 标题 + 说明 + 开关）
+            Row(
                 Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(50))
-                    .emilTap(onTap = { showKeepAlivePage = true }),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(vertical = CdsSpace.xs)
+                    .clip(RoundedCornerShape(CdsRadius.xl))
+                    .background(if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    CdsIcons.Settings,
-                    contentDescription = "保活设置",
-                    tint = if (keepAliveEnabled) com.schedule.rachelding.ui.theme.BrandGreen else InkMid,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-            Spacer(Modifier.width(CdsSpace.sm))
-            Column(Modifier.weight(1f)) {
-                Text("后台保持登录", fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium, color = InkDark)
-                Spacer(Modifier.height(CdsSpace.hairline))
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .emilTap(onTap = { showKeepAlivePage = true }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        CdsIcons.Settings,
+                        contentDescription = "保活设置",
+                        tint = if (keepAliveEnabled) com.schedule.rachelding.ui.theme.BrandGreen else InkMid,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Spacer(Modifier.width(CdsSpace.sm))
                 Text(
-                    if (keepAliveEnabled) "已开启：每小时检查新成绩，会话过期会自动重登"
-                    else "开启后每小时检查新成绩，有更新就通知你",
-                    fontSize = CdsType.caption,
-                    lineHeight = 14.sp,
-                    color = InkGray,
+                    "后台保持登录",
+                    fontSize = CdsType.bodySm,
+                    fontWeight = FontWeight.Medium,
+                    color = InkDark,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.Switch(
+                    checked = keepAliveEnabled,
+                    onCheckedChange = { onToggleKeepAlive(it) },
+                    modifier = Modifier.size(width = 52.dp, height = 32.dp),
                 )
             }
-            Spacer(Modifier.width(CdsSpace.sm))
-            androidx.compose.material3.Switch(
-                checked = keepAliveEnabled,
-                onCheckedChange = { onToggleKeepAlive(it) },
-                modifier = Modifier.size(width = 44.dp, height = 26.dp),
+            // 说明文字移到卡片外，和天津那张卡一致
+            Text(
+                if (keepAliveEnabled) "已开启：每小时检查一次新成绩，会话过期会自动重登"
+                else "开启后每小时检查一次新成绩，发布时通知你",
+                fontSize = CdsType.caption,
+                lineHeight = 14.sp,
+                color = InkGray,
+                modifier = Modifier.padding(top = CdsSpace.xs),
             )
         }
 
