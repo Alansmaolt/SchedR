@@ -133,6 +133,8 @@ fun WzzyScoreSection(
     }
     var headers by remember { mutableStateOf<List<String>>(emptyList()) }
     var rows by remember { mutableStateOf<List<List<String>>>(emptyList()) }
+    /** 数据更新时间；和天津一样显示在标题下方 */
+    var fetchedAt by remember { mutableStateOf(0L) }
     var emptyHint by remember { mutableStateOf("") }
     /**
      * 账号被锁定后停止自动查询。
@@ -158,6 +160,7 @@ fun WzzyScoreSection(
                     if (exam) "这段时间没有考试安排" else "这段时间没有成绩"
                 } else ""
                 error = null
+                if (fetchedAt <= 0L) fetchedAt = System.currentTimeMillis()
                 return
             }
         }
@@ -173,6 +176,7 @@ fun WzzyScoreSection(
                 scoreCache.put(cacheKey, h, body)
                 headers = h
                 rows = body
+                fetchedAt = System.currentTimeMillis()
                 emptyHint = if (body.isEmpty()) {
                     if (exam) "这段时间没有考试安排" else "这段时间没有成绩"
                 } else ""
@@ -264,6 +268,15 @@ fun WzzyScoreSection(
                     modifier = Modifier.size(16.dp),
                 )
             }
+        }
+
+        if (fetchedAt > 0L) {
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(
+                "更新于 ${formatFetchTime(fetchedAt)}",
+                fontSize = CdsType.caption,
+                color = InkGray,
+            )
         }
 
         Spacer(Modifier.height(CdsSpace.md))
@@ -447,3 +460,8 @@ private fun scoreColor(score: String): Color {
         else -> InkDark
     }
 }
+
+/** 与天津成绩页一致的「更新于」格式 */
+private fun formatFetchTime(ts: Long): String =
+    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+        .format(java.util.Date(ts))
