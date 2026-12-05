@@ -142,7 +142,7 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
           set -uo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
           if [ -z "${APK:-}" ]; then echo "没有产物，跳过"; exit 0; fi
           API="https://gitee.com/api/v5/repos/A3238267611/SchedR"
           TAG="v${APP_VERSION}"
@@ -152,10 +152,10 @@ jobs:
             -d "tag_name=$TAG" \
             -d "name=SchedR $APP_VERSION" \
             -d "body=自动构建自 $GITHUB_SHA" \
-            -d "target_commitish=main" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+            -d "target_commitish=main" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)
 
           if [ -z "${RID:-}" ]; then
-            RID=$(curl -s "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+            RID=$(curl -s "$API/releases/tags/$TAG?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)
           fi
 
           if [ -z "${RID:-}" ]; then
@@ -174,11 +174,11 @@ jobs:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
           set -uo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -1 || true)
           if [ -z "${APK:-}" ]; then echo "没有产物，跳过"; exit 0; fi
           API="https://gitee.com/api/v5/repos/A3238267611/SchedR"
 
-          OLD=$(curl -s "$API/releases/tags/nightly?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+          OLD=$(curl -s "$API/releases/tags/nightly?access_token=$GITEE_TOKEN" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)
           if [ -n "${OLD:-}" ]; then
             curl -s -X DELETE "$API/releases/$OLD?access_token=$GITEE_TOKEN" -o /dev/null -w "删旧 nightly=%{http_code}\n" || true
             sleep 2
