@@ -1,5 +1,6 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.data.local.StudySection
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -100,6 +101,9 @@ fun WzzyScoreSection(
     pollEnd: String = "23:00",
     onPollStartChange: (String) -> Unit = {},
     onPollEndChange: (String) -> Unit = {},
+    /** 考试便签：和天津一样挂在考试页下面 */
+    notes: com.schedule.rachelding.data.local.StudyNoteStore? = null,
+    haptic: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (repo == null) {
@@ -367,10 +371,16 @@ fun WzzyScoreSection(
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = InkMid) }
 
-            rows.isEmpty() && error == null -> Box(
-                Modifier.fillMaxWidth().padding(top = 40.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(emptyHint.ifBlank { "暂无成绩" }, fontSize = CdsType.body, color = InkGray) }
+            rows.isEmpty() && error == null -> HintBlock(
+                title = if (exam) "读取考试安排" else "读取成绩",
+                desc = if (exam) "点一下会去教务系统取一次，成功后本地留存，下次打开直接显示。"
+                       else "点一下会去教务系统取一次成绩，成功后本地留存，下次打开直接显示。",
+                action = if (exam) "读取考试" else "读取成绩",
+                onAction = {
+                    haptic()
+                    load(force = true)
+                },
+            )
 
             else -> {
                 val nameIdx = colIndex(headers, "课程名", "课程", "科目")
@@ -458,6 +468,17 @@ private fun scoreColor(score: String): Color {
         v < 60 -> CdsRole.danger
         v < 75 -> CdsRole.warning
         else -> InkDark
+        if (exam) {
+            Spacer(Modifier.height(20.dp))
+            StickyNoteWall(
+                section = StudySection.EXAM,
+                notes = notes,
+                haptic = haptic,
+                title = "考试便签",
+                hint = "复习重点、要带的证件、找辅导员问的事…",
+            )
+        }
+
     }
 }
 
