@@ -402,37 +402,35 @@ internal fun ScoreSection(
                 }
                 Spacer(Modifier.width(CdsSpace.sm))
 
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "后台保持登录",
-                        fontSize = CdsType.bodySm,
-                        fontWeight = FontWeight.Medium,
-                        color = InkDark,
-                    )
-                    Spacer(Modifier.height(CdsSpace.hairline))
-                    Text(
-                        // 现在轮询是真的会跑的：每小时探活 + 抓成绩，
-                        // 有新增就发通知。但教务 session 仍是固定 1 小时
-                        // 绝对超时，所以不能承诺「永不过期」。
-                        if (heartbeatServiceOn)
-                            "已开启：每小时检查新成绩，有更新会通知你"
-                        else
-                            "开启后每小时检查一次新成绩，发布时通知你",
-                        fontSize = CdsType.caption,
-                        lineHeight = 14.sp,
-                        color = InkGray,
-                    )
-                }
-                Spacer(Modifier.width(CdsSpace.sm))
+                Text(
+                    "后台保持登录",
+                    fontSize = CdsType.bodySm,
+                    fontWeight = FontWeight.Medium,
+                    color = InkDark,
+                    modifier = Modifier.weight(1f),
+                )
                 androidx.compose.material3.Switch(
                     checked = heartbeatServiceOn,
                     onCheckedChange = {
                         haptic()
                         onToggleHeartbeatService(it)
                     },
-                    modifier = Modifier.size(width = 44.dp, height = 26.dp),
+                    modifier = Modifier.size(width = 52.dp, height = 32.dp),
                 )
             }
+
+            // 说明文字独占整行：原来和开关挤在同一行，被压成两行还显得乱。
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(
+                if (heartbeatServiceOn)
+                    "已开启：每小时检查新成绩，有更新会通知你"
+                else
+                    "开启后每小时检查一次新成绩，发布时通知你",
+                fontSize = CdsType.caption,
+                lineHeight = 16.sp,
+                color = InkGray,
+                modifier = Modifier.padding(horizontal = CdsSpace.md),
+            )
 
             Spacer(Modifier.height(CdsSpace.md))
 
@@ -760,7 +758,11 @@ private fun TermChip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ScoreOverview(stats: ScoreStats) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CdsRadius.xl))
+            .background(com.schedule.rachelding.ui.theme.FillSubtle)
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         OverviewCell(

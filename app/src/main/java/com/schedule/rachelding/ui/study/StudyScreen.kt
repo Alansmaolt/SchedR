@@ -661,10 +661,13 @@ private fun StudyMenuBar(
     // 横向可滑动：菜单加到第 5 项（回家）后，若继续用 weight 均分，
     // 每项宽度会被压到 ~70dp，图标+文字挤成两行。
     // 改成固定宽度横滑，每项大小与原来一致，左滑即可看到「回家」。
+    // ≤4 项时四等分铺满，不再出现「最后一项被屏幕切掉」的观感；
+    // 加到第 5 项（回家）才退回固定宽度横滑。
+    val scrollable = menus.size > 4
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
@@ -677,7 +680,7 @@ private fun StudyMenuBar(
             )
             Row(
                 Modifier
-                    .width(88.dp)
+                    .then(if (scrollable) Modifier.width(88.dp) else Modifier.weight(1f))
                     .clip(RoundedCornerShape(CdsRadius.xl))
                     // ★ 深色模式修正：原来选中态 InkDark（深色下是近白）+ 白字，
                     //   等于白底白字读不出来。改用品牌色，明暗都成立。
