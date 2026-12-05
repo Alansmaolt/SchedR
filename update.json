@@ -1,7 +1,7 @@
 {
-  "version": "2.1.64",
-  "title": "SchedR 2.1.64",
-  "notes": "· 备份补上 shared_prefs（学习通 cookie 等），换机解密失败时自动回登录页\n· 学习页成绩/考试报错时补「重新登录」按钮，梧州账号可单独填\n· 浴室列表可滚动（45 家）、按空闲/总数显示\n· 饮水设备长按可改名/换位/解绑；启动图标去黑边加大圆角",
-  "url": "https://gitee.com/A3238267611/SchedR/releases/download/v2.1.64/SchedR-2.1.64-release.apk",
+  "version": "2.1.65",
+  "title": "SchedR 2.1.65",
+  "notes": "· 新增风格切换：经典 / 克制极简 / 质感强化 / 活泼校园风，图标、圆角、字号、配色整套跟着换\n· 质感强化风格每张卡片顶缘一道高光\n· 学习页不再挤：菜单栏四等分、开关行重排、成绩概览加底块，开关放大到 52×32\n· 四种风格字号统一；课程卡片圆角单独一档\n· 修掉电费趋势卡「近 30 天」重复、10 位色值解析错误",
+  "url": "https://gitee.com/A3238267611/SchedR/releases/download/v2.1.65/SchedR-2.1.65-release.apk",
   "page": "https://gitee.com/A3238267611/SchedR/releases"
 }
