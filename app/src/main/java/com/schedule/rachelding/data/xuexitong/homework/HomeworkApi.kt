@@ -19,73 +19,85 @@ class HomeworkApi(private val session: HomeworkSession) {
     /**
      * 取课程凭证。
      *
-     * 端点必须是 `stucoursemiddle`（课程中间页），不是 `interaction`：
-     *   GET {mooc2-ans}/visit/stucoursemiddle?courseid=&clazzid=&ismooc2=1&v=2
-     *   Referer: {mooc2-ans}/visit/interaction
+     * 端点照口袋的原样：`{mooc1}/visit/stucoursemiddle`，**不是** mooc2-ans。
+     * 之前写成 mooc2-ans 的路径会直接 404（506 字节的 404 页）。
      *
-     * `interaction` 只排版课程首页，12 万字节里没有 `name="cpi"`；
-     * 凭证（cpi / workEnc / enc / t）是 `stucoursemiddle` 这一跳的 hidden input。
+     *   GET https://mooc1.chaoxing.com/visit/stucoursemiddle?courseid=&clazzid=&ismooc2=1&v=2
+     *   Referer: https://mooc2-ans.chaoxing.com/mooc2-ans/visit/interaction
+     *
+     * 凭证是这一跳页面里的 hidden input：cpi / workEnc / enc / t。
+     * 有些学校的老版本落在 mooc2-ans 或 mooc1-1，所以三个域名按顺序试一遍。
      */
     fun credential(courseId: String, classId: String, cpiFromUrl: String = ""): HomeworkCredential {
         HomeworkGuard.ensure()
-        val url = "$MOOC2ANS/visit/stucoursemiddle?courseid=" +
-            HomeworkSession.encode(courseId) + "&clazzid=" + HomeworkSession.encode(classId) +
-            "&ismooc2=1&v=2"
+        val query = "?courseid=" + HomeworkSession.encode(courseId) +
+            "&clazzid=" + HomeworkSession.encode(classId) + "&ismooc2=1&v=2"
+        val candidates = listOf(
+            "https://mooc1.chaoxing.com/visit/stucoursemiddle" + query,
+            "$MOOC2ANS/visit/stucoursemiddle" + query,
+            "https://mooc1-1.chaoxing.com/visit/stucoursemiddle" + query,
+            INTERACTION + query,
+        )
 
-        val raw = session.get(url, referer = INTERACTION)
-        val err = HomeworkGuard.classify(raw.code, raw.body)
-        if (err != HomeworkError.NONE) {
-            HomeworkGuard.onFailure(err)
-            throw HomeworkException(
-                messageFor(err),
-                err,
-                detail = "stucoursemiddle code=${raw.code} len=${raw.body.length}",
-            )
-        }
-        val body = raw.body
-
-        // 人脸课：这一跳会直接给 startface / 人脸采集页
-        if (Regex("knowledge/startface|人脸信息采集|请使用手机\\s*APP\\s*采集人脸",
-                RegexOption.IGNORE_CASE).containsMatchIn(body)
-        ) {
-            throw HomeworkException(
-                "这门课要求先过人脸验证，请用学习通 App 或电脑网页打开一次这门课再回来。",
-                HomeworkError.FACE,
-                detail = "stucoursemiddle len=${body.length}",
-            )
-        }
-
-        val hidden = HomeworkParser.parseHiddenPairs(body)
-        fun h(name: String): String =
-            hidden.firstOrNull { it.first == name }?.second.orEmpty()
-
-        val cpi = h("cpi")
-            .ifBlank { Regex("[?&]cpi=(\\d+)").find(body)?.groupValues?.get(1).orEmpty() }
-            .ifBlank { cpiFromUrl }
-        val workEnc = h("workEnc")
-            .ifBlank { jsVar(body, "workEnc") }
-            .ifBlank {
-                Regex("workEnc[\"'\\s:=]+([A-Za-z0-9%_\\-]{8,})")
-                    .find(body)?.groupValues?.get(1).orEmpty()
+        val diag = StringBuilder()
+        var best: String = ""
+        for (url in candidates) {
+            val host = url.substringAfter("://").substringBefore("/")
+            val raw = try {
+                session.get(url, referer = INTERACTION)
+            } catch (e: Exception) {
+                diag.append(host).append("=err ")
+                continue
             }
-        val stuenc = h("enc").ifBlank { jsVar(body, "enc") }
-        val t = h("t").ifBlank { jsVar(body, "t") }
+            if (raw.code == 404 || raw.body.length < 800) {
+                diag.append(host).append("=").append(raw.code).append("/")
+                    .append(raw.body.length).append(" ")
+                continue
+            }
 
-        val cred = HomeworkCredential(courseId, classId, cpi, stuenc, t, workEnc)
-        if (!cred.usable) {
-            val digest = HomeworkParser.htmlToText(body).take(140)
-            throw HomeworkException(
-                "课程凭证不足（缺 " + (if (cpi.isBlank()) "cpi " else "") +
-                    (if (workEnc.isBlank()) "workEnc" else "") +
-                    "）：可能未登录，或这门课需要先过人脸。",
-                HomeworkError.STRUCTURE,
-                detail = "len=${body.length} 含interaction=${body.contains("interaction", true)} " +
-                    "含workEnc=${body.contains("workEnc", true)} " +
-                    "hidden=${hidden.size} 正文=「" + digest + "」",
-            )
+            // 人脸课：这一跳会直接给 startface
+            if (FACE_RE.containsMatchIn(raw.body)) {
+                throw HomeworkException(
+                    "这门课要求先过人脸验证，请用学习通 App 或电脑网页打开一次这门课再回来。",
+                    HomeworkError.FACE,
+                    detail = host + " len=" + raw.body.length,
+                )
+            }
+
+            val hidden = HomeworkParser.parseHiddenPairs(raw.body)
+            fun h(name: String): String =
+                hidden.firstOrNull { it.first == name }?.second.orEmpty()
+
+            val cpi = h("cpi")
+                .ifBlank { Regex("[?&]cpi=(\\d+)").find(raw.body)?.groupValues?.get(1).orEmpty() }
+                .ifBlank { cpiFromUrl }
+            val workEnc = h("workEnc")
+                .ifBlank { jsVar(raw.body, "workEnc") }
+                .ifBlank {
+                    Regex("workEnc[\"'\\s:=]+([A-Za-z0-9%_\\-]{8,})")
+                        .find(raw.body)?.groupValues?.get(1).orEmpty()
+                }
+            val stuenc = h("enc").ifBlank { jsVar(raw.body, "enc") }
+            val t = h("t").ifBlank { jsVar(raw.body, "t") }
+
+            diag.append(host).append("=").append(raw.code).append("/")
+                .append(raw.body.length).append("/h").append(hidden.size).append(" ")
+
+            val cred = HomeworkCredential(courseId, classId, cpi, stuenc, t, workEnc)
+            if (cred.usable) {
+                HomeworkGuard.onSuccess()
+                return cred
+            }
+            if (raw.body.length > best.length) best = raw.body
         }
-        HomeworkGuard.onSuccess()
-        return cred
+
+        val digest = if (best.isBlank()) "" else HomeworkParser.htmlToText(best).take(140)
+        throw HomeworkException(
+            "课程凭证不足：这几条入口都没拿到 cpi / workEnc。",
+            HomeworkError.STRUCTURE,
+            detail = "尝试=" + diag.toString().trim() +
+                (if (digest.isBlank()) "" else " 正文=「" + digest + "」"),
+        )
     }
 
     /** 拉某门课的作业清单。 */
@@ -579,6 +591,11 @@ class HomeworkApi(private val session: HomeworkSession) {
     }
 
     companion object {
+        private val FACE_RE = Regex(
+            "knowledge/startface|人脸信息采集|请使用手机\\s*APP\\s*采集人脸",
+            RegexOption.IGNORE_CASE,
+        )
+
         const val BASE = "https://mooc1.chaoxing.com"
         const val MOOC2ANS = "https://mooc2-ans.chaoxing.com/mooc2-ans"
         const val INTERACTION = "$MOOC2ANS/visit/interaction"
