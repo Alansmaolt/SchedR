@@ -113,12 +113,16 @@ fun FreeTimeDialog(
         groups.flatMap { it.second }.map { it.endPeriod } +
             myAdjustments.filter { it.isMove }.map { it.targetEndPeriod }
         ).maxOrNull() ?: 0
+    // 节次数按实际最大节取：有的学校 12 节、有的 14 节，
+    // 以前写死 12，多出来的节次直接不画。
+    // 8 / 10 两档保留，是为了节次少的学校表格不至于空一大片。
     val rowCount = when {
         maxPeriod <= 8 -> 8
         maxPeriod <= 10 -> 10
-        else -> 12
+        else -> maxPeriod.coerceIn(11, 16)
     }
-    val gridHeight = (rowCount * 21 + 18).dp
+    // 行高与 FreeGrid 里的格子一致（18dp 格 + 1dp 行距），别再多留空白
+    val gridHeight = (rowCount * 19 + 6).dp
 
     val safeWeeks = termWeeks.coerceAtLeast(1)
     val pagerState = rememberPagerState(
