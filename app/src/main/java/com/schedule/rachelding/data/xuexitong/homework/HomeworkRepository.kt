@@ -28,8 +28,13 @@ class HomeworkRepository(
     private val store: HomeworkStore,
 ) {
 
+    private var courseCache: List<HomeworkCourse> = emptyList()
+    private var courseCacheAt = 0L
+
     /** 拉学习通课程列表。课程自带 cpi，省掉一次 interaction 请求。 */
     fun courses(): List<HomeworkCourse> {
+        val now = System.currentTimeMillis()
+        if (courseCache.isNotEmpty() && now - courseCacheAt < COURSE_TTL_MS) return courseCache
         HomeworkGuard.ensure()
         val raw = session().get(COURSE_URL, referer = "$BASE/")
         val err = HomeworkGuard.classify(raw.code, raw.body)
@@ -83,6 +88,8 @@ class HomeworkRepository(
             )
         }
         HomeworkGuard.onSuccess()
+        courseCache = out
+        courseCacheAt = System.currentTimeMillis()
         return out
     }
 
@@ -259,6 +266,8 @@ class HomeworkRepository(
 
     companion object {
         /** 一页满这么多条就认为可能还有下一页 */
+        /** 课程列表 10 分钟内复用：它变化极慢，重复拉只会白送风控计数 */
+        private const val COURSE_TTL_MS = 10L * 60 * 1000
         private const val PAGE_FULL = 15
         private const val MAX_PAGES = 5
 

@@ -62,6 +62,8 @@ fun HomeworkScreen(
     onRefresh: () -> Unit,
     onOpenItem: (HomeworkItem) -> Unit,
     onConsumeFocus: () -> Unit,
+    /** 长按刷新：清掉 9010 / 403 的本地冷却并立即重试。 */
+    onClearCooling: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     var highlightKey by remember { mutableStateOf<String?>(null) }
@@ -91,6 +93,7 @@ fun HomeworkScreen(
             onBack = onBack,
             onRefresh = onRefresh,
             refreshing = state.refreshing,
+            onClearCooling = onClearCooling,
         )
 
         when (state.phase) {
@@ -166,6 +169,7 @@ private fun HomeworkTopBar(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     refreshing: Boolean,
+    onClearCooling: () -> Unit = {},
 ) {
     Row(
         Modifier
@@ -195,6 +199,7 @@ private fun HomeworkTopBar(
                 Text(subtitle, color = CdsText.muted, fontSize = CdsType.caption)
             }
         }
+        // 单击刷新；长按清掉风控冷却（9010 停了 1 小时时用这个立即重试）
         Text(
             if (refreshing) "刷新中…" else "刷新",
             color = if (refreshing) CdsText.muted else CdsRole.info,
@@ -202,7 +207,12 @@ private fun HomeworkTopBar(
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .clip(CdsRadius.shapePill)
-                .liquidPress(enabled = !refreshing, pressedScale = 0.94f, onClick = onRefresh)
+                .liquidPress(
+                    enabled = !refreshing,
+                    pressedScale = 0.94f,
+                    onLongClick = onClearCooling,
+                    onClick = onRefresh,
+                )
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         )
     }

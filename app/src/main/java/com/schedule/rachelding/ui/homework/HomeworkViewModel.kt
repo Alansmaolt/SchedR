@@ -245,6 +245,18 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeAttachment() = _state.update { it.copy(attachmentEvent = null) }
 
     /**
+     * 清掉风控冷却并立刻重试。
+     *
+     * 只在用户手动操作时用（长按刷新）。正常路径应当等冷却自然过期 ——
+     * 提前重试会被超星记账，越试越久。
+     */
+    fun clearCoolingAndRefresh() {
+        HomeworkGuard.reset()
+        _state.update { it.copy(message = "已清除本地冷却，正在重试…", messageIsError = false) }
+        refresh(force = true)
+    }
+
+    /**
      * 重做：把这份作业的重做端点打一次，成功后关掉详情回列表。
      *
      * 重做会让 answerId 变掉，所以不复用旧的作答页，让用户重新点一次更稳。

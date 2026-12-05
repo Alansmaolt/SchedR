@@ -70,6 +70,7 @@ class HomeworkActivity : ComponentActivity() {
                         onRefresh = { vm.refresh(force = true) },
                         onOpenItem = vm::openDetail,
                         onConsumeFocus = vm::consumeFocus,
+                        onClearCooling = vm::clearCoolingAndRefresh,
                     )
                 }
             }
