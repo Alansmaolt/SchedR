@@ -16,40 +16,72 @@ import org.json.JSONObject
  */
 class HomeworkApi(private val session: HomeworkSession) {
 
-    /** 取课程凭证。`courseId` + `classId` 已知时直接给；`cpi` 有时要先从 URL 拿。 */
+    /**
+     * 取课程凭证。
+     *
+     * 端点必须是 `stucoursemiddle`（课程中间页），不是 `interaction`：
+     *   GET {mooc2-ans}/visit/stucoursemiddle?courseid=&clazzid=&ismooc2=1&v=2
+     *   Referer: {mooc2-ans}/visit/interaction
+     *
+     * `interaction` 只排版课程首页，12 万字节里没有 `name="cpi"`；
+     * 凭证（cpi / workEnc / enc / t）是 `stucoursemiddle` 这一跳的 hidden input。
+     */
     fun credential(courseId: String, classId: String, cpiFromUrl: String = ""): HomeworkCredential {
         HomeworkGuard.ensure()
-        val url = "$INTERACTION?courseId=${HomeworkSession.encode(courseId)}" +
-            "&classId=${HomeworkSession.encode(classId)}" +
-            (if (cpiFromUrl.isNotBlank()) "&cpi=${HomeworkSession.encode(cpiFromUrl)}" else "")
+        val url = "$MOOC2ANS/visit/stucoursemiddle?courseid=" +
+            HomeworkSession.encode(courseId) + "&clazzid=" + HomeworkSession.encode(classId) +
+            "&ismooc2=1&v=2"
 
-        val raw = session.get(url, referer = "$BASE/")
+        val raw = session.get(url, referer = INTERACTION)
         val err = HomeworkGuard.classify(raw.code, raw.body)
         if (err != HomeworkError.NONE) {
             HomeworkGuard.onFailure(err)
             throw HomeworkException(
                 messageFor(err),
                 err,
-                detail = "interaction code=${raw.code} len=${raw.body.length}",
+                detail = "stucoursemiddle code=${raw.code} len=${raw.body.length}",
+            )
+        }
+        val body = raw.body
+
+        // 人脸课：这一跳会直接给 startface / 人脸采集页
+        if (Regex("knowledge/startface|人脸信息采集|请使用手机\\s*APP\\s*采集人脸",
+                RegexOption.IGNORE_CASE).containsMatchIn(body)
+        ) {
+            throw HomeworkException(
+                "这门课要求先过人脸验证，请用学习通 App 或电脑网页打开一次这门课再回来。",
+                HomeworkError.FACE,
+                detail = "stucoursemiddle len=${body.length}",
             )
         }
 
-        val body = raw.body
-        val cpi = HomeworkParser.param(body, "cpi")
-            .ifBlank { jsVar(body, "cpi") }
+        val hidden = HomeworkParser.parseHiddenPairs(body)
+        fun h(name: String): String =
+            hidden.firstOrNull { it.first == name }?.second.orEmpty()
+
+        val cpi = h("cpi")
+            .ifBlank { Regex("[?&]cpi=(\\d+)").find(body)?.groupValues?.get(1).orEmpty() }
             .ifBlank { cpiFromUrl }
-        val workEnc = HomeworkParser.param(body, "workEnc")
+        val workEnc = h("workEnc")
             .ifBlank { jsVar(body, "workEnc") }
-        val stuenc = HomeworkParser.param(body, "stuenc").ifBlank { jsVar(body, "stuenc") }
-        val t = HomeworkParser.param(body, "t").ifBlank { jsVar(body, "t") }
+            .ifBlank {
+                Regex("workEnc[\"'\\s:=]+([A-Za-z0-9%_\\-]{8,})")
+                    .find(body)?.groupValues?.get(1).orEmpty()
+            }
+        val stuenc = h("enc").ifBlank { jsVar(body, "enc") }
+        val t = h("t").ifBlank { jsVar(body, "t") }
 
         val cred = HomeworkCredential(courseId, classId, cpi, stuenc, t, workEnc)
         if (!cred.usable) {
+            val digest = HomeworkParser.htmlToText(body).take(140)
             throw HomeworkException(
-                "课程凭证不足（缺 cpi 或 workEnc）：可能未登录，或这门课需要先过人脸验证。",
+                "课程凭证不足（缺 " + (if (cpi.isBlank()) "cpi " else "") +
+                    (if (workEnc.isBlank()) "workEnc" else "") +
+                    "）：可能未登录，或这门课需要先过人脸。",
                 HomeworkError.STRUCTURE,
                 detail = "len=${body.length} 含interaction=${body.contains("interaction", true)} " +
-                    "含workEnc=${body.contains("workEnc", true)} 含cpi=${body.contains("cpi=")}",
+                    "含workEnc=${body.contains("workEnc", true)} " +
+                    "hidden=${hidden.size} 正文=「" + digest + "」",
             )
         }
         HomeworkGuard.onSuccess()
@@ -548,6 +580,7 @@ class HomeworkApi(private val session: HomeworkSession) {
 
     companion object {
         const val BASE = "https://mooc1.chaoxing.com"
-        const val INTERACTION = "https://mooc2-ans.chaoxing.com/mooc2-ans/visit/interaction"
+        const val MOOC2ANS = "https://mooc2-ans.chaoxing.com/mooc2-ans"
+        const val INTERACTION = "$MOOC2ANS/visit/interaction"
     }
 }
