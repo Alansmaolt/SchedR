@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -96,7 +96,7 @@ internal fun KaoyanSchoolPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.Search,
+                Icons.Outlined.Search,
                 contentDescription = null,
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),
@@ -254,7 +254,7 @@ internal fun KaoyanSchoolListPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                Icons.Rounded.School,
+                Icons.Outlined.School,
                 contentDescription = null,
                 tint = InkGray,
                 modifier = Modifier.size(17.dp),

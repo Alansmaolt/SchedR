@@ -23,10 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -166,7 +166,7 @@ internal fun ServerInfoPage(
         }
         // ══ 1. 教务服务器 ═══════════════════════════════════════
         SectionHeader(
-            icon = Icons.Rounded.Language,
+            icon = Icons.Outlined.Language,
             title = "教务服务器",
             subtitle = if (probing) "探测中…" else (probe?.server?.ifBlank { "未探测" } ?: "未探测"),
             status = when {
@@ -198,7 +198,7 @@ internal fun ServerInfoPage(
 
         // ══ 2. OCR 服务 ═════════════════════════════════════════
         SectionHeader(
-            icon = Icons.Rounded.Dns,
+            icon = Icons.Outlined.Dns,
             title = "OCR 服务",
             subtitle = when {
                 ocr == null -> "未探测"
@@ -247,7 +247,7 @@ internal fun ServerInfoPage(
 
         // ══ 3. 服务端性能（服务端未提供时显示待接入）════════════
         SectionHeader(
-            icon = Icons.Rounded.Memory,
+            icon = Icons.Outlined.Memory,
             title = "服务端性能",
             subtitle = if (ocr?.perfAvailable == true) "实时" else "待接入",
             status = when {
@@ -264,7 +264,7 @@ internal fun ServerInfoPage(
             val cpuUsed = ocr.cpuPercent ?: 0.0
             val cpuLimit = ocr.cpuLimitPercent?.takeIf { it > 0 } ?: 100.0
             GaugeRow(
-                icon = Icons.Rounded.Memory,
+                icon = Icons.Outlined.Memory,
                 label = "CPU",
                 used = cpuUsed,
                 limit = cpuLimit,
@@ -278,7 +278,7 @@ internal fun ServerInfoPage(
             val memLimit = ocr.memLimitMb?.takeIf { it > 0 } ?: 1024.0
             val memScale = pickScale(memLimit)
             GaugeRow(
-                icon = Icons.Rounded.Memory,
+                icon = Icons.Outlined.Memory,
                 label = "内存",
                 used = memUsed / memScale.first,
                 limit = memLimit / memScale.first,
@@ -292,7 +292,7 @@ internal fun ServerInfoPage(
             val diskLimit = ocr.diskLimitMb?.takeIf { it > 0 } ?: 1024.0
             val diskScale = pickScale(diskLimit)
             GaugeRow(
-                icon = Icons.Rounded.Storage,
+                icon = Icons.Outlined.Storage,
                 label = "磁盘",
                 used = diskUsed / diskScale.first,
                 limit = diskLimit / diskScale.first,
@@ -342,7 +342,7 @@ internal fun ServerInfoPage(
 
         // ══ 4. 配置清单 ═════════════════════════════════════════
         SectionHeader(
-            icon = Icons.Rounded.Storage,
+            icon = Icons.Outlined.Storage,
             title = "配置",
             subtitle = "",
             status = StatusDot.IDLE,

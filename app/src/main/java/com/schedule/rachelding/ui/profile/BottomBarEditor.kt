@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -440,9 +440,9 @@ private fun PreviewTab(
 }
 
 private fun tabIcon(id: String): ImageVector = when (id) {
-    TabId.COURSE -> Icons.Rounded.CalendarMonth
-    TabId.SCHEDULE -> Icons.Rounded.Schedule
+    TabId.COURSE -> Icons.Outlined.CalendarMonth
+    TabId.SCHEDULE -> Icons.Outlined.Schedule
     TabId.UJING -> com.schedule.rachelding.ui.ujing.UJingIcon
-    TabId.STUDY -> Icons.Rounded.School
-    else -> Icons.Rounded.Person
+    TabId.STUDY -> Icons.Outlined.School
+    else -> Icons.Outlined.Person
 }

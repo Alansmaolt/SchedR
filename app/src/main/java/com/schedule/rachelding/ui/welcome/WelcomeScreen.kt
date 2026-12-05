@@ -22,9 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -158,24 +158,24 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                     WelcomeStep.TEACHING -> TeachingSetup(main, mainModel)
                                     WelcomeStep.SERVICES -> {
                                         SettingsSection {
-                                            SetupAccountItem("学习通账户", Icons.Rounded.Notifications,
+                                            SetupAccountItem("学习通账户", Icons.Outlined.Notifications,
                                                 if (xuexitong.loggedIn) maskAccount(xuexitong.phone) else "自动汇总作业、签到与课程公告",
                                                 xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy) { service = "xuexitong" }
                                         }
                                     }
                                     WelcomeStep.PREFERENCES -> {
                                         SettingsSection {
-                                            SettingsSwitchItem("显示周末", Icons.Rounded.DateRange,
+                                            SettingsSwitchItem("显示周末", Icons.Outlined.DateRange,
                                                 "显示周六、周日", main.settings.showWeekend,
                                                 mainModel::setShowWeekend, divider = true, subtitleColor = InkMid)
                                         }
                                         SettingsSection("学期与作息") {
                                             val term = main.term ?: TermCalculator.autoTerm()
-                                            SettingsItem("第一周第一天", Icons.Rounded.Event,
+                                            SettingsItem("第一周第一天", Icons.Outlined.Event,
                                                 value = mainModel.termStartOf(main.settings, term).toString(), divider = true, valueColor = InkMid) { editor = "date" }
-                                            SettingsItem("学期周数", Icons.Rounded.CalendarMonth,
+                                            SettingsItem("学期周数", Icons.Outlined.CalendarMonth,
                                                 value = "${main.settings.termWeeks} 周", divider = true, valueColor = InkMid) { editor = "weeks" }
-                                            SettingsItem("上课时间", Icons.Rounded.Schedule,
+                                            SettingsItem("上课时间", Icons.Outlined.Schedule,
                                                 "查看并调整每一节课的时间") { editor = "periods" }
                                         }
                                         if (main.settings.passwordEnc.isBlank())
@@ -222,7 +222,7 @@ private fun WelcomeLayout(
         Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                 if (onBack != null) IconButton(onClick = onBack, enabled = backEnabled) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "上一步", tint = InkDark)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "上一步", tint = InkDark)
                 }
             }
             Text("初次设置", color = InkMid, fontSize = CdsType.body, modifier = Modifier.weight(1f))
@@ -244,7 +244,7 @@ private fun WelcomeLayout(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.width(CdsSpace.sm))
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
                         }
                     }
                 }
@@ -327,7 +327,7 @@ private fun WelcomeIntro() {
     }
     IntroReveal(140) {
         SettingsSection {
-            WelcomeFeature("课程", "教务同步与课表", Icons.Rounded.CalendarMonth)
+            WelcomeFeature("课程", "教务同步与课表", Icons.Outlined.CalendarMonth)
         }
     }
 }
@@ -374,7 +374,7 @@ private fun TeachingSetup(state: MainUiState, model: MainViewModel) {
         }
         state.loggedIn && !state.firstFetchFailed -> {
             WelcomeCard {
-                Icon(Icons.Rounded.CheckCircle, null, tint = BrandGreen, modifier = Modifier.size(36.dp))
+                Icon(Icons.Outlined.CheckCircle, null, tint = BrandGreen, modifier = Modifier.size(36.dp))
                 Spacer(Modifier.height(CdsSpace.md))
                 Text(if (state.schedule != null) "教务账户已连接" else "教务账户已保存",
                     color = InkDark, fontSize = CdsType.display, fontWeight = FontWeight.Bold)
@@ -411,7 +411,7 @@ private fun SetupAccountItem(title: String, icon: ImageVector, subtitle: String,
             Text(subtitle, color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp)
         }
         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        else if (connected) Icon(Icons.Rounded.CheckCircle, "已登录", tint = BrandGreen, modifier = Modifier.size(22.dp))
+        else if (connected) Icon(Icons.Outlined.CheckCircle, "已登录", tint = BrandGreen, modifier = Modifier.size(22.dp))
         else Text("登录", color = BrandGreen, fontSize = CdsType.body, fontWeight = FontWeight.Medium)
     }
 }
@@ -421,7 +421,7 @@ private fun ReadyMark() {
     Box(Modifier.fillMaxWidth().padding(vertical = CdsSpace.sm), contentAlignment = Alignment.Center) {
         Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
             Image(painterResource(R.drawable.ic_app_logo), null, modifier = Modifier.size(64.dp))
-            Icon(Icons.Rounded.CheckCircle, "设置完成", tint = BrandGreen,
+            Icon(Icons.Outlined.CheckCircle, "设置完成", tint = BrandGreen,
                 modifier = Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(CardWhite))
         }
     }

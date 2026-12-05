@@ -32,12 +32,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
@@ -246,7 +246,7 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
                 contentAlignment = Alignment.Center,
             ) {
                 if (note.done) {
-                    Icon(Icons.Rounded.Check, null, Modifier.size(12.dp), tint = Color.White)
+                    Icon(Icons.Filled.Check, null, Modifier.size(12.dp), tint = Color.White)
                 }
             }
         }
@@ -256,7 +256,7 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
                 NoteKindChip(note.kind)
                 if (note.remindAt != null) {
                     Spacer(Modifier.width(CdsSpace.xs))
-                    Icon(Icons.Rounded.NotificationsNone, null, Modifier.size(12.dp), tint = InkGray)
+                    Icon(Icons.Outlined.NotificationsNone, null, Modifier.size(12.dp), tint = InkGray)
                     Spacer(Modifier.width(CdsSpace.hairline))
                     Text(
                         note.remindText.ifBlank { formatRemind(note.remindAt) },
@@ -268,7 +268,7 @@ private fun NoteRow(note: CourseNote, onOpen: () -> Unit, onToggleDone: () -> Un
                 }
                 if (note.images.isNotEmpty()) {
                     Spacer(Modifier.width(CdsSpace.xs))
-                    Icon(Icons.Rounded.Image, null, Modifier.size(12.dp), tint = InkGray)
+                    Icon(Icons.Outlined.Image, null, Modifier.size(12.dp), tint = InkGray)
                     Spacer(Modifier.width(CdsSpace.hairline))
                     Text("${note.images.size}", fontSize = 10.5.sp, lineHeight = 14.sp, color = InkGray)
                 }
@@ -381,7 +381,7 @@ fun NoteEditorSheet(
                 }
                 if (existing != null) {
                     Icon(
-                        Icons.Rounded.DeleteOutline,
+                        Icons.Outlined.DeleteOutline,
                         "删除",
                         tint = InkGray,
                         modifier = Modifier
@@ -461,7 +461,7 @@ fun NoteEditorSheet(
                                 .clickable { images.remove(path) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Rounded.Close, "移除图片", Modifier.size(11.dp), tint = Color.White)
+                            Icon(Icons.Outlined.Close, "移除图片", Modifier.size(11.dp), tint = Color.White)
                         }
                     }
                 }
@@ -480,7 +480,7 @@ fun NoteEditorSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = InkMid)
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = InkMid)
                         Spacer(Modifier.height(CdsSpace.hairline))
                         Text("图片", fontSize = 10.5.sp, lineHeight = 14.sp, color = InkGray)
                     }
@@ -497,7 +497,7 @@ fun NoteEditorSheet(
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.NotificationsNone, null, Modifier.size(16.dp), tint = InkMid)
+                Icon(Icons.Outlined.NotificationsNone, null, Modifier.size(16.dp), tint = InkMid)
                 Spacer(Modifier.width(CdsSpace.sm))
                 Text(
                     if (remindEnabled) "提醒：${formatRemind(remindAt)}" else "不提醒",

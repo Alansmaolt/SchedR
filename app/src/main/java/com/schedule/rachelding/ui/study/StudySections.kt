@@ -21,10 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -339,14 +339,14 @@ internal fun ScoreSection(
         StudyCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardSectionTitle(
-                    icon = Icons.Rounded.EmojiEvents,
+                    icon = Icons.Outlined.EmojiEvents,
                     title = "成绩",
                     trailing = if (items.isNotEmpty()) "${items.size} 门" else "",
                 )
                 Spacer(Modifier.weight(1f))
                 if (hasData) {
                     IconAction(
-                        icon = Icons.Rounded.Refresh,
+                        icon = Icons.Outlined.Refresh,
                         label = "刷新",
                         onClick = {
                             haptic()
@@ -397,7 +397,7 @@ internal fun ScoreSection(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Settings,
+                        Icons.Outlined.Settings,
                         contentDescription = "轮询设置与日志",
                         tint = if (heartbeatServiceOn) BrandGreen else InkMid,
                         modifier = Modifier.size(19.dp),
@@ -595,14 +595,14 @@ internal fun ExamSection(
         StudyCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardSectionTitle(
-                    icon = Icons.Rounded.School,
+                    icon = Icons.Outlined.School,
                     title = "考试安排",
                     trailing = if (items.isNotEmpty()) "${items.size} 场" else "",
                 )
                 Spacer(Modifier.weight(1f))
                 if (hasData) {
                     IconAction(
-                        icon = Icons.Rounded.Refresh,
+                        icon = Icons.Outlined.Refresh,
                         label = "刷新",
                         onClick = {
                             haptic()

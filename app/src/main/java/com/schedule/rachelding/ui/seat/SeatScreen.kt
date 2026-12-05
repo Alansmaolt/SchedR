@@ -32,8 +32,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -366,7 +366,7 @@ fun SeatScreen(onBack: () -> Unit) {
                     .clickable { if (room != null) room = null else onBack() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text(
@@ -425,7 +425,7 @@ fun SeatScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Refresh,
+                        Icons.Outlined.Refresh,
                         "刷新",
                         tint = if (loading) BrandGreen else InkGray,
                         modifier = Modifier

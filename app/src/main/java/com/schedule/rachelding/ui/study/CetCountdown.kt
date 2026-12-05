@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,7 +126,7 @@ internal fun CetCountdownCard(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.Translate,
+                Icons.Outlined.Translate,
                 contentDescription = null,
                 tint = BrandGreen,
                 modifier = Modifier.size(21.dp),

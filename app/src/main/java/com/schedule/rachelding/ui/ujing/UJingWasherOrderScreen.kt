@@ -31,10 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -70,7 +70,6 @@ import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.appBackground
 import kotlinx.coroutines.delay
-import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
 
 /**
  * 洗衣订单页。
@@ -142,7 +141,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 Modifier.size(48.dp).clip(CircleShape).emilTap(onTap = model::closeWasherOrder),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(19.dp))
+                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(19.dp))
             }
             Text(
                 "洗衣订单",
@@ -161,7 +160,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                 if (s.washerRunningBusy) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.6.dp, color = InkGray)
                 } else {
-                    Icon(Icons.Rounded.Refresh, "刷新", tint = InkGray, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Outlined.Refresh, "刷新", tint = InkGray, modifier = Modifier.size(17.dp))
                 }
             }
             // 「⋯」：危险动作与低频动作都收在这里
@@ -171,7 +170,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                         .emilTap(enabled = !s.washerBusy, onTap = { menu = true }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.MoreHoriz, "更多", tint = InkGray, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Outlined.MoreHoriz, "更多", tint = InkGray, modifier = Modifier.size(19.dp))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -504,7 +503,7 @@ private fun HintBar(text: String) {
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+        Icon(Icons.Outlined.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(CdsSpace.sm))
         Text(text, fontSize = CdsType.bodySm, color = InkDark, lineHeight = 17.sp)
     }
@@ -611,21 +610,19 @@ private fun EmptyOrderState(onExplore: () -> Unit) {
         Modifier.fillMaxWidth().padding(top = 90.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CdsEmptyState(
-            title = "这台机器上没有在跑的订单",
-            subtitle = "回洗衣房挑一台空闲机器下单",
-            action = {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(CdsRadius.xl))
-                        .emilTap(onTap = onExplore)
-                        .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
-                ) {
-                    Text("返回洗衣房", fontSize = CdsType.body, color = UJingInk, fontWeight = FontWeight.Medium)
-                }
-            },
-        )
+        Text("这台机器上没有在跑的订单", fontSize = CdsType.body, color = InkMid)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text("回洗衣房挑一台空闲机器下单", fontSize = CdsType.bodySm, color = InkGray)
+        Spacer(Modifier.height(CdsSpace.lg))
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(CdsRadius.xl))
+                .border(0.5.dp, UJingInk.copy(alpha = 0.4f), RoundedCornerShape(CdsRadius.xl))
+                .emilTap(onTap = onExplore)
+                .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
+        ) {
+            Text("返回洗衣房", fontSize = CdsType.body, color = UJingInk, fontWeight = FontWeight.Medium)
+        }
     }
 }
 

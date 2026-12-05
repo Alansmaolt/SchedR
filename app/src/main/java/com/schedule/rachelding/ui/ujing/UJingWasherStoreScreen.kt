@@ -25,8 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -88,7 +88,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                 Modifier.size(48.dp).clip(CircleShape).emilTap(onTap = model::closeWasherStore),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text(

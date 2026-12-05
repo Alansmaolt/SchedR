@@ -30,10 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -128,7 +128,7 @@ fun LoginScreen(viewModel: MainViewModel) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.CalendarMonth,
+                    Icons.Outlined.CalendarMonth,
                     contentDescription = null,
                     tint = BrandGreen,
                     modifier = Modifier.size(30.dp),
@@ -222,7 +222,7 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 Icon(
-                    if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                     contentDescription = "显示/隐藏密码",
                     tint = InkGray,
                     modifier = Modifier
@@ -499,7 +499,7 @@ private fun SchoolField(title: String, tag: String, onClick: () -> Unit) {
             Spacer(Modifier.width(CdsSpace.sm))
         }
         Icon(
-            Icons.Rounded.ExpandMore,
+            Icons.Outlined.ExpandMore,
             contentDescription = "切换学校",
             tint = InkGray,
             modifier = Modifier.size(18.dp),

@@ -23,7 +23,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -338,7 +338,7 @@ private fun DayCell(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.Check,
+                    Icons.Outlined.Check,
                     contentDescription = "家长可接送",
                     tint = Color.White,
                     modifier = Modifier.size(7.dp),
@@ -445,7 +445,7 @@ private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
         )
         if (selected) {
             Icon(
-                Icons.Rounded.Check,
+                Icons.Outlined.Check,
                 contentDescription = null,
                 tint = BrandGreen,
                 modifier = Modifier.size(17.dp),

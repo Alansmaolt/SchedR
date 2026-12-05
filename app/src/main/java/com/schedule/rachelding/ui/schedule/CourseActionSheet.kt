@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -138,7 +138,7 @@ fun CourseActionSheet(
             // ── 操作项
             ActionRow(
                 text = "查看课程详情",
-                icon = { Icon(Icons.Rounded.EditNote, null, tint = InkDark, modifier = Modifier.size(18.dp)) },
+                icon = { Icon(Icons.Outlined.EditNote, null, tint = InkDark, modifier = Modifier.size(18.dp)) },
                 bg = cardBg,
             ) { onViewDetail() }
 
@@ -150,7 +150,7 @@ fun CourseActionSheet(
                 text = "调课 / 停课",
                 icon = {
                     Icon(
-                        Icons.Rounded.EventBusy, null,
+                        Icons.Outlined.EventBusy, null,
                         tint = InkDark, modifier = Modifier.size(18.dp),
                     )
                 },
@@ -164,7 +164,7 @@ fun CourseActionSheet(
                     text = "删除这门课程",
                     icon = {
                         Icon(
-                            Icons.Rounded.DeleteOutline, null,
+                            Icons.Outlined.DeleteOutline, null,
                             tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, modifier = Modifier.size(18.dp),
                         )
                     },

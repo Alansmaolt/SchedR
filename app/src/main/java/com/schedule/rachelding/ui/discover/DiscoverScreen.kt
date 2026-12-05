@@ -21,7 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
@@ -120,7 +120,7 @@ fun DiscoverScreen(viewModel: MainViewModel, onBack: (() -> Unit)? = null) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        Icons.Rounded.SwapHoriz,
+                        Icons.Outlined.SwapHoriz,
                         contentDescription = null,
                         Modifier.size(22.dp),
                         tint = INDIGO,
@@ -178,7 +178,7 @@ private fun ChangeEmptyLine(text: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.SwapHoriz,
+            Icons.Outlined.SwapHoriz,
             null,
             Modifier.size(18.dp),
             tint = InkGray,

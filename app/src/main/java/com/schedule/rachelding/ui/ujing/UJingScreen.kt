@@ -26,17 +26,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LocalLaundryService
-import androidx.compose.material.icons.rounded.Receipt
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shower
-import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LocalLaundryService
+import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Shower
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -197,7 +197,7 @@ private fun UJingHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    Icons.Rounded.AccountCircle, null,
+                    Icons.Outlined.AccountCircle, null,
                     tint = Color.White, modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -295,7 +295,7 @@ private fun UJingHeader(
                             )
                         } else {
                             Icon(
-                                Icons.Rounded.Refresh,
+                                Icons.Outlined.Refresh,
                                 contentDescription = "刷新余额",
                                 tint = UJingInk,
                                 modifier = Modifier.size(13.dp),
@@ -381,10 +381,10 @@ private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
             ) {
                 Icon(
                     when (tab) {
-                        UJingTab.Water -> Icons.Rounded.WaterDrop
-                        UJingTab.Shower -> Icons.Rounded.Shower
-                        UJingTab.Dryer -> Icons.Rounded.Air
-                        UJingTab.Washer -> Icons.Rounded.LocalLaundryService
+                        UJingTab.Water -> Icons.Outlined.WaterDrop
+                        UJingTab.Shower -> Icons.Outlined.Shower
+                        UJingTab.Dryer -> Icons.Outlined.Air
+                        UJingTab.Washer -> Icons.Outlined.LocalLaundryService
                     },
                     null,
                     tint = if (selected) Color.White else InkMid,
@@ -418,7 +418,7 @@ internal fun UJingScanChip(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.QrCodeScanner, null,
+            Icons.Outlined.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(13.dp),
         )
         Spacer(Modifier.width(CdsSpace.hairline))
@@ -443,7 +443,7 @@ internal fun UJingOldStyleScanButton(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.QrCodeScanner, null,
+            Icons.Outlined.QrCodeScanner, null,
             tint = UJingInk, modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(CdsSpace.sm))
@@ -485,7 +485,7 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Rounded.Receipt,
+            Icons.Outlined.Receipt,
             null,
             tint = UJingInk,
             modifier = Modifier.size(15.dp),
@@ -506,7 +506,7 @@ internal fun UJingOrdersEntry(tab: UJingTab, onClick: () -> Unit) {
         Text("查看全部", fontSize = CdsType.caption, color = InkGray)
         Spacer(Modifier.width(CdsSpace.hairline))
         Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             null,
             tint = InkGray,
             modifier = Modifier.size(14.dp),
@@ -525,7 +525,7 @@ internal fun UJingHint(text: String) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            Icons.Rounded.Info, null,
+            Icons.Outlined.Info, null,
             tint = InkMid, modifier = Modifier.size(14.dp).padding(top = CdsSpace.hairline),
         )
         Spacer(Modifier.width(CdsSpace.xs))
@@ -594,7 +594,7 @@ internal fun UJingMessage(text: String?) {
             .padding(CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+        Icon(Icons.Outlined.Info, null, tint = UJingInk, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(CdsSpace.xs))
         Text(text, fontSize = CdsType.bodySm, color = InkDark)
     }

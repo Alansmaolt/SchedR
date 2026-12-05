@@ -29,12 +29,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -454,7 +454,7 @@ internal fun ScorePollPage(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    Icons.AutoMirrored.Outlined.ArrowBack,
                     contentDescription = "返回",
                     tint = InkDark,
                     modifier = Modifier.size(22.dp),
@@ -604,7 +604,7 @@ private fun SettingsAndLogTab(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Rounded.Settings, null,
+                Icons.Outlined.Settings, null,
                 tint = BrandGreen,
                 modifier = Modifier.size(16.dp),
             )
@@ -680,7 +680,7 @@ private fun PollWindowSection(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Rounded.Schedule, null,
+                Icons.Outlined.Schedule, null,
                 tint = BrandGreen,
                 modifier = Modifier.size(17.dp),
             )
@@ -775,7 +775,7 @@ private fun TimeField(
 private fun StatsSection(status: ScorePollStatus) {
     Column {
         InfoCard(
-            icon = Icons.Rounded.Key,
+            icon = Icons.Outlined.Key,
             title = "最近登录",
             value = if (status.lastLoginAt > 0L) {
                 buildString {
@@ -799,7 +799,7 @@ private fun StatsSection(status: ScorePollStatus) {
         Spacer(Modifier.height(CdsSpace.sm))
 
         InfoCard(
-            icon = Icons.Rounded.History,
+            icon = Icons.Outlined.History,
             title = "运行统计",
             value = buildString {
                 append("成功 ${status.successCount} 次")
@@ -814,8 +814,8 @@ private fun StatsSection(status: ScorePollStatus) {
         if (status.lastResult.isNotBlank() && status.lastMessage.isNotBlank()) {
             Spacer(Modifier.height(CdsSpace.sm))
             InfoCard(
-                icon = if (status.lastResult == "ok") Icons.Rounded.Schedule
-                       else Icons.Rounded.CloudOff,
+                icon = if (status.lastResult == "ok") Icons.Outlined.Schedule
+                       else Icons.Outlined.CloudOff,
                 title = "上次结果",
                 value = status.lastMessage,
                 accent = status.lastResult != "ok",

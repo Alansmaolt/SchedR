@@ -20,8 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -160,7 +160,7 @@ fun WzzyPollPage(
                 Modifier.size(40.dp).clip(RoundedCornerShape(CdsRadius.xl)).clickable { onBack() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(CdsSpace.xs))
             Text("后台保持登录", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
@@ -240,7 +240,7 @@ fun WzzyPollPage(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.Refresh,
+                            Icons.Outlined.Refresh,
                             "立即检查",
                             tint = if (checking) InkGray.copy(alpha = 0.5f) else BrandGreen,
                             modifier = Modifier.size(18.dp),

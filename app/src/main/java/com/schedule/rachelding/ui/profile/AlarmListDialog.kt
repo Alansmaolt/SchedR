@@ -28,11 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -161,7 +161,7 @@ fun AlarmListDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Alarm, null,
+                        Icons.Outlined.Alarm, null,
                         tint = BrandGreen, modifier = Modifier.size(16.dp),
                     )
                 }
@@ -193,7 +193,7 @@ fun AlarmListDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.Close, "关闭",
+                        Icons.Outlined.Close, "关闭",
                         tint = InkMid, modifier = Modifier.size(17.dp),
                     )
                 }
@@ -283,7 +283,7 @@ fun AlarmListDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Rounded.Add, null,
+                        Icons.Outlined.Add, null,
                         tint = BrandGreen, modifier = Modifier.size(15.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.xs))
@@ -405,8 +405,8 @@ private fun AlarmRow(
         }
 
         when {
-            active -> IconBtn(Icons.Rounded.Delete, "删除", onRemove)
-            removed -> IconBtn(Icons.Rounded.Refresh, "还原", onRestore, BrandGreen)
+            active -> IconBtn(Icons.Outlined.Delete, "删除", onRemove)
+            removed -> IconBtn(Icons.Outlined.Refresh, "还原", onRestore, BrandGreen)
             else -> Spacer(Modifier.width(28.dp))
         }
     }
@@ -454,7 +454,7 @@ private fun ManualRow(
             )
             Text(dayFmt.format(at), fontSize = CdsType.caption, color = InkGray)
         }
-        IconBtn(Icons.Rounded.Delete, "删除", onRemove)
+        IconBtn(Icons.Outlined.Delete, "删除", onRemove)
     }
 }
 

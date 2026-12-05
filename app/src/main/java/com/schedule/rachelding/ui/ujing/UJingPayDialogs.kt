@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Air
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -195,7 +195,7 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                         .padding(CdsSpace.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Outlined.CheckCircle, null, tint = UJingInk, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(CdsSpace.xs))
                     Text(msg, fontSize = CdsType.caption, color = InkDark)
                 }
@@ -370,7 +370,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
                 .padding(CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Air, null, tint = UJingInk, modifier = Modifier.size(17.dp))
+                Icon(Icons.Outlined.Air, null, tint = UJingInk, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(CdsSpace.xs))
                 Text(
                     "${unit?.name ?: "吹风机"} · 选择时长",

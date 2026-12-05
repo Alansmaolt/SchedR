@@ -32,9 +32,9 @@ import com.schedule.rachelding.ui.theme.BrandGreenSoft
 import com.schedule.rachelding.ui.theme.FillSubtle
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -556,7 +556,7 @@ private fun NowCard(
         // ── 第三行：时间 + 小节胶囊
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                Icons.Rounded.AccessTime, null,
+                Icons.Outlined.AccessTime, null,
                 tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp),
             )
             Spacer(Modifier.width(CdsSpace.xs))
@@ -590,7 +590,7 @@ private fun NowCard(
             Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    Icons.Rounded.LocationOn, null,
+                    Icons.Outlined.LocationOn, null,
                     tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -716,7 +716,7 @@ private fun CourseRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.course.place.isNotBlank()) {
                     Icon(
-                        Icons.Rounded.LocationOn, null, tint = InkGray,
+                        Icons.Outlined.LocationOn, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))
@@ -725,7 +725,7 @@ private fun CourseRow(
                 }
                 if (row.course.teacher.isNotBlank()) {
                     Icon(
-                        Icons.Rounded.Person, null, tint = InkGray,
+                        Icons.Outlined.Person, null, tint = InkGray,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(CdsSpace.hairline))

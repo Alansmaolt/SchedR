@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,7 +94,7 @@ fun FetchProgressScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.ErrorOutline,
+                        Icons.Outlined.ErrorOutline,
                         contentDescription = null,
                         tint = CdsPalette.loginFetchProgressSFgRed,
                         modifier = Modifier.size(30.dp),
@@ -112,7 +112,7 @@ fun FetchProgressScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Rounded.CloudDownload,
+                        Icons.Outlined.CloudDownload,
                         contentDescription = null,
                         tint = BrandGreen,
                         modifier = Modifier.size(28.dp),
