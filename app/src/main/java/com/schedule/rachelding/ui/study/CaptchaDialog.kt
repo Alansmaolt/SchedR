@@ -268,7 +268,7 @@ internal fun CaptchaDialog(
                     error,
                     fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
-                    color = CdsPalette.red54_2,
+                    color = CdsPalette.studyCatalogCardFgRed,
                 )
             }
 
@@ -331,20 +331,20 @@ internal fun ErrorBanner(message: String, onRetry: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(CdsPalette.red54_3.copy(alpha = 0.08f))
+            .background(CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f))
             .padding(CdsSpace.md),
     ) {
         Text(
             message,
             fontSize = CdsType.bodySm,
             lineHeight = 19.sp,
-            color = CdsPalette.red49,
+            color = CdsPalette.studyErrorBannerFgRed,
         )
         Spacer(Modifier.height(CdsSpace.sm))
         Row(
             Modifier
                 .clip(RoundedCornerShape(CdsRadius.lg))
-                .background(CdsPalette.red54_4)
+                .background(CdsPalette.studyErrorBannerBgRed)
                 .clickable { onRetry() }
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         ) {

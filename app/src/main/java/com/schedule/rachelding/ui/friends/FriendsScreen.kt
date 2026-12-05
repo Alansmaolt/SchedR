@@ -1232,7 +1232,7 @@ private fun FriendMenuDialog(
                 modifier = Modifier.padding(vertical = CdsSpace.sm),
             )
             MenuAction("改昵称", BrandGreen, onRename)
-            MenuAction("删除好友", CdsPalette.red54, onDelete)
+            MenuAction("删除好友", CdsPalette.sharedFriendMenuDialToneRed, onDelete)
         }
     }
 }

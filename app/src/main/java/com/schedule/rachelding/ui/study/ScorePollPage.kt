@@ -704,7 +704,7 @@ private fun PollWindowSection(
             )
             Badge(
                 text = if (inWindow) "时段内" else "时段外",
-                color = if (inWindow) CdsPalette.green43 else CdsPalette.amber57,
+                color = if (inWindow) CdsPalette.studyPollWindowSectFgGreen else CdsPalette.studyPollWindowSectFgAmber,
             )
         }
 

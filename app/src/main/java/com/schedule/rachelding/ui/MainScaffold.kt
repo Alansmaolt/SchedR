@@ -125,7 +125,7 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 private val TabInk: Color
-    get() = CdsPalette.blue65
+    get() = CdsPalette.rootToneBlue
 
 /** 课表滚动联动：滚动时底栏遮罩加深（ScheduleScreen 写入，底栏读取） */
 object GlassBarState {
@@ -892,7 +892,7 @@ private fun GlassBottomBar(
                         .layerBackdrop(tabsBackdrop)
                         .graphicsLayer {
                             translationX = panelOffset
-                            colorFilter = ColorFilter.tint(CdsPalette.blue63)
+                            colorFilter = ColorFilter.tint(CdsPalette.sharedGlassBottomBarToneBlue)
                         }
                         .padding(horizontal = CdsSpace.xs)
                         .fillMaxWidth()

@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.ui.theme.*
 
 internal val DangerBg: Color get() = if (IsDark) CdsRole.danger.copy(alpha = 0.2f) else com.schedule.rachelding.ui.theme.TintDangerSoft
-internal val DangerFg: Color get() = if (IsDark) CdsPalette.red79 else CdsRole.danger
+internal val DangerFg: Color get() = if (IsDark) CdsPalette.profileToneRed else CdsRole.danger
 
 @Composable
 internal fun SettingsTheme(content: @Composable () -> Unit) {

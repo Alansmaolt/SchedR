@@ -276,7 +276,7 @@ fun WzzyScoreSection(
                 .fillMaxWidth()
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(if (keepAliveEnabled) CdsPalette.green33.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+                .background(if (keepAliveEnabled) CdsPalette.studyloadBgGreen.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {

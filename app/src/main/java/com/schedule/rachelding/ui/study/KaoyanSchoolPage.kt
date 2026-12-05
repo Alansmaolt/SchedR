@@ -309,7 +309,7 @@ internal fun KaoyanSchoolListPage(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
-                        if (s.selfMarking) TagBadge("自划线", CdsPalette.red54_14)
+                        if (s.selfMarking) TagBadge("自划线", CdsPalette.sharedFriendMenuDialToneRed)
                         if (s.doubleFirstClass) TagBadge("双一流", BrandGreen)
                     }
                 }

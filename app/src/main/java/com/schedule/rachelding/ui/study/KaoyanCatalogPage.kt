@@ -222,13 +222,13 @@ private fun CatalogCard(s: SchoolItem) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(CdsRadius.md))
-                            .background(if (tag.contains("自划线")) CdsPalette.red54_7.copy(alpha = 0.08f) else BrandGreenSoft)
+                            .background(if (tag.contains("自划线")) CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f) else BrandGreenSoft)
                             .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
                             fontSize = CdsType.caption,
-                            color = if (tag.contains("自划线")) CdsPalette.red54_8 else BrandGreen,
+                            color = if (tag.contains("自划线")) CdsPalette.studyCatalogCardFgRed else BrandGreen,
                         )
                     }
                 }
@@ -246,16 +246,16 @@ private fun SmallStat(label: String, value: String) {
 }
 
 private fun tierBg(t: SchoolTier): Color = when (t) {
-    SchoolTier.C9 -> CdsPalette.red54_9.copy(alpha = 0.1f)
-    SchoolTier.PROJECT_985 -> CdsPalette.amber45.copy(alpha = 0.1f)
+    SchoolTier.C9 -> CdsPalette.sharedFriendMenuDialToneRed.copy(alpha = 0.1f)
+    SchoolTier.PROJECT_985 -> CdsPalette.studytierBgToneAmber.copy(alpha = 0.1f)
     SchoolTier.PROJECT_211 -> BrandGreenSoft
     SchoolTier.DOUBLE_FIRST_CLASS -> BrandGreenSoft
     SchoolTier.REGULAR -> Color.Black.copy(alpha = 0.04f)
 }
 
 private fun tierFg(t: SchoolTier): Color = when (t) {
-    SchoolTier.C9 -> CdsPalette.red54_10
-    SchoolTier.PROJECT_985 -> CdsPalette.amber45_2
+    SchoolTier.C9 -> CdsPalette.sharedFriendMenuDialToneRed
+    SchoolTier.PROJECT_985 -> CdsPalette.studytierBgToneAmber
     SchoolTier.PROJECT_211 -> BrandGreen
     SchoolTier.DOUBLE_FIRST_CLASS -> BrandGreen
     SchoolTier.REGULAR -> InkGray

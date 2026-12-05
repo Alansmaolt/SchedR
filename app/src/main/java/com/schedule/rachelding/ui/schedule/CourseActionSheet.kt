@@ -83,7 +83,7 @@ fun CourseActionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = CdsPalette.red98_red54,
+        containerColor = CdsPalette.scheduleCourseActionShBgBlue,
     ) {
         SyncSystemBarIcons()
         Column(Modifier.fillMaxWidth().padding(horizontal = CdsLayout.gutter)) {
@@ -168,7 +168,7 @@ fun CourseActionSheet(
                             tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, modifier = Modifier.size(18.dp),
                         )
                     },
-                    bg = if (IsDark) CdsPalette.red13 else com.schedule.rachelding.ui.theme.TintDangerSoft,
+                    bg = if (IsDark) CdsPalette.scheduleCourseActionShFgRed else com.schedule.rachelding.ui.theme.TintDangerSoft,
                     textColor = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                     // 删除不可逆，先弹确认
                 ) { confirmDelete = true }

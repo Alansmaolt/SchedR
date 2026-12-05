@@ -251,11 +251,11 @@ fun SmartNoticeCard(
     ) {
         StackDot(
             active = classFace,
-            color = CdsPalette.pink57_pink75,
+            color = CdsPalette.xuexitongsettleBgBlue,
         )
         StackDot(
             active = !classFace,
-            color = CdsPalette.amber62_amber79,
+            color = CdsPalette.xuexitongsettleBgRed,
         )
     }
     }
@@ -266,7 +266,7 @@ fun SmartNoticeCard(
 private fun StackDot(active: Boolean, color: Color) {
     val h by animateDpAsState(if (active) 14.dp else 6.dp, tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase), label = "dot-h")
     val c by animateColorAsState(
-        if (active) color else CdsPalette.red90_red61,
+        if (active) color else CdsPalette.xuexitongStackDotBgBlue,
         tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durBase),
         label = "dot-c",
     )
@@ -445,12 +445,12 @@ private fun GlassModeCard(backdrop: Backdrop, content: @Composable () -> Unit) {
 }
 
 /** 课程绿：下节课卡的主色，与课表格子的绿色胶囊呼应。 */
-private val ClassAccent: Color get() = CdsPalette.pink53_pink75
-private val ClassSoft: Color get() = CdsPalette.pink95_red54
+private val ClassAccent: Color get() = CdsPalette.xuexitongGlassModeCardBgGreen
+private val ClassSoft: Color get() = CdsPalette.xuexitongGlassModeCardBgGreen2
 
 /** 中性小胶囊的底色：和白卡只差一点点，用来把「标签」和「正文」分开。 */
-private val ChipNeutral: Color get() = CdsPalette.red97_red58_2
-private val ChipNeutralText: Color get() = CdsPalette.red65_red88_2
+private val ChipNeutral: Color get() = CdsPalette.xuexitongGlassModeCardBgBlue2
+private val ChipNeutralText: Color get() = CdsPalette.xuexitongGlassModeCardBgBlue
 
 /**
  * 通知视图（学习通那一面）。

@@ -295,9 +295,9 @@ internal fun KaoyanRecommendPage(
 
 /** 三档统一取色，徽标与分栏按钮共用 */
 private fun tierColor(tier: Ambition): Color = when (tier) {
-    Ambition.REACH -> CdsPalette.red54_11
+    Ambition.REACH -> CdsPalette.sharedFriendMenuDialToneRed
     Ambition.MATCH -> BrandGreen
-    Ambition.SAFE -> CdsPalette.blue54_2
+    Ambition.SAFE -> CdsPalette.studytierColorToneBlue
 }
 
 /** 冲刺 / 稳妥 / 保底 徽标 */
@@ -372,13 +372,13 @@ private fun RecommendCard(r: Recommendation) {
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(CdsRadius.md))
-                            .background(if (tag.contains("自划线")) CdsPalette.red54_12.copy(alpha = 0.08f) else BrandGreenSoft)
+                            .background(if (tag.contains("自划线")) CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f) else BrandGreenSoft)
                             .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
                     ) {
                         Text(
                             tag,
                             fontSize = CdsType.caption,
-                            color = if (tag.contains("自划线")) CdsPalette.red54_13 else BrandGreen,
+                            color = if (tag.contains("自划线")) CdsPalette.studyCatalogCardFgRed else BrandGreen,
                         )
                     }
                 }
@@ -402,7 +402,7 @@ private fun RecommendCard(r: Recommendation) {
                 notes.joinToString(" · "),
                 fontSize = CdsType.caption,
                 lineHeight = 15.sp,
-                color = if (r.score.warnings.isEmpty()) InkGray else CdsPalette.amber44,
+                color = if (r.score.warnings.isEmpty()) InkGray else CdsPalette.studyRecommendCardFgAmber,
             )
         }
     }

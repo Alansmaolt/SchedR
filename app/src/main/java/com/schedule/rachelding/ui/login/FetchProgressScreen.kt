@@ -96,7 +96,7 @@ fun FetchProgressScreen(
                     Icon(
                         Icons.Outlined.ErrorOutline,
                         contentDescription = null,
-                        tint = CdsPalette.red55,
+                        tint = CdsPalette.loginFetchProgressSFgRed,
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -134,7 +134,7 @@ fun FetchProgressScreen(
                 LinearProgressIndicator(
                     progress = { 1f },
                     modifier = Modifier.fillMaxWidth(),
-                    color = CdsPalette.red55_2,
+                    color = CdsPalette.loginFetchProgressSFgRed,
                     trackColor = com.schedule.rachelding.ui.theme.TintSuccess,
                 )
             }

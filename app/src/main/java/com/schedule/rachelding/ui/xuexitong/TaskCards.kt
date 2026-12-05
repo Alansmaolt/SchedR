@@ -146,9 +146,9 @@ fun TaskCard(
                     closed -> StatusTag("已结束", NoticeMeta, NoticeCapsule)
                     hasCountdown -> StatusTag(
                         if (urgent) "⏰ $countdown" else countdown,
-                        if (urgent) CdsPalette.red50 else NoticeSub,
+                        if (urgent) CdsPalette.xuexitongTaskCardToneRed else NoticeSub,
                         if (urgent) com.schedule.rachelding.ui.theme.TintDangerSoft else NoticeCapsule,
-                        borderColor = if (urgent) CdsPalette.red50_2.copy(alpha = 0.2f) else null,
+                        borderColor = if (urgent) CdsPalette.xuexitongTaskCardToneRed.copy(alpha = 0.2f) else null,
                     )
                 }
             }
@@ -203,7 +203,7 @@ private fun DoneToggle(done: Boolean, onToggle: () -> Unit) {
     // 不像按钮，用户不会去点它。
     Text(
         if (done) "✓ 已完成" else "标记完成",
-        color = if (done) Color.White else CdsPalette.blue41,
+        color = if (done) Color.White else CdsPalette.xuexitongDoneToggleFgBlue,
         fontSize = CdsType.bodySm,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
@@ -363,7 +363,7 @@ fun ChangeCard(
                 ChangeKind.CANCEL -> CancelBlock(change)
                 ChangeKind.SYNC_HINT -> Text(
                     "⚠︎ ${change.excerpt.ifBlank { "原文未给出具体时间，需到教务系统确认" }}",
-                    color = CdsPalette.amber31,
+                    color = CdsPalette.xuexitongChangeCardFgAmber,
                     fontSize = CdsType.bodySm,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -402,7 +402,7 @@ fun ChangeCard(
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (applied) "✓ 已写入课表" else "改课表",
-                    color = if (applied) CdsPalette.green24 else Color.White,
+                    color = if (applied) CdsPalette.xuexitongChangeCardFgGreen else Color.White,
                     fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
@@ -552,7 +552,7 @@ private fun CompareBlock(    oldLabel: String,
             Modifier
                 .weight(1.45f)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(CdsPalette.pink97_red54)
+                .background(CdsPalette.xuexitongCompareBlockBgBlue)
                 .border(1.dp, NoticeBlue.copy(alpha = 0.22f), RoundedCornerShape(CdsRadius.xl))
                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
         ) {
@@ -576,7 +576,7 @@ private fun CompareBlock(    oldLabel: String,
             )
             Text(
                 newPlace,
-                color = if (IsDark) NoticeBlueSoft else CdsPalette.blue48,
+                color = if (IsDark) NoticeBlueSoft else CdsPalette.xuexitongCompareBlockFgBlue,
                 fontSize = CdsType.caption,
                 lineHeight = 15.sp,
                 fontWeight = FontWeight.Bold,

@@ -640,7 +640,7 @@ private fun statusTint(status: String): Color = when (status) {
     "1" -> UJingInk
     "2" -> com.schedule.rachelding.ui.theme.cds.CdsRole.success
     "3" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
-    "4" -> CdsPalette.gray62
+    "4" -> CdsPalette.ujingstatusTintToneGray
     "0", "" -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning
     else -> UJingInk
 }

@@ -378,7 +378,7 @@ internal fun ScoreSection(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(CdsPalette.red98_red56)
+                    .background(CdsPalette.studyScoreSectionBgBlue)
                     .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -855,7 +855,7 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
                 item.score.ifBlank { "—" },
                 fontSize = CdsType.titleLg,
                 fontWeight = FontWeight.Bold,
-                color = if (level == ScoreLevel.Fail) CdsPalette.red54_21 else InkDark,
+                color = if (level == ScoreLevel.Fail) CdsPalette.studyCatalogCardFgRed else InkDark,
             )
             if (level != ScoreLevel.Unknown) {
                 Spacer(Modifier.height(CdsSpace.hairline))
@@ -866,12 +866,12 @@ private fun ScoreRow(item: UrpRepository.ScoreItem) {
 }
 
 private fun levelColor(level: ScoreLevel): Color = when (level) {
-    ScoreLevel.Excellent -> CdsPalette.green40
-    ScoreLevel.Good -> CdsPalette.blue57
-    ScoreLevel.Middle -> CdsPalette.violet72
-    ScoreLevel.Pass -> CdsPalette.amber51
-    ScoreLevel.Fail -> CdsPalette.red54_22
-    ScoreLevel.Unknown -> CdsPalette.gray71
+    ScoreLevel.Excellent -> CdsPalette.studylevelColorToneGreen
+    ScoreLevel.Good -> CdsPalette.studylevelColorToneBlue
+    ScoreLevel.Middle -> CdsPalette.studylevelColorToneViolet
+    ScoreLevel.Pass -> CdsPalette.studylevelColorToneAmber
+    ScoreLevel.Fail -> CdsPalette.sharedFriendMenuDialToneRed
+    ScoreLevel.Unknown -> CdsPalette.studylevelColorToneGray
 }
 
 private fun format1(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)

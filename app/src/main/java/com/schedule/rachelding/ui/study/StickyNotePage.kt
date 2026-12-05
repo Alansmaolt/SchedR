@@ -890,7 +890,7 @@ private fun ExitConfirmDialog(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(CdsPalette.red54_19.copy(alpha = 0.08f))
+                    .background(CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f))
                     .clickable { onExit() }
                     .padding(vertical = CdsSpace.md),
                 contentAlignment = Alignment.Center,
@@ -899,7 +899,7 @@ private fun ExitConfirmDialog(
                     "退出",
                     fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
-                    color = CdsPalette.red54_20,
+                    color = CdsPalette.studyCatalogCardFgRed,
                 )
             }
 

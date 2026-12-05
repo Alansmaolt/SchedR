@@ -670,7 +670,7 @@ private fun CourseCard(
             .then(
                 if (isPh) Modifier
                     .clip(RoundedCornerShape(CdsRadius.panel))
-                    .background(CdsPalette.red96_red57)
+                    .background(CdsPalette.scheduleCourseCardBgGray)
                     .border(
                         0.5.dp,
                         com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
@@ -728,7 +728,7 @@ private fun CourseCard(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(CdsPalette.red94_red59)
+                    .background(CdsPalette.scheduleCourseCardBgBlue)
                     .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

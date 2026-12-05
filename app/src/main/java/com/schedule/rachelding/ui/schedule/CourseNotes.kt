@@ -292,7 +292,7 @@ internal fun NoteKindChip(kind: NoteKind) {
     val (fg, bg) = when (kind) {
         NoteKind.HOMEWORK -> com.schedule.rachelding.ui.theme.cds.CdsRole.warning to com.schedule.rachelding.ui.theme.TintWarning
         NoteKind.NOTE -> com.schedule.rachelding.ui.theme.cds.CdsBrand.ink to com.schedule.rachelding.ui.theme.TintInfo
-        NoteKind.POINT -> CdsPalette.violet59 to com.schedule.rachelding.ui.theme.TintInfo
+        NoteKind.POINT -> CdsPalette.scheduleNoteKindChipToneViolet to com.schedule.rachelding.ui.theme.TintInfo
     }
     Text(
         kind.label,

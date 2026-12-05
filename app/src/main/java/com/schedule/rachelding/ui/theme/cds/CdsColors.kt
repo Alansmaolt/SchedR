@@ -211,260 +211,185 @@ object CdsRole {
 // （例如 seatTaken / chartSeries2），并给深色模式补对应档位。
 // ══════════════════════════════════════════════════════════════════
 object CdsPalette {
-    /** #92400e */
-    val amber31: Color get() = Color(0xFF92400E)  // ux:ignore
-    /** #b06a2e */
-    val amber44: Color get() = Color(0xFFB06A2E)  // ux:ignore
-    /** #c8701e */
-    val amber45: Color get() = Color(0xFFC8701E)  // ux:ignore
-    /** #c8701e */
-    val amber45_2: Color get() = Color(0xFFC8701E)  // ux:ignore
-    /** #e8890c */
-    val amber48: Color get() = Color(0xFFE8890C)  // ux:ignore
-    /** #e8890c */
-    val amber48_2: Color get() = Color(0xFFE8890C)  // ux:ignore
-    /** #c8a03a */
-    val amber51: Color get() = Color(0xFFC8A03A)  // ux:ignore
-    /** #f5a623 */
-    val amber55: Color get() = Color(0xFFF5A623)  // ux:ignore
-    /** #e8a33d */
-    val amber57: Color get() = Color(0xFFE8A33D)  // ux:ignore
-    /** #e8a33d */
-    val amber57_2: Color get() = Color(0xFFE8A33D)  // ux:ignore
-    /** #e8a33d */
-    val amber57_3: Color get() = Color(0xFFE8A33D)  // ux:ignore
-    /** #e8a33d */
-    val amber57_4: Color get() = Color(0xFFE8A33D)  // ux:ignore
-    /** 浅 #fff43f5e / 深 #ffff93a8 */
-    val amber62_amber79: Color get() = if (IsDark) Color(0xFFFFFF93A8) else Color(0xFFFFF43F5E)  // ux:ignore
-    /** 浅 #ffd43c3c / 深 #fff19994 */
-    val amber62_amber80: Color get() = if (IsDark) Color(0xFFFFF19994) else Color(0xFFFFD43C3C)  // ux:ignore
-    /** 浅 #ffd43c3c / 深 #fff19994 */
-    val amber62_amber80_2: Color get() = if (IsDark) Color(0xFFFFF19994) else Color(0xFFFFD43C3C)  // ux:ignore
-    /** #f5c451 */
-    val amber64: Color get() = Color(0xFFF5C451)  // ux:ignore
-    /** #ffd666 */
-    val amber70: Color get() = Color(0xFFFFD666)  // ux:ignore
-    /** #ffd666 */
-    val amber70_2: Color get() = Color(0xFFFFD666)  // ux:ignore
-    /** #ffc96b */
-    val amber71: Color get() = Color(0xFFFFC96B)  // ux:ignore
-    /** #ffc96b */
-    val amber71_2: Color get() = Color(0xFFFFC96B)  // ux:ignore
-    /** 浅 #fffeb2b2 / 深 #ff7c3a3a */
-    val amber85_amber61: Color get() = if (IsDark) Color(0xFFFF7C3A3A) else Color(0xFFFFFEB2B2)  // ux:ignore
-    /** #2b3441 */
-    val blue21: Color get() = Color(0xFF2B3441)  // ux:ignore
-    /** #1560bd */
-    val blue41: Color get() = Color(0xFF1560BD)  // ux:ignore
-    /** #1d4ed8 */
-    val blue48: Color get() = Color(0xFF1D4ED8)  // ux:ignore
-    /** #3a54d4 */
-    val blue53: Color get() = Color(0xFF3A54D4)  // ux:ignore
-    /** #5b5bb8 */
-    val blue54: Color get() = Color(0xFF5B5BB8)  // ux:ignore
-    /** #4a7bc8 */
-    val blue54_2: Color get() = Color(0xFF4A7BC8)  // ux:ignore
-    /** #4a90d9 */
-    val blue57: Color get() = Color(0xFF4A90D9)  // ux:ignore
-    /** #4e6ef2 */
-    val blue63: Color get() = Color(0xFF4E6EF2)  // ux:ignore
-    /** #4e6ef2 */
-    val blue63_2: Color get() = Color(0xFF4E6EF2)  // ux:ignore
-    /** #4e6ef2 */
-    val blue63_3: Color get() = Color(0xFF4E6EF2)  // ux:ignore
-    /** #4e6ef2 */
-    val blue63_4: Color get() = Color(0xFF4E6EF2)  // ux:ignore
-    /** #9aa3b2 */
-    val blue65: Color get() = Color(0xFF9AA3B2)  // ux:ignore
-    /** #5b8def */
-    val blue65_2: Color get() = Color(0xFF5B8DEF)  // ux:ignore
-    /** #8ec3f0 */
-    val blue75: Color get() = Color(0xFF8EC3F0)  // ux:ignore
-    /** #93a8f6 */
-    val blue77: Color get() = Color(0xFF93A8F6)  // ux:ignore
-    /** #c9d4fb */
-    val blue89: Color get() = Color(0xFFC9D4FB)  // ux:ignore
-    /** #000000 */
-    val gray0: Color get() = Color(0xFF000000)  // ux:ignore
-    /** 浅 #ffffffff / 深 #ff1c1c20 */
-    val gray100_red55: Color get() = if (IsDark) Color(0xFFFF1C1C20) else Color(0xFFFFFFFFFF)  // ux:ignore
-    /** 浅 #ffffffff / 深 #ff1c1c20 */
-    val gray100_red55_2: Color get() = if (IsDark) Color(0xFFFF1C1C20) else Color(0xFFFFFFFFFF)  // ux:ignore
-    /** 浅 #ffffffff / 深 #ff1c1c20 */
-    val gray100_red55_3: Color get() = if (IsDark) Color(0xFFFF1C1C20) else Color(0xFFFFFFFFFF)  // ux:ignore
-    /** #9a9aa0 */
-    val gray62: Color get() = Color(0xFF9A9AA0)  // ux:ignore
-    /** #b0b0b8 */
-    val gray71: Color get() = Color(0xFFB0B0B8)  // ux:ignore
-    /** #047857 */
-    val green24: Color get() = Color(0xFF047857)  // ux:ignore
-    /** #00a87a */
-    val green33: Color get() = Color(0xFF00A87A)  // ux:ignore
-    /** #2e9e5b */
-    val green40: Color get() = Color(0xFF2E9E5B)  // ux:ignore
-    /** #34a853 */
-    val green43: Color get() = Color(0xFF34A853)  // ux:ignore
-    /** #34a853 */
-    val green43_2: Color get() = Color(0xFF34A853)  // ux:ignore
-    /** #2ebe86 */
-    val green46: Color get() = Color(0xFF2EBE86)  // ux:ignore
-    /** #2ebe86 */
-    val green46_2: Color get() = Color(0xFF2EBE86)  // ux:ignore
-    /** #8fdcc0 */
-    val green71: Color get() = Color(0xFF8FDCC0)  // ux:ignore
-    /** #8fdcc0 */
-    val green71_2: Color get() = Color(0xFF8FDCC0)  // ux:ignore
-    /** #8fdcc0 */
-    val green71_3: Color get() = Color(0xFF8FDCC0)  // ux:ignore
-    /** 浅 #ff11644b / 深 #ff7fd9bc */
-    val pink53_pink75: Color get() = if (IsDark) Color(0xFFFF7FD9BC) else Color(0xFFFF11644B)  // ux:ignore
-    /** 浅 #ff179669 / 深 #ff7fdca8 */
-    val pink55_pink75: Color get() = if (IsDark) Color(0xFFFF7FDCA8) else Color(0xFFFF179669)  // ux:ignore
-    /** 浅 #ff179669 / 深 #ff7fdca8 */
-    val pink55_pink75_2: Color get() = if (IsDark) Color(0xFFFF7FDCA8) else Color(0xFFFF179669)  // ux:ignore
-    /** 浅 #ff2563eb / 深 #ff7fb2ff */
-    val pink57_pink75: Color get() = if (IsDark) Color(0xFFFF7FB2FF) else Color(0xFFFF2563EB)  // ux:ignore
-    /** #e9b8d2 */
-    val pink82: Color get() = Color(0xFFE9B8D2)  // ux:ignore
-    /** 浅 #ffe6faf3 / 深 #ff12332b */
-    val pink95_red54: Color get() = if (IsDark) Color(0xFFFF12332B) else Color(0xFFFFE6FAF3)  // ux:ignore
-    /** 浅 #ffedf2f7 / 深 #ff2a2d36 */
-    val pink96_red58: Color get() = if (IsDark) Color(0xFFFF2A2D36) else Color(0xFFFFEDF2F7)  // ux:ignore
-    /** 浅 #ffeff6ff / 深 #ff16324f */
-    val pink97_red54: Color get() = if (IsDark) Color(0xFFFF16324F) else Color(0xFFFFEFF6FF)  // ux:ignore
-    /** 浅 #fff0f4f8 / 深 #ff2c2f37 */
-    val pink97_red59: Color get() = if (IsDark) Color(0xFFFF2C2F37) else Color(0xFFFFF0F4F8)  // ux:ignore
-    /** #2a1a1a */
-    val red13: Color get() = Color(0xFF2A1A1A)  // ux:ignore
-    /** #c03a3a */
-    val red49: Color get() = Color(0xFFC03A3A)  // ux:ignore
-    /** #e94814 */
-    val red50: Color get() = Color(0xFFE94814)  // ux:ignore
-    /** #e94814 */
-    val red50_2: Color get() = Color(0xFFE94814)  // ux:ignore
-    /** #d14343 */
-    val red54: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_10: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_11: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_12: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_13: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_14: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_15: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_16: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_17: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_18: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_19: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_2: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_20: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_21: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_22: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_3: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_4: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_5: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_6: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_7: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_8: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d14343 */
-    val red54_9: Color get() = Color(0xFFD14343)  // ux:ignore
-    /** #d64545 */
-    val red55: Color get() = Color(0xFFD64545)  // ux:ignore
-    /** #d64545 */
-    val red55_2: Color get() = Color(0xFFD64545)  // ux:ignore
-    /** 浅 #ff1a202c / 深 #fff0f1f5 */
-    val red55_red97: Color get() = if (IsDark) Color(0xFFFFF0F1F5) else Color(0xFFFF1A202C)  // ux:ignore
-    /** 浅 #ff1f2430 / 深 #ffeff0f3 */
-    val red56_red97: Color get() = if (IsDark) Color(0xFFFFEFF0F3) else Color(0xFFFF1F2430)  // ux:ignore
-    /** 浅 #ff1f2430 / 深 #ffeff0f3 */
-    val red56_red97_2: Color get() = if (IsDark) Color(0xFFFFEFF0F3) else Color(0xFFFF1F2430)  // ux:ignore
-    /** 浅 #ff3a54d4 / 深 #ffa8bdf8 */
-    val red61_red83: Color get() = if (IsDark) Color(0xFFFFA8BDF8) else Color(0xFFFF3A54D4)  // ux:ignore
-    /** #f25757 */
-    val red65: Color get() = Color(0xFFF25757)  // ux:ignore
-    /** 浅 #ff6b4bd4 / 深 #ffbba6f5 */
-    val red65_red83: Color get() = if (IsDark) Color(0xFFFFBBA6F5) else Color(0xFFFF6B4BD4)  // ux:ignore
-    /** 浅 #ff4a5568 / 深 #ffc3c8d2 */
-    val red65_red88: Color get() = if (IsDark) Color(0xFFFFC3C8D2) else Color(0xFFFF4A5568)  // ux:ignore
-    /** 浅 #ff4a5568 / 深 #ffc3c8d2 */
-    val red65_red88_2: Color get() = if (IsDark) Color(0xFFFFC3C8D2) else Color(0xFFFF4A5568)  // ux:ignore
-    /** 浅 #ff5b6472 / 深 #ffa9b0bc */
-    val red68_red83: Color get() = if (IsDark) Color(0xFFFFA9B0BC) else Color(0xFFFF5B6472)  // ux:ignore
-    /** 浅 #ff5b6472 / 深 #ffa9b0bc */
-    val red68_red83_2: Color get() = if (IsDark) Color(0xFFFFA9B0BC) else Color(0xFFFF5B6472)  // ux:ignore
-    /** 浅 #ff667085 / 深 #ff98a0ae */
-    val red70_red80: Color get() = if (IsDark) Color(0xFFFF98A0AE) else Color(0xFFFF667085)  // ux:ignore
-    /** #ff9b95 */
-    val red79: Color get() = Color(0xFFFF9B95)  // ux:ignore
-    /** #f3a0a0 */
-    val red79_2: Color get() = Color(0xFFF3A0A0)  // ux:ignore
-    /** 浅 #ff9aa3b2 / 深 #ff828a9a */
-    val red80_red75: Color get() = if (IsDark) Color(0xFFFF828A9A) else Color(0xFFFF9AA3B2)  // ux:ignore
-    /** 浅 #ff9aa3b2 / 深 #ff828a9a */
-    val red80_red75_2: Color get() = if (IsDark) Color(0xFFFF828A9A) else Color(0xFFFF9AA3B2)  // ux:ignore
-    /** 浅 #ffa0aec0 / 深 #ff737b89 */
-    val red81_red73: Color get() = if (IsDark) Color(0xFFFF737B89) else Color(0xFFFFA0AEC0)  // ux:ignore
-    /** #f2c6b6 */
-    val red83: Color get() = Color(0xFFF2C6B6)  // ux:ignore
-    /** #f4b8b8 */
-    val red84: Color get() = Color(0xFFF4B8B8)  // ux:ignore
-    /** 浅 #ffc2c9d6 / 深 #ff5a6170 */
-    val red88_red68: Color get() = if (IsDark) Color(0xFFFF5A6170) else Color(0xFFFFC2C9D6)  // ux:ignore
-    /** 浅 #ffcbd5e1 / 深 #ff3a3f4b */
-    val red90_red61: Color get() = if (IsDark) Color(0xFFFF3A3F4B) else Color(0xFFFFCBD5E1)  // ux:ignore
-    /** 浅 #ffcbd5e0 / 深 #ff56606e */
-    val red90_red67: Color get() = if (IsDark) Color(0xFFFF56606E) else Color(0xFFFFCBD5E0)  // ux:ignore
-    /** 浅 #ffd7dce5 / 深 #ff3a3e4a */
-    val red92_red61: Color get() = if (IsDark) Color(0xFFFF3A3E4A) else Color(0xFFFFD7DCE5)  // ux:ignore
-    /** 浅 #ffe2e2e8 / 深 #ff303037 */
-    val red94_red59: Color get() = if (IsDark) Color(0xFFFF303037) else Color(0xFFFFE2E2E8)  // ux:ignore
-    /** 浅 #ffe3e7ef / 深 #ff2a2d36 */
-    val red95_red58: Color get() = if (IsDark) Color(0xFFFF2A2D36) else Color(0xFFFFE3E7EF)  // ux:ignore
-    /** 浅 #ffededf0 / 深 #ff26262b */
-    val red96_red57: Color get() = if (IsDark) Color(0xFFFF26262B) else Color(0xFFFFEDEDF0)  // ux:ignore
-    /** 浅 #ffeceefe / 深 #ff232a45 */
-    val red96_red57_2: Color get() = if (IsDark) Color(0xFFFF232A45) else Color(0xFFFFECEEFE)  // ux:ignore
-    /** 浅 #fff0ecfd / 深 #ff292348 */
-    val red96_red57_3: Color get() = if (IsDark) Color(0xFFFF292348) else Color(0xFFFFF0ECFD)  // ux:ignore
-    /** 浅 #ffedf0f5 / 深 #ff2a2d36 */
-    val red96_red58: Color get() = if (IsDark) Color(0xFFFF2A2D36) else Color(0xFFFFEDF0F5)  // ux:ignore
-    /** 浅 #fff2f4f8 / 深 #ff2a2d36 */
-    val red97_red58: Color get() = if (IsDark) Color(0xFFFF2A2D36) else Color(0xFFFFF2F4F8)  // ux:ignore
-    /** 浅 #fff2f5f9 / 深 #ff2a2d36 */
-    val red97_red58_2: Color get() = if (IsDark) Color(0xFFFF2A2D36) else Color(0xFFFFF2F5F9)  // ux:ignore
-    /** 浅 #fff7f8fa / 深 #ff0a0a0d */
-    val red98_red52: Color get() = if (IsDark) Color(0xFFFF0A0A0D) else Color(0xFFFFF7F8FA)  // ux:ignore
-    /** 浅 #fff7f7f9 / 深 #ff16161a */
-    val red98_red54: Color get() = if (IsDark) Color(0xFFFF16161A) else Color(0xFFFFF7F7F9)  // ux:ignore
-    /** 浅 #fff4f6f9 / 深 #ff1d1d22 */
-    val red98_red56: Color get() = if (IsDark) Color(0xFFFF1D1D22) else Color(0xFFFFF4F6F9)  // ux:ignore
-    /** 浅 #fff6f7f9 / 深 #ff23252b */
-    val red98_red57: Color get() = if (IsDark) Color(0xFFFF23252B) else Color(0xFFFFF6F7F9)  // ux:ignore
-    /** #805ad5 */
-    val violet59: Color get() = Color(0xFF805AD5)  // ux:ignore
-    /** #9c6ade */
-    val violet64: Color get() = Color(0xFF9C6ADE)  // ux:ignore
-    /** #8b6cf0 */
-    val violet68: Color get() = Color(0xFF8B6CF0)  // ux:ignore
-    /** #9b8ae6 */
-    val violet72: Color get() = Color(0xFF9B8AE6)  // ux:ignore
+    // 语义命名 + 深色档位（本轮生成）
+    // 命名：<模块><Composable><用途><色系>；跨模块共用以 shared 开头。
+    // 同一取值同时被当底色与文字色使用时，拆成两个令牌：
+    //   底色压暗保色相、文字提亮保对比、描边取中间档。
+    // 无法判断用途的（other）保持原值不动，待人工确认。
+    /** login · fg · 浅 #d64545 / 深 #d64545 */
+    val loginFetchProgressSFgRed: Color get() = Color(0xFFD64545)  // ux:ignore
+    /** profile · other · 浅 #ff9b95 / 深 #ff9b95 */
+    val profileToneRed: Color get() = Color(0xFFFF9B95)  // ux:ignore
+    /** root · other · 浅 #9aa3b2 / 深 #9aa3b2 */
+    val rootToneBlue: Color get() = Color(0xFF9AA3B2)  // ux:ignore
+    /** schedule · bg · 浅 #f7f7f9 / 深 #16161a */
+    val scheduleCourseActionShBgBlue: Color get() = if (IsDark) Color(0xFF16161A) else Color(0xFFF7F7F9)  // ux:ignore
+    /** schedule · fg · 浅 #2a1a1a / 深 #af8787 */
+    val scheduleCourseActionShFgRed: Color get() = if (IsDark) Color(0xFFAF8787) else Color(0xFF2A1A1A)  // ux:ignore
+    /** schedule · bg · 浅 #e2e2e8 / 深 #303037 */
+    val scheduleCourseCardBgBlue: Color get() = if (IsDark) Color(0xFF303037) else Color(0xFFE2E2E8)  // ux:ignore
+    /** schedule · bg · 浅 #ededf0 / 深 #26262b */
+    val scheduleCourseCardBgGray: Color get() = if (IsDark) Color(0xFF26262B) else Color(0xFFEDEDF0)  // ux:ignore
+    /** schedule · other · 浅 #805ad5 / 深 #805ad5 */
+    val scheduleNoteKindChipToneViolet: Color get() = Color(0xFF805AD5)  // ux:ignore
+    /** discover、stats · bg · 浅 #1f2430 / 深 #eff0f3 */
+    val sharedBgBlue: Color get() = if (IsDark) Color(0xFFEFF0F3) else Color(0xFF1F2430)  // ux:ignore
+    /** discover、stats · bg · 浅 #5b6472 / 深 #a9b0bc */
+    val sharedBgBlue2: Color get() = if (IsDark) Color(0xFFA9B0BC) else Color(0xFF5B6472)  // ux:ignore
+    /** discover、stats · bg · 浅 #9aa3b2 / 深 #828a9a */
+    val sharedBgBlue3: Color get() = if (IsDark) Color(0xFF828A9A) else Color(0xFF9AA3B2)  // ux:ignore
+    /** discover、stats、xuexitong · bg · 浅 #ffffff / 深 #1c1c20 */
+    val sharedBgGray: Color get() = if (IsDark) Color(0xFF1C1C20) else Color(0xFFFFFFFF)  // ux:ignore
+    /** discover、stats · bg · 浅 #179669 / 深 #7fdca8 */
+    val sharedBgGreen: Color get() = if (IsDark) Color(0xFF7FDCA8) else Color(0xFF179669)  // ux:ignore
+    /** discover、stats · bg · 浅 #d43c3c / 深 #f19994 */
+    val sharedBgRed: Color get() = if (IsDark) Color(0xFFF19994) else Color(0xFFD43C3C)  // ux:ignore
+    /** friends、study · other · 浅 #d14343 / 深 #d14343 */
+    val sharedFriendMenuDialToneRed: Color get() = Color(0xFFD14343)  // ux:ignore
+    /** discover、root、stats · other · 浅 #4e6ef2 / 深 #4e6ef2 */
+    val sharedGlassBottomBarToneBlue: Color get() = Color(0xFF4E6EF2)  // ux:ignore
+    /** discover、stats · other · 浅 #ffc96b / 深 #ffc96b */
+    val sharedToneAmber: Color get() = Color(0xFFFFC96B)  // ux:ignore
+    /** stats · bg · 浅 #3a54d4 / 深 #a8bdf8 */
+    val statsBgBlue: Color get() = if (IsDark) Color(0xFFA8BDF8) else Color(0xFF3A54D4)  // ux:ignore
+    /** stats · bg · 浅 #c2c9d6 / 深 #5a6170 */
+    val statsBgBlue2: Color get() = if (IsDark) Color(0xFF5A6170) else Color(0xFFC2C9D6)  // ux:ignore
+    /** stats · bg · 浅 #d7dce5 / 深 #3a3e4a */
+    val statsBgBlue3: Color get() = if (IsDark) Color(0xFF3A3E4A) else Color(0xFFD7DCE5)  // ux:ignore
+    /** stats · bg · 浅 #e3e7ef / 深 #2a2d36 */
+    val statsBgBlue4: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFE3E7EF)  // ux:ignore
+    /** stats · bg · 浅 #eceefe / 深 #232a45 */
+    val statsBgBlue5: Color get() = if (IsDark) Color(0xFF232A45) else Color(0xFFECEEFE)  // ux:ignore
+    /** stats · bg · 浅 #edf0f5 / 深 #2a2d36 */
+    val statsBgBlue6: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFEDF0F5)  // ux:ignore
+    /** stats · bg · 浅 #f2f4f8 / 深 #2a2d36 */
+    val statsBgBlue7: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFF2F4F8)  // ux:ignore
+    /** stats · bg · 浅 #f6f7f9 / 深 #23252b */
+    val statsBgBlue8: Color get() = if (IsDark) Color(0xFF23252B) else Color(0xFFF6F7F9)  // ux:ignore
+    /** stats · bg · 浅 #6b4bd4 / 深 #bba6f5 */
+    val statsBgViolet: Color get() = if (IsDark) Color(0xFFBBA6F5) else Color(0xFF6B4BD4)  // ux:ignore
+    /** stats · bg · 浅 #f0ecfd / 深 #292348 */
+    val statsBgViolet2: Color get() = if (IsDark) Color(0xFF292348) else Color(0xFFF0ECFD)  // ux:ignore
+    /** stats · bg · 浅 #8fdcc0 / 深 #0d2119 */
+    val statsSemesterCardBgGreen: Color get() = if (IsDark) Color(0xFF0D2119) else Color(0xFF8FDCC0)  // ux:ignore
+    /** stats · other · 浅 #f5a623 / 深 #f5a623 */
+    val statsToneAmber: Color get() = Color(0xFFF5A623)  // ux:ignore
+    /** stats · other · 浅 #f5c451 / 深 #f5c451 */
+    val statsToneAmber2: Color get() = Color(0xFFF5C451)  // ux:ignore
+    /** stats · other · 浅 #3a54d4 / 深 #3a54d4 */
+    val statsToneBlue: Color get() = Color(0xFF3A54D4)  // ux:ignore
+    /** stats · other · 浅 #93a8f6 / 深 #93a8f6 */
+    val statsToneBlue2: Color get() = Color(0xFF93A8F6)  // ux:ignore
+    /** stats · other · 浅 #c9d4fb / 深 #c9d4fb */
+    val statsToneBlue3: Color get() = Color(0xFFC9D4FB)  // ux:ignore
+    /** stats · other · 浅 #2ebe86 / 深 #2ebe86 */
+    val statsToneGreen: Color get() = Color(0xFF2EBE86)  // ux:ignore
+    /** stats · other · 浅 #8fdcc0 / 深 #8fdcc0 */
+    val statsToneGreen2: Color get() = Color(0xFF8FDCC0)  // ux:ignore
+    /** stats · other · 浅 #f25757 / 深 #f25757 */
+    val statsToneRed: Color get() = Color(0xFFF25757)  // ux:ignore
+    /** stats · other · 浅 #8b6cf0 / 深 #8b6cf0 */
+    val statsToneViolet: Color get() = Color(0xFF8B6CF0)  // ux:ignore
+    /** stats · bg · 浅 #e8890c / 深 #2f1f0a */
+    val statsTuitionCardBgAmber: Color get() = if (IsDark) Color(0xFF2F1F0A) else Color(0xFFE8890C)  // ux:ignore
+    /** stats · bg · 浅 #ffd666 / 深 #261e08 */
+    val statsTuitionCardBgAmber2: Color get() = if (IsDark) Color(0xFF261E08) else Color(0xFFFFD666)  // ux:ignore
+    /** study · fg · 浅 #d14343 / 深 #da8b8b */
+    val studyCatalogCardFgRed: Color get() = if (IsDark) Color(0xFFDA8B8B) else Color(0xFFD14343)  // ux:ignore
+    /** study · fg · 浅 #5b5bb8 / 深 #9898cc */
+    val studyDayCellFgBlue: Color get() = if (IsDark) Color(0xFF9898CC) else Color(0xFF5B5BB8)  // ux:ignore
+    /** study · bg · 浅 #d14343 / 深 #290d0d */
+    val studyErrorBannerBgRed: Color get() = if (IsDark) Color(0xFF290D0D) else Color(0xFFD14343)  // ux:ignore
+    /** study · fg · 浅 #c03a3a / 深 #d48b8b */
+    val studyErrorBannerFgRed: Color get() = if (IsDark) Color(0xFFD48B8B) else Color(0xFFC03A3A)  // ux:ignore
+    /** study · bg · 浅 #e8a33d / 深 #2b1d09 */
+    val studyGaugeRowBgAmber: Color get() = if (IsDark) Color(0xFF2B1D09) else Color(0xFFE8A33D)  // ux:ignore
+    /** study · other · 浅 #e8a33d / 深 #e8a33d */
+    val studyLatencyChartToneAmber: Color get() = Color(0xFFE8A33D)  // ux:ignore
+    /** study · other · 浅 #5b8def / 深 #5b8def */
+    val studyLatencyChartToneBlue: Color get() = Color(0xFF5B8DEF)  // ux:ignore
+    /** study · other · 浅 #9c6ade / 深 #9c6ade */
+    val studyLatencyChartToneViolet: Color get() = Color(0xFF9C6ADE)  // ux:ignore
+    /** study · fg · 浅 #e8a33d / 深 #e8a33d */
+    val studyPollWindowSectFgAmber: Color get() = Color(0xFFE8A33D)  // ux:ignore
+    /** study · fg · 浅 #34a853 / 深 #87d19b */
+    val studyPollWindowSectFgGreen: Color get() = if (IsDark) Color(0xFF87D19B) else Color(0xFF34A853)  // ux:ignore
+    /** study · fg · 浅 #b06a2e / 深 #d5a983 */
+    val studyRecommendCardFgAmber: Color get() = if (IsDark) Color(0xFFD5A983) else Color(0xFFB06A2E)  // ux:ignore
+    /** study · bg · 浅 #f4f6f9 / 深 #1d1d22 */
+    val studyScoreSectionBgBlue: Color get() = if (IsDark) Color(0xFF1D1D22) else Color(0xFFF4F6F9)  // ux:ignore
+    /** study · other · 浅 #c8a03a / 深 #c8a03a */
+    val studylevelColorToneAmber: Color get() = Color(0xFFC8A03A)  // ux:ignore
+    /** study · other · 浅 #4a90d9 / 深 #4a90d9 */
+    val studylevelColorToneBlue: Color get() = Color(0xFF4A90D9)  // ux:ignore
+    /** study · other · 浅 #b0b0b8 / 深 #b0b0b8 */
+    val studylevelColorToneGray: Color get() = Color(0xFFB0B0B8)  // ux:ignore
+    /** study · other · 浅 #2e9e5b / 深 #2e9e5b */
+    val studylevelColorToneGreen: Color get() = Color(0xFF2E9E5B)  // ux:ignore
+    /** study · other · 浅 #9b8ae6 / 深 #9b8ae6 */
+    val studylevelColorToneViolet: Color get() = Color(0xFF9B8AE6)  // ux:ignore
+    /** study · bg · 浅 #00a87a / 深 #0b352a */
+    val studyloadBgGreen: Color get() = if (IsDark) Color(0xFF0B352A) else Color(0xFF00A87A)  // ux:ignore
+    /** study · other · 浅 #c8701e / 深 #c8701e */
+    val studytierBgToneAmber: Color get() = Color(0xFFC8701E)  // ux:ignore
+    /** study · other · 浅 #4a7bc8 / 深 #4a7bc8 */
+    val studytierColorToneBlue: Color get() = Color(0xFF4A7BC8)  // ux:ignore
+    /** ujing · other · 浅 #9a9aa0 / 深 #9a9aa0 */
+    val ujingstatusTintToneGray: Color get() = Color(0xFF9A9AA0)  // ux:ignore
+    /** xuexitong · bg · 浅 #edf2f7 / 深 #2a2d36 */
+    val xuexitongBgBlue: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFEDF2F7)  // ux:ignore
+    /** xuexitong · bg · 浅 #f0f4f8 / 深 #2c2f37 */
+    val xuexitongBgBlue2: Color get() = if (IsDark) Color(0xFF2C2F37) else Color(0xFFF0F4F8)  // ux:ignore
+    /** xuexitong · bg · 浅 #1a202c / 深 #f0f1f5 */
+    val xuexitongBgBlue3: Color get() = if (IsDark) Color(0xFFF0F1F5) else Color(0xFF1A202C)  // ux:ignore
+    /** xuexitong · bg · 浅 #667085 / 深 #98a0ae */
+    val xuexitongBgBlue4: Color get() = if (IsDark) Color(0xFF98A0AE) else Color(0xFF667085)  // ux:ignore
+    /** xuexitong · bg · 浅 #a0aec0 / 深 #737b89 */
+    val xuexitongBgBlue5: Color get() = if (IsDark) Color(0xFF737B89) else Color(0xFFA0AEC0)  // ux:ignore
+    /** xuexitong · bg · 浅 #cbd5e0 / 深 #56606e */
+    val xuexitongBgBlue6: Color get() = if (IsDark) Color(0xFF56606E) else Color(0xFFCBD5E0)  // ux:ignore
+    /** xuexitong · bg · 浅 #f7f8fa / 深 #0a0a0d */
+    val xuexitongBgBlue7: Color get() = if (IsDark) Color(0xFF0A0A0D) else Color(0xFFF7F8FA)  // ux:ignore
+    /** xuexitong · bg · 浅 #feb2b2 / 深 #7c3a3a */
+    val xuexitongBgRed: Color get() = if (IsDark) Color(0xFF7C3A3A) else Color(0xFFFEB2B2)  // ux:ignore
+    /** xuexitong · fg · 浅 #92400e / 深 #e49667 */
+    val xuexitongChangeCardFgAmber: Color get() = if (IsDark) Color(0xFFE49667) else Color(0xFF92400E)  // ux:ignore
+    /** xuexitong · fg · 浅 #047857 / 深 #57ecc2 */
+    val xuexitongChangeCardFgGreen: Color get() = if (IsDark) Color(0xFF57ECC2) else Color(0xFF047857)  // ux:ignore
+    /** xuexitong · bg · 浅 #eff6ff / 深 #16324f */
+    val xuexitongCompareBlockBgBlue: Color get() = if (IsDark) Color(0xFF16324F) else Color(0xFFEFF6FF)  // ux:ignore
+    /** xuexitong · fg · 浅 #1d4ed8 / 深 #7b96e3 */
+    val xuexitongCompareBlockFgBlue: Color get() = if (IsDark) Color(0xFF7B96E3) else Color(0xFF1D4ED8)  // ux:ignore
+    /** xuexitong · fg · 浅 #1560bd / 深 #72a5e4 */
+    val xuexitongDoneToggleFgBlue: Color get() = if (IsDark) Color(0xFF72A5E4) else Color(0xFF1560BD)  // ux:ignore
+    /** xuexitong · bg · 浅 #000000 / 深 #000000 */
+    val xuexitongFullImagePreviBgGray: Color get() = Color(0xFF000000)  // ux:ignore
+    /** xuexitong · bg · 浅 #4a5568 / 深 #c3c8d2 */
+    val xuexitongGlassModeCardBgBlue: Color get() = if (IsDark) Color(0xFFC3C8D2) else Color(0xFF4A5568)  // ux:ignore
+    /** xuexitong · bg · 浅 #f2f5f9 / 深 #2a2d36 */
+    val xuexitongGlassModeCardBgBlue2: Color get() = if (IsDark) Color(0xFF2A2D36) else Color(0xFFF2F5F9)  // ux:ignore
+    /** xuexitong · bg · 浅 #11644b / 深 #7fd9bc */
+    val xuexitongGlassModeCardBgGreen: Color get() = if (IsDark) Color(0xFF7FD9BC) else Color(0xFF11644B)  // ux:ignore
+    /** xuexitong · bg · 浅 #e6faf3 / 深 #12332b */
+    val xuexitongGlassModeCardBgGreen2: Color get() = if (IsDark) Color(0xFF12332B) else Color(0xFFE6FAF3)  // ux:ignore
+    /** xuexitong · bg · 浅 #cbd5e1 / 深 #3a3f4b */
+    val xuexitongStackDotBgBlue: Color get() = if (IsDark) Color(0xFF3A3F4B) else Color(0xFFCBD5E1)  // ux:ignore
+    /** xuexitong · other · 浅 #e94814 / 深 #e94814 */
+    val xuexitongTaskCardToneRed: Color get() = Color(0xFFE94814)  // ux:ignore
+    /** xuexitong · other · 浅 #2b3441 / 深 #2b3441 */
+    val xuexitongToneBlue: Color get() = Color(0xFF2B3441)  // ux:ignore
+    /** xuexitong · other · 浅 #8ec3f0 / 深 #8ec3f0 */
+    val xuexitongToneBlue2: Color get() = Color(0xFF8EC3F0)  // ux:ignore
+    /** xuexitong · other · 浅 #f3a0a0 / 深 #f3a0a0 */
+    val xuexitongToneRed: Color get() = Color(0xFFF3A0A0)  // ux:ignore
+    /** xuexitong · other · 浅 #e9b8d2 / 深 #e9b8d2 */
+    val xuexitongcourseBaseColoTonePink: Color get() = Color(0xFFE9B8D2)  // ux:ignore
+    /** xuexitong · other · 浅 #f2c6b6 / 深 #f2c6b6 */
+    val xuexitongcourseBaseColoToneRed: Color get() = Color(0xFFF2C6B6)  // ux:ignore
+    /** xuexitong · other · 浅 #f4b8b8 / 深 #f4b8b8 */
+    val xuexitongcourseBaseColoToneRed2: Color get() = Color(0xFFF4B8B8)  // ux:ignore
+    /** xuexitong · bg · 浅 #2563eb / 深 #7fb2ff */
+    val xuexitongsettleBgBlue: Color get() = if (IsDark) Color(0xFF7FB2FF) else Color(0xFF2563EB)  // ux:ignore
+    /** xuexitong · bg · 浅 #f43f5e / 深 #ff93a8 */
+    val xuexitongsettleBgRed: Color get() = if (IsDark) Color(0xFFFF93A8) else Color(0xFFF43F5E)  // ux:ignore
 }

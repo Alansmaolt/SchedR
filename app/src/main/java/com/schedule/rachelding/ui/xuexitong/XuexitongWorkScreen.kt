@@ -1084,7 +1084,7 @@ private fun FullImagePreview(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(CdsPalette.gray0),
+                .background(CdsPalette.xuexitongFullImagePreviBgGray),
         ) {
             HorizontalPager(
                 state = pagerState,

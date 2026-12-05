@@ -144,14 +144,14 @@ internal fun ServerInfoPage(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(CdsPalette.red54_15.copy(alpha = 0.08f))
+                    .background(CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f))
                     .padding(CdsSpace.md),
             ) {
                 Text(
                     "调用失败",
                     fontSize = CdsType.caption,
                     fontWeight = FontWeight.SemiBold,
-                    color = CdsPalette.red54_16,
+                    color = CdsPalette.studyCatalogCardFgRed,
                 )
                 Spacer(Modifier.height(CdsSpace.xs))
                 Text(
@@ -399,9 +399,9 @@ private fun SectionHeader(
     onRefresh: (() -> Unit)? = null,
 ) {
     val color = when (status) {
-        StatusDot.GOOD -> CdsPalette.green43_2
-        StatusDot.WARN -> CdsPalette.amber57_2
-        StatusDot.BAD -> CdsPalette.red54_17
+        StatusDot.GOOD -> CdsPalette.studyPollWindowSectFgGreen
+        StatusDot.WARN -> CdsPalette.studyPollWindowSectFgAmber
+        StatusDot.BAD -> CdsPalette.studyCatalogCardFgRed
         StatusDot.BUSY -> BrandGreen
         StatusDot.IDLE -> InkGray
     }
@@ -462,9 +462,9 @@ private fun SectionHeader(
 private fun LatencyChart(probe: UrpRepository.ServerProbe) {
     val segs = listOf(
         Triple("DNS", probe.dnsMs, BrandGreen),
-        Triple("TCP", probe.tcpMs, CdsPalette.blue65_2),
-        Triple("TLS", probe.tlsMs, CdsPalette.violet64),
-        Triple("首字节", probe.ttfbMs, CdsPalette.amber57_3),
+        Triple("TCP", probe.tcpMs, CdsPalette.studyLatencyChartToneBlue),
+        Triple("TLS", probe.tlsMs, CdsPalette.studyLatencyChartToneViolet),
+        Triple("首字节", probe.ttfbMs, CdsPalette.studyLatencyChartToneAmber),
     )
     val maxVal = segs.map { it.second }.filter { it > 0 }.maxOrNull() ?: 1L
 
@@ -583,8 +583,8 @@ private fun GaugeRow(
                     .clip(RoundedCornerShape(CdsRadius.xs))
                     .background(
                         when {
-                            fraction > 0.85f -> CdsPalette.red54_18
-                            fraction > 0.6f -> CdsPalette.amber57_4
+                            fraction > 0.85f -> CdsPalette.studyErrorBannerBgRed
+                            fraction > 0.6f -> CdsPalette.studyGaugeRowBgAmber
                             else -> BrandGreen
                         }
                     )
