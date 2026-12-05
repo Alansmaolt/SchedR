@@ -129,21 +129,21 @@ object CdsSpace {
  */
 object CdsLayout {
     /** 屏幕左右安全边距：所有页面统一 16dp，内容列左缘因此对齐 */
-    val gutter = 18.dp
+    val gutter = 16.dp
     /** 卡片内边距（常规） */
-    val cardPadding = 18.dp
+    val cardPadding = 16.dp
     /** 卡片内边距（强调卡 / 详情卡） */
     val cardPaddingLg = 24.dp
     /** 区块之间的纵向间隔 */
-    val sectionGap = 28.dp
+    val sectionGap = 32.dp
     /** 同一区块内相邻条目间隔 */
-    val itemGap = 14.dp
+    val itemGap = 16.dp
     /** 列表行最小高度 */
-    val rowMinHeight = 60.dp
+    val rowMinHeight = 64.dp
     /** 触控目标最小尺寸（Android 48dp，WCAG 2.5.8） */
     val touchMin = 48.dp
     /** 纯展示的小标签高度（不可点） */
-    val tagHeight = 28.dp
+    val tagHeight = 24.dp
 }
 
 /** Z 轴层级 */
