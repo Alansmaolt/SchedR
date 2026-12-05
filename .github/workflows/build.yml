@@ -134,6 +134,46 @@ jobs:
           make_latest: true
           fail_on_unmatched_files: false
 
+      - name: 同步到 Gitee Release
+        # 只在手动 Run workflow 时推，和上面那条 Release 同一个开关。
+        # push 构建只留 artifact，不会在 Gitee 上堆版本。
+        if: github.event_name == 'workflow_dispatch' && env.SIGNED == 'yes'
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          TAG="v${APP_VERSION}"
+          echo "APK=$APK TAG=$TAG"
+
+          # 建 release；已存在时接口会报错，这里退回按 tag 查 id
+          RID=$(curl -s -X POST "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases" \
+            -d "access_token=$GITEE_TOKEN" \
+            -d "tag_name=$TAG" \
+            -d "name=SchedR $APP_VERSION" \
+            -d "body=自动构建自 $GITHUB_SHA" \
+            -d "target_commitish=main" \
+            | python3 -c "import json,sys
+try:
+    d=json.load(sys.stdin); print(d.get('id') or '')
+except Exception: print('')")
+
+          if [ -z "$RID" ]; then
+            RID=$(curl -s "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/tags/$TAG?access_token=$GITEE_TOKEN" \
+              | python3 -c "import json,sys
+try:
+    d=json.load(sys.stdin); print(d.get('id') or '')
+except Exception: print('')")
+          fi
+
+          if [ -z "$RID" ]; then
+            echo "Gitee release 建不出来，跳过附件上传"
+            exit 0
+          fi
+
+          curl -s -X POST "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/$RID/attach_files?access_token=$GITEE_TOKEN" \
+            -F "file=@$APK" -w "\nattach HTTP %{http_code}\n"
+
       - name: 上传 APK
         uses: actions/upload-artifact@v4
         with:
