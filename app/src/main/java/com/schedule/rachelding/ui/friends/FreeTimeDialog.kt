@@ -131,11 +131,17 @@ fun FreeTimeDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // 弹窗总高必须能在竖屏里放下：节次多的学校（12—14 节）会把表格顶出屏幕，
+        // 之前第 11 节只能露出半截。这里给整体加上限 + 纵向滚动，
+        // 表格本身仍是固定高度，左右滑不受影响。
+        val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
         Column(
             Modifier
                 .fillMaxWidth(0.94f)
+                .heightIn(max = (screenHeightDp * 0.86f).dp)
                 .clip(RoundedCornerShape(CdsRadius.composer))
                 .background(CardWhite).cdsTopHighlight()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
