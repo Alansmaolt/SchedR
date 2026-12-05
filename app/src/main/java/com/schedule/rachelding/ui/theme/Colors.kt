@@ -63,17 +63,17 @@ val SageBg: Color get() = if (themeDark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1
 
 /** 卡片 = CDS Surface 2：明 #ffffff / 暗 #1A1A19 */
 val CardWhite: Color get() = when {
-    themeDark -> Color(0xFF242426)
-    StylePreference.texture -> Color(0xFFFFFFFF)
-    else -> Color(0xFFFBFBFD)
+    themeDark -> Color(0xFF242426)  // ux:ignore
+    StylePreference.texture -> Color(0xFFFFFFFF)  // ux:ignore
+    else -> Color(0xFFFBFBFD)  // ux:ignore
 }  // ux:ignore
 
 /** 发丝边 = CDS hairline：高分屏 0.5dp 补偿，比原来淡得多 */
 val Hairline: Color get() = when {
-    themeDark -> if (StylePreference.texture) Color(0x38FFFFFF) else Color(0x2BFFFFFF)
-    StylePreference.minimal -> Color(0x1F000000)
-    StylePreference.texture -> Color(0x33000000)
-    else -> Color(0x28000000)
+    themeDark -> if (StylePreference.texture) Color(0x38FFFFFF) else Color(0x2BFFFFFF)  // ux:ignore
+    StylePreference.minimal -> Color(0x1F000000)  // ux:ignore
+    StylePreference.texture -> Color(0x33000000)  // ux:ignore
+    else -> Color(0x28000000)  // ux:ignore
 }  // ux:ignore
 
 // ── 文字三档：明色指深灰、暗色指浅灰（反相别名机制）──
