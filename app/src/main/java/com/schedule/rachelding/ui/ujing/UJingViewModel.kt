@@ -1561,6 +1561,10 @@ class UJingViewModel(
                     val create = api.dryerCreateOrder(
                         token = token,
                         subDeviceId = unit.subDeviceId,
+                        // ★ 必须带 hubDeviceId：官方 placeOrder.js 的请求体是
+                        //   {hubDeviceId, subDeviceId, hubDeviceModelId, hubPriceTagId}，
+                        //   少这一个字段服务端就回「请求参数验证失败」。
+                        hubDeviceId = _state.value.dryerHubId,
                         priceTagId = tag,
                     )
                     if (!create.ok) throw IllegalStateException(
