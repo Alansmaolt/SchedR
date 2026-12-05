@@ -128,10 +128,16 @@ object HomeworkParser {
                 ?: courseName
             val name = findName(inner, plain)
 
-            val workId = param(dataUrl, "taskrefId", "workId", "workRelationId")
-            val encTask = param(dataUrl, "enc_task", "enc")
-            val cpi = param(dataUrl, "cpi")
-            val answerId = param(dataUrl, "answerId", "workAnswerId")
+            // data 属性有时只带 taskrefId，签名在 li 内部的 <a href> 上，两个都看
+            val hrefUrl = Regex("href=\"([^\"]+)\"").find(inner)?.groupValues?.get(1).orEmpty()
+            fun p2(vararg names: String): String = param(dataUrl, *names).ifBlank {
+                param(hrefUrl, *names)
+            }
+
+            val workId = p2("taskrefId", "workId", "workRelationId")
+            val encTask = p2("enc_task", "enc")
+            val cpi = p2("cpi")
+            val answerId = p2("answerId", "workAnswerId")
             val itemCourseId = param(dataUrl, "courseId").ifBlank { courseId }
             val itemClassId = param(dataUrl, "clazzId", "classId").ifBlank { classId }
 

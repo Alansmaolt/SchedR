@@ -138,7 +138,9 @@ class HomeworkApi(private val session: HomeworkSession) {
             )
         }
         if (items.isEmpty() && looksLikeList) {
-            // 有骨架但解析出 0 条：这是解析器要修，不是网络问题。带回 digest 方便定位。
+            // 短页面 = 这门课确实没有作业（骨架在、条目空），不是错误。
+            // 长页面还解析出 0 条才是结构变了。
+            if (raw.body.length < 12000) return emptyList()
             throw HomeworkException(
                 "找到列表骨架但解析出 0 条，可能是页面结构变了。",
                 HomeworkError.STRUCTURE,
@@ -173,6 +175,13 @@ class HomeworkApi(private val session: HomeworkSession) {
         }
 
         val detail = HomeworkParser.parseDetail(raw.body, url)
+        if (!detail.hasStructure && raw.body.length < 3000) {
+            throw HomeworkException(
+                "作答页内容太短，可能没有权限或链接失效。",
+                HomeworkError.STRUCTURE,
+                detail = "len=${raw.body.length} enc=${item.encTask.take(10)} url=${url.take(160)}",
+            )
+        }
         if (detail.faceRequired) {
             throw HomeworkException(
                 "这门课要求先过人脸验证。请用学习通 App 或电脑网页打开一次这门课、过一次脸，再回来重试。",

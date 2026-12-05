@@ -131,6 +131,15 @@ fun HomeworkScreen(
                             )
                         }
                     }
+                    // 点开作业失败的原因（不显示的话，用户只会觉得「点不开」）
+                    state.message?.let { msg ->
+                        item(key = "msg") {
+                            InlineBanner(
+                                text = msg,
+                                detail = if (state.detailLoading) "正在打开…" else "",
+                            )
+                        }
+                    }
                     val grouped = state.items.groupBy { it.courseName.ifBlank { "未分组" } }
                     grouped.forEach { (course, rows) ->
                         item(key = "head-$course") {
