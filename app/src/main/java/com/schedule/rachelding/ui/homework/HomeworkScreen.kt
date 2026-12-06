@@ -96,6 +96,29 @@ fun HomeworkScreen(
             onClearCooling = onClearCooling,
         )
 
+        // 9010 验证码：不论列表是否加载成功都要能过验证
+        // （之前只放在 READY 分支里，首次就失败时根本看不到输入框）
+        state.captcha?.let { challenge ->
+            Column(Modifier.padding(horizontal = rpx(24), vertical = rpx(16))) {
+                CaptchaBlock(
+                    image = state.captchaImage,
+                    busy = state.captchaBusy,
+                    code = codeInput,
+                    onCodeChange = { codeInput = it },
+                    onReload = onLoadCaptcha,
+                    onSubmit = { onSubmitCaptcha(codeInput) },
+                )
+                if (challenge.imgUrl.isBlank()) {
+                    Text(
+                        "（这个页面没有给出验证码图片地址）",
+                        color = PocketColor.muted,
+                        fontSize = rpx(20).value.sp,
+                        modifier = Modifier.padding(top = rpx(8)),
+                    )
+                }
+            }
+        }
+
         when (state.phase) {
             HomeworkUiState.Phase.LOADING -> LoadingSkeleton()
             HomeworkUiState.Phase.EMPTY -> EmptyCard("暂无作业", "学习通里的作业、测验会汇总到这里")
@@ -116,20 +139,6 @@ fun HomeworkScreen(
                     start = rpx(24), end = rpx(24), top = rpx(16), bottom = rpx(48),
                 ),
             ) {
-                // 9010 验证码：原地过验证，不用跳浏览器
-                state.captcha?.let {
-                    item(key = "captcha") {
-                        CaptchaBlock(
-                            image = state.captchaImage,
-                            busy = state.captchaBusy,
-                            code = codeInput,
-                            onCodeChange = { codeInput = it },
-                            onReload = onLoadCaptcha,
-                            onSubmit = { onSubmitCaptcha(codeInput) },
-                        )
-                    }
-                }
-
                 item(key = "stats") { StatRow(state.snapshot.summary) }
 
                 val nearest = state.snapshot.summary.nearestText()
