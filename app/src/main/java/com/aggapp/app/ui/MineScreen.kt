@@ -31,7 +31,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import com.aggapp.app.R
+import com.schedule.rachelding.R
 import com.aggapp.platform.api.AppLog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
