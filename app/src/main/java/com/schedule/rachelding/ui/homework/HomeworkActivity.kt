@@ -165,6 +165,26 @@ class HomeworkActivity : ComponentActivity() {
                     }
                 }
 
+                // ②-b 详情打开失败：给一个看得见的出口，别静默退回列表
+                val detailError = state.detailError
+                if (detailError != null) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { vm.dismissDetailError() },
+                        title = { androidx.compose.material3.Text("打不开这份作业") },
+                        text = { androidx.compose.material3.Text(detailError) },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { vm.retryDetail() }) {
+                                androidx.compose.material3.Text("重试")
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { vm.dismissDetailError() }) {
+                                androidx.compose.material3.Text("知道了")
+                            }
+                        },
+                    )
+                }
+
                 // ③ 验证码弹窗（自适应暗色模式与系统栏图标）
                 if (state.captcha != null && !state.captchaDismissed) {
                     var captchaInput by remember { mutableStateOf("") }
