@@ -165,6 +165,88 @@ class HomeworkActivity : ComponentActivity() {
                     }
                 }
 
+                // ②-b 详情打开失败：给一个看得见的出口，别静默退回列表
+                val detailError = state.detailError
+                if (detailError != null) {
+                    val closed = state.detailErrorClosed
+                    Dialog(onDismissRequest = { vm.dismissDetailError() }) {
+                        SyncSystemBarIcons()
+                        val errShape = CdsRadius.shapeXxl
+                        Surface(
+                            shape = errShape,
+                            color = HwColor.card,
+                            modifier = Modifier
+                                .then(CdsShadow.popover(errShape))
+                                .border(0.5.dp, HwColor.hairline, errShape),
+                        ) {
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier.padding(CdsSpace.xl),
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement
+                                    .spacedBy(CdsSpace.md),
+                            ) {
+                                // 状态图标：已截止用「日历禁用」，其他错误用警告
+                                Surface(
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = if (closed) HwColor.fillSubtle else HwColor.warningSoft,
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = if (closed) {
+                                            com.schedule.rachelding.ui.theme.cds.CdsIcons.EventBusy
+                                        } else {
+                                            com.schedule.rachelding.ui.theme.cds.CdsIcons.Warning
+                                        },
+                                        contentDescription = null,
+                                        tint = if (closed) HwColor.muted else HwColor.warning,
+                                        modifier = Modifier.padding(CdsSpace.sm),
+                                    )
+                                }
+                                androidx.compose.material3.Text(
+                                    if (closed) "这份作业已截止" else "打不开这份作业",
+                                    color = HwColor.ink,
+                                    fontSize = com.schedule.rachelding.ui.theme.cds.CdsType.titleLg,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                )
+                                androidx.compose.material3.Text(
+                                    detailError,
+                                    color = HwColor.sub,
+                                    fontSize = com.schedule.rachelding.ui.theme.cds.CdsType.bodySm,
+                                )
+                                androidx.compose.foundation.layout.Row(
+                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement
+                                        .spacedBy(CdsSpace.sm),
+                                ) {
+                                    if (!closed) {
+                                        // 重试只对「可能还能好」的错误有意义；已截止的再点一次还是 403
+                                        androidx.compose.material3.FilledTonalButton(
+                                            onClick = { vm.retryDetail() },
+                                            shape = CdsRadius.shapePill,
+                                            colors = androidx.compose.material3.ButtonDefaults
+                                                .filledTonalButtonColors(
+                                                    containerColor = HwColor.brandSoft,
+                                                    contentColor = HwColor.brandOnSoft,
+                                                ),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            androidx.compose.material3.Text("重试")
+                                        }
+                                    }
+                                    androidx.compose.material3.Button(
+                                        onClick = { vm.dismissDetailError() },
+                                        shape = CdsRadius.shapePill,
+                                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                            containerColor = HwColor.brandFill,
+                                            contentColor = androidx.compose.ui.graphics.Color.White,
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        androidx.compose.material3.Text("知道了")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // ③ 验证码弹窗（自适应暗色模式与系统栏图标）
                 if (state.captcha != null && !state.captchaDismissed) {
                     var captchaInput by remember { mutableStateOf("") }
