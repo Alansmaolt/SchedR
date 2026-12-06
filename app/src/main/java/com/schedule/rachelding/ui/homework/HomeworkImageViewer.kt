@@ -3,10 +3,11 @@ package com.schedule.rachelding.ui.homework
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,18 +33,23 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 
 /**
  * 全屏查看作业图片。
  *
- * 行为对齐口袋：宽度铺满、双指缩放（1~5 倍）、左右滑动切换上一张下一张。
- * 放大状态下拖动只平移不翻页（翻页被临时关掉），缩回 1 倍后恢复。
+ * 行为：
+ *   · 宽度铺满、保持比例（不拉伸不裁切）
+ *   · 双指缩放 1~5 倍；放大后平移限制在图片范围内，拖不到黑边外面
+ *   · 1 倍时单指左右滑切换上一张 / 下一张
+ *   · 点图片以外的黑色区域退出；返回键同样退出
  */
 @Composable
 fun HomeworkImageViewer(
@@ -56,26 +63,25 @@ fun HomeworkImageViewer(
         onDismissRequest = onClose,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            // 黑底要延伸到状态栏（否则上面留一条灰）
+            // 黑底延伸到状态栏
             decorFitsSystemWindows = false,
         ),
     ) {
+        // 黑底上把状态栏图标反白
+        val view = LocalView.current
+        SideEffect {
+            val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+            val window = dialogWindow ?: (view.context as? android.app.Activity)?.window
+            if (window != null) {
+                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            }
+        }
+
         val pager = rememberPagerState(
             initialPage = startIndex.coerceIn(0, images.size - 1),
             pageCount = { images.size },
         )
         var zoomed by remember { mutableStateOf(false) }
-
-        // 黑底上把状态栏图标反白，否则时间/电量看不清
-        val view = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect {
-            val dialogWindow = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-            val window = dialogWindow ?: (view.context as? android.app.Activity)?.window
-            if (window != null) {
-                androidx.core.view.WindowCompat.getInsetsController(window, view)
-                    .isAppearanceLightStatusBars = false
-            }
-        }
 
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
@@ -104,13 +110,11 @@ fun HomeworkImageViewer(
                     .background(Color.White.copy(alpha = 0.18f))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
-
-            // 右上角不再放叉：返回键或点击空白关闭（onDismissRequest）
         }
     }
 }
 
-/** 单张图：铺满、保持比例、双指缩放、放大后可拖动。 */
+/** 单张图：按比例居中、双指缩放、放大后平移限制在图片内。 */
 @Composable
 private fun ZoomablePage(
     url: String,
@@ -131,17 +135,28 @@ private fun ZoomablePage(
 
     var scale by remember(url) { mutableStateOf(1f) }
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
+    // 图片实际显示尺寸（像素）：用来把平移限制在图片内
+    var imgW by remember(url) { mutableStateOf(0f) }
+    var imgH by remember(url) { mutableStateOf(0f) }
 
     LaunchedEffect(scale) { onZoomChanged(scale > 1.02f) }
 
-    // ★ 用 transformable 并在 1 倍时禁用平移（canPan = false），
-    //   这样单指左右滑会交给外层 Pager 翻页；
-    //   之前用 detectTransformGestures 会吃掉所有拖动，翻页失效。
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
         val next = (scale * zoomChange).coerceIn(1f, 5f)
         scale = next
-        offset = if (next <= 1.02f) Offset.Zero else offset + panChange
+        if (next <= 1.02f) {
+            offset = Offset.Zero
+        } else {
+            // 放大后能走的最大位移 = 图片超出屏幕那一圈的一半
+            val maxX = (imgW * (next - 1f)) / 2f
+            val maxY = (imgH * (next - 1f)) / 2f
+            offset = Offset(
+                (offset.x + panChange.x).coerceIn(-maxX, maxX),
+                (offset.y + panChange.y).coerceIn(-maxY, maxY),
+            )
+        }
     }
+
     Box(
         Modifier
             .fillMaxSize()
@@ -152,15 +167,11 @@ private fun ZoomablePage(
         Box(
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectTapGestures { onClose() }
-                },
+                .pointerInput(Unit) { detectTapGestures { onClose() } },
         )
 
         if (bmp != null) {
-            // ★ 图片只占自身显示区域，不铺满整屏 —— 否则上下/左右的黑边会被它盖住，
-            //   点黑边退出就失效了。这里按图片比例算实际尺寸后居中。
-            androidx.compose.foundation.layout.BoxWithConstraints(
+            BoxWithConstraints(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
@@ -174,17 +185,18 @@ private fun ZoomablePage(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .size(w, h)
-                        .onSizeChanged { imgW = it.width.toFloat(); imgH = it.height.toFloat() }
+                        .onSizeChanged {
+                            imgW = it.width.toFloat()
+                            imgH = it.height.toFloat()
+                        }
                         .graphicsLayer(
                             scaleX = scale,
                             scaleY = scale,
                             translationX = offset.x,
                             translationY = offset.y,
                         )
-                        // 图片上吞掉点击，避免点图也退出
-                        .pointerInput(Unit) {
-                            androidx.compose.foundation.gestures.detectTapGestures { }
-                        },
+                        // 图片上吞掉点击：点图不退出，只有黑边退出
+                        .pointerInput(Unit) { detectTapGestures { } },
                 )
             }
         } else {
