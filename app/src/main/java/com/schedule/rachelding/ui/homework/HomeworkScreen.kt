@@ -80,8 +80,6 @@ fun HomeworkScreen(
     onDismissCaptcha: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
     onConsumeToast: () -> Unit = {},
-    /** 头像下载（带会话）。 */
-    avatarLoader: suspend (String) -> ByteArray = { ByteArray(0) },
     /** 列表滚动状态由调用方持有：从详情返回时不会跳回首页。 */
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
@@ -185,11 +183,8 @@ fun HomeworkScreen(
             ) {
                 item(key = "account") {
                     AccountLine(
-                        name = state.accountName,
                         phone = state.accountPhone,
                         school = state.accountSchool,
-                        avatarUrl = state.accountAvatar,
-                        loader = avatarLoader,
                     )
                 }
                 item(key = "headline") {
@@ -482,14 +477,8 @@ private fun NearCard(item: HomeworkItem, summary: HomeworkSummary, onClick: () -
 }
 
 @Composable
-private fun AccountLine(
-    name: String,
-    phone: String,
-    school: String,
-    avatarUrl: String = "",
-    loader: suspend (String) -> ByteArray = { ByteArray(0) },
-) {
-    if (name.isBlank() && phone.isBlank() && school.isBlank()) return
+private fun AccountLine(phone: String, school: String) {
+    if (phone.isBlank() && school.isBlank()) return
     val sub = listOfNotNull(
         phone.takeIf { it.isNotBlank() },
         school.takeIf { it.isNotBlank() },
@@ -503,57 +492,16 @@ private fun AccountLine(
             .padding(horizontal = rpx(20), vertical = rpx(16)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 头像：资料页拿到的图直接圆裁显示，拿不到才落到占位圆
-        var avatarBytes by remember(avatarUrl) { mutableStateOf<ByteArray?>(null) }
-        LaunchedEffect(avatarUrl) {
-            if (avatarUrl.isNotBlank()) {
-                avatarBytes = runCatching { loader(avatarUrl) }.getOrNull()
-            }
-        }
-        val avatarBmp = remember(avatarBytes) {
-            avatarBytes?.takeIf { it.isNotEmpty() }?.let {
-                runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                    .getOrNull()?.asImageBitmap()
-            }
-        }
-        Box(
-            Modifier.size(rpx(84)).clip(CircleShape).background(Color(0xFFE8EAEE)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (avatarBmp != null) {
-                Image(
-                    bitmap = avatarBmp,
-                    contentDescription = "头像",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Text("👤", fontSize = rpx(36).value.sp)
-            }
-        }
-        Spacer(Modifier.width(rpx(16)))
         Column(Modifier.weight(1f)) {
-            if (name.isNotBlank()) {
-                Text(
-                    name,
-                    color = PocketColor.ink,
-                    fontSize = rpx(30).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (sub.isNotBlank()) {
-                Text(
-                    sub,
-                    color = PocketColor.muted,
-                    fontSize = rpx(23).value.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                sub,
+                color = PocketColor.ink,
+                fontSize = rpx(26).value.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text("⌄", color = PocketColor.faint, fontSize = rpx(26).value.sp)
     }
 }
 

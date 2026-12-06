@@ -204,7 +204,7 @@ class HomeworkApi(private val session: HomeworkSession) {
      * 而按课程拉 `mooc2/work/list` 会把结课课程的历史作业也翻出来，
      * 于是列表里多出一堆永远不显示在小程序里的条目。
      */
-    fun listAll(): HomeworkListResult {
+    fun listAll(): List<HomeworkItem> {
         HomeworkGuard.ensure()
         val raw = session.get(STU_WORK, referer = "https://mobilelearn.chaoxing.com/")
         listPageWriter?.invoke("stuwork", raw.body)
@@ -247,43 +247,10 @@ class HomeworkApi(private val session: HomeworkSession) {
             )
         }
         HomeworkGuard.onSuccess()
-        return HomeworkListResult(items, HomeworkParser.parseStudentName(raw.body))
+        return items
     }
 
-    /**
-     * 学生资料：姓名 + 头像。
-     *
-     * 聚合页里只有作业，没有这两样；小程序是从登录资料里取的。
-     * 这里退一步拉一次「我的课程」页（PC/手机端都带顶栏），解析不到就留空。
-     */
-    fun profile(): HomeworkProfile {
-        // stu-work 页里没有姓名/头像，PC 与手机端各自有带顶栏的页面；
-        // 逐个试，谁先解析出来用谁（每份正文都落盘，方便回头核对结构）。
-        val candidates = listOf(
-            "$BASE/visit/interaction",
-            "$MOOC2ANS/visit/interaction",
-            "$BASE/mooc2/space/index",
-        )
-        for (url in candidates) {
-            val raw = runCatching {
-                session.get(url, referer = "$BASE/")
-            }.getOrNull() ?: continue
-            listPageWriter?.invoke("profile_" + url.hashCode(), raw.body)
-            if (raw.body.length < 2000) continue
-            val name = HomeworkParser.parseStudentName(raw.body)
-            val avatar = HomeworkParser.parseAvatar(raw.body)
-            if (name.isNotBlank() || avatar.isNotBlank()) {
-                return HomeworkProfile(name = name, avatar = avatar)
-            }
-        }
-        return HomeworkProfile()
-    }
 
-    /** 聚合页的解析结果：作业条目 + 页面顶栏里的学生姓名（可能为空）。 */
-    data class HomeworkListResult(val items: List<HomeworkItem>, val studentName: String = "")
-
-    /** 学生资料（姓名 / 头像地址）。 */
-    data class HomeworkProfile(val name: String = "", val avatar: String = "")
 
     /** 打开作答页。`encTask` 为空时会退化成只读详情页，这里提前拦住。 */
     fun detail(item: HomeworkItem, cpiFallback: String = ""): HomeworkDetail {

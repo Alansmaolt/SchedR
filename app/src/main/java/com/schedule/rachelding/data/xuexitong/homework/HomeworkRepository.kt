@@ -113,12 +113,10 @@ class HomeworkRepository(
         // ① 先走「全部作业」聚合页：和小程序同一个数据源，只含**进行中课程**的作业，
         //    已结课课程（高数这种）不会混进来。
         var aggregateOk = false
-        var studentName = ""
         try {
-            val result = api.listAll()
+            val items = api.listAll()
             aggregateOk = true
-            studentName = result.studentName
-            if (result.items.isNotEmpty()) collected += result.items
+            if (items.isNotEmpty()) collected += items
         } catch (e: HomeworkException) {
             if (firstError == HomeworkError.NONE) {
                 firstError = e.kind
@@ -130,15 +128,6 @@ class HomeworkRepository(
             if (firstError == HomeworkError.NONE) {
                 firstError = HomeworkError.OFFLINE
                 firstMessage = e.message.orEmpty()
-            }
-        }
-
-        // ①' 姓名/头像：聚合页没有这两样，另拉一次资料页（失败不影响列表）
-        var studentAvatar = ""
-        if (aggregateOk && studentName.isBlank()) {
-            runCatching { api.profile() }.getOrNull()?.let { profile ->
-                studentName = profile.name
-                studentAvatar = profile.avatar
             }
         }
 
@@ -154,8 +143,6 @@ class HomeworkRepository(
                 detail = firstDetail,
                 captcha = firstCaptcha,
                 fetchedAt = System.currentTimeMillis(),
-                studentName = studentName,
-                studentAvatar = studentAvatar,
             )
             if (collected.isNotEmpty()) store.saveSnapshot(snapshot)
             return@withContext snapshot
@@ -224,9 +211,46 @@ class HomeworkRepository(
         snapshot
     }
 
-    /** 打开作答页。 */
+    /**
+     * 打开作答页。
+     *
+     * 聚合页（stu-work）给的链接里没有 cpi，而作答页必须带它才不是 9010，
+     * 所以这里按 courseId + classId 从课程列表里补一次（课程列表有 10 分钟缓存）。
+     */
     suspend fun detail(item: HomeworkItem, cpiFallback: String = ""): HomeworkDetail =
-        withContext(Dispatchers.IO) { api.detail(item, item.cpi.ifBlank { cpiFallback }) }
+        withContext(Dispatchers.IO) {
+            var cpi = item.cpi.ifBlank { cpiFallback }
+            if (cpi.isBlank()) {
+                cpi = runCatching {
+                    courses().firstOrNull {
+                        it.courseId == item.courseId && it.classId == item.classId
+                    }?.cpi.orEmpty()
+                }.getOrDefault("")
+            }
+            // 先按聚合页给的信息直接开；被 9010 / 结构问题挡住时，
+            // 退回「课程凭证 → 该课作业清单 → 取那条真正的 enc」再开一次。
+            try {
+                return@withContext api.detail(item.copy(cpi = cpi), cpi)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (first: Exception) {
+                val cred = runCatching {
+                    api.credential(item.courseId, item.classId, cpi)
+                }.getOrNull() ?: throw first
+                val hit = runCatching {
+                    api.list(cred).firstOrNull { it.workId == item.workId && it.encTask.isNotBlank() }
+                }.getOrNull() ?: throw first
+                api.detail(
+                    item.copy(
+                        cpi = cpi.ifBlank { hit.cpi },
+                        encTask = hit.encTask,
+                        answerId = item.answerId.ifBlank { hit.answerId },
+                        classId = item.classId.ifBlank { hit.classId },
+                    ),
+                    cpi.ifBlank { hit.cpi },
+                )
+            }
+        }
 
     /** 提交/暂存。默认暂存，正式交卷必须显式传 true。 */
     suspend fun submit(

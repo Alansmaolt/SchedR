@@ -49,10 +49,6 @@ data class HomeworkUiState(
     /** 顶部账号行：学习通手机号 + 学校名（与口袋的头部一致）。 */
     val accountPhone: String = "",
     val accountSchool: String = "",
-    /** 学习通里的学生姓名（聚合页顶栏），取不到就是空，UI 不显示这一行。 */
-    val accountName: String = "",
-    /** 学生头像地址（取不到就空，UI 用占位圆）。 */
-    val accountAvatar: String = "",
     /** 列表里的剩余时间文案（「剩余329小时20分钟」），详情页顶部胶囊要用。 */
     val detailLeftText: String = "",
     /** 一次性浮层提示（照小程序 wx.showToast），2 秒后自动消失。 */
@@ -133,8 +129,6 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         refreshing = false,
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
-                        accountName = snapshot.studentName.ifBlank { s.accountName },
-                        accountAvatar = snapshot.studentAvatar.ifBlank { s.accountAvatar },
                         toast = when {
                             snapshot.fromCache -> "拉取被挡，显示的是缓存"
                             snapshot.error == HomeworkError.NONE -> "已刷新"

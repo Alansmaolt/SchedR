@@ -188,49 +188,6 @@ object HomeworkParser {
         return out.values.toList()
     }
 
-    /**
-     * 聚合页顶栏的学生姓名。
-     *
-     * 写得保守一点：只认名字里明显是「用户/学生 + name」的类名，长度限死在 2–12 字，
-     * 命中不了就返回空，界面就不显示姓名，绝不拿课程名或作业名凑数。
-     */
-    fun parseStudentName(html: String): String {
-        if (html.isBlank()) return ""
-        val patterns = listOf(
-            "(?is)<[^>]+(?:class|id)=\"[^\"]*(?:user-?name|stu-?name|student-?name|nick-?name)[^\"]*\"[^>]*>(.*?)</",
-            "(?is)<div[^>]*class=\"[^\"]*\bname\b[^\"]*\"[^>]*>([^<]{2,12})</div>",
-        )
-        for (pat in patterns) {
-            val raw = Regex(pat).find(html)?.groupValues?.get(1) ?: continue
-            val t = htmlToText(raw).trim()
-            if (t.length in 2..12 &&
-                !t.contains("作业") && !t.contains("课程") &&
-                !t.contains("登录") && !t.contains("设置")
-            ) return t
-        }
-        return ""
-    }
-
-    /** 资料页头像地址：优先 class/id 里带 avatar/head 的 img。 */
-    fun parseAvatar(html: String): String {
-        if (html.isBlank()) return ""
-        val m = Regex(
-            "(?is)<img[^>]+(?:class|id)=\"[^\"]*(?:avatar|head-?img|user-?avatar)[^\"]*\"[^>]*>",
-        ).find(html) ?: Regex("(?is)<img[^>]+(?:src)=\"[^\"]*\"[^>]*>").find(html) ?: return ""
-        val tag = m.value
-        val src = Regex("(?is)\\bsrc\\s*=\\s*[\"']?([^\"'\\s>]+)").find(tag)
-            ?.groupValues?.get(1)?.trim().orEmpty()
-        if (src.isBlank()) return ""
-        return when {
-            src.startsWith("http") -> src
-            src.startsWith("//") -> "https:" + src
-            src.startsWith("/") -> BASE_FOR_IMG + src
-            else -> src
-        }
-    }
-
-    private const val BASE_FOR_IMG = "https://mooc1.chaoxing.com"
-
     private fun findStatus(plain: String): String {
         val m = Regex(
             "(未提交|未交|待提交|未完成|未开始|已完成|已提交|已批阅|已批复|已通过|已评分|已打分|已交|待批阅|待评分)",
