@@ -215,6 +215,25 @@ class HomeworkApi(private val session: HomeworkSession) {
         val raw = session.get(url, referer = "$BASE/mooc2/work/list")
         val err = HomeworkGuard.classify(raw.code, raw.body, raw.body.contains("question", true))
         if (err != HomeworkError.NONE) {
+            if (err == HomeworkError.CAPTCHA) {
+                val challenge = parseCaptcha(raw.body, url)
+                if (challenge == null) {
+                    saveBlockedPage(raw.body)
+                    HomeworkGuard.onFailure(HomeworkError.FORBIDDEN)
+                    throw HomeworkException(
+                        "超星拒绝了这次请求（作答页被挡，且页面里没有验证码）。",
+                        HomeworkError.FORBIDDEN,
+                        detail = "task len=${raw.body.length}",
+                    )
+                }
+                HomeworkGuard.onFailure(HomeworkError.CAPTCHA)
+                throw HomeworkException(
+                    messageFor(HomeworkError.CAPTCHA),
+                    HomeworkError.CAPTCHA,
+                    detail = "task len=${raw.body.length}",
+                    captcha = challenge,
+                )
+            }
             HomeworkGuard.onFailure(err)
             throw HomeworkException(messageFor(err), err, detail = "task code=${raw.code}")
         }

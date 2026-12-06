@@ -74,9 +74,24 @@ fun HomeworkDetailScreen(
     attachmentEvent: HomeworkUiState.AttachmentEvent? = null,
     onConsumeAttachment: () -> Unit = {},
     onRedo: () -> Unit = {},
+    onUploadFile: (String, ByteArray, String) -> Unit = { _, _, _ -> },
 ) {
     val ctx = LocalContext.current
     var pickFor by remember { mutableStateOf<String?>(null) }
+    var fileFor by remember { mutableStateOf<String?>(null) }
+    val filePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val qid = fileFor
+        if (uri != null && qid != null) {
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "attachment.bin"
+            val bytes = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            }.getOrNull()
+            if (bytes != null) onUploadFile(qid, bytes, name)
+        }
+        fileFor = null
+    }
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -114,6 +129,9 @@ fun HomeworkDetailScreen(
             subtitle = "已答 $answered/${detail.questions.size}",
             onBack = onBack,
         )
+
+        // 顶部状态卡：进行中 / 剩余 / 已答 / 满分（照口袋的作业详情头）
+        StatusCard(detail = detail, answered = answered)
 
         if (message != null) {
             Text(
@@ -203,6 +221,10 @@ fun HomeworkDetailScreen(
                         pickFor = q.questionId
                         picker.launch("image/*")
                     },
+                    onPickFile = {
+                        fileFor = q.questionId
+                        filePicker.launch("*/*")
+                    },
                 )
             }
             if (detail.questions.isEmpty() && detail.fallbackText.isNotBlank()) {
@@ -287,6 +309,100 @@ fun HomeworkDetailScreen(
 }
 
 @Composable
+private fun ToolButton(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        color = PocketColor.keyText,
+        fontSize = rpx(22).value.sp,
+        modifier = Modifier
+            .clip(RoundedCornerShape(rpx(10)))
+            .background(PocketColor.fill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = rpx(20), vertical = rpx(12)),
+    )
+}
+
+/** 作业详情顶部状态卡。 */
+@Composable
+private fun StatusCard(detail: HomeworkDetail, answered: Int) {
+    val stateText = when {
+        detail.readOnly -> "已提交"
+        detail.submitted -> "已提交"
+        detail.canSubmit -> "进行中"
+        else -> "只读"
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = rpx(24), vertical = rpx(12))
+            .clip(RoundedCornerShape(rpx(20)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.lineCard, RoundedCornerShape(rpx(20)))
+            .padding(rpx(24)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                detail.title,
+                color = PocketColor.ink,
+                fontSize = rpx(28).value.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stateText,
+                color = PocketColor.navDoneText,
+                fontSize = rpx(20).value.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(rpx(8)))
+                    .background(PocketColor.navDoneBg)
+                    .padding(horizontal = rpx(10), vertical = rpx(4)),
+            )
+        }
+        if (detail.deadlineText.isNotBlank()) {
+            Text(
+                detail.deadlineText,
+                color = PocketColor.warn,
+                fontSize = rpx(20).value.sp,
+                modifier = Modifier.padding(top = rpx(8)),
+            )
+        }
+        Spacer(Modifier.height(rpx(12)))
+        // 已答进度条
+        val total = detail.questions.size.coerceAtLeast(1)
+        val ratio = (answered.toFloat() / total).coerceIn(0f, 1f)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(rpx(10))
+                .clip(RoundedCornerShape(rpx(10)))
+                .background(Color(0xFFEEF1F6)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(ratio)
+                    .height(rpx(10))
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .background(PocketColor.blue),
+            )
+        }
+        Spacer(Modifier.height(rpx(8)))
+        Text(
+            buildString {
+                append(detail.courseName.ifBlank { "作业" })
+                append(" · 已答 $answered/${detail.questions.size}")
+                detail.questions.firstOrNull { it.score != null }?.let { _ ->
+                    val sum = detail.questions.sumOf { it.score ?: 0.0 }
+                    if (sum > 0) append(" · 满分 ${sum.toInt()}")
+                }
+            },
+            color = PocketColor.muted,
+            fontSize = rpx(21).value.sp,
+        )
+    }
+}
+
+@Composable
 private fun DetailNavBar(title: String, subtitle: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(PocketColor.white).statusBarsPadding()) {
         Row(
@@ -328,6 +444,7 @@ private fun QuestionCard(
     canUpload: Boolean,
     onChange: (String) -> Unit,
     onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
 ) {
     Column(
         Modifier
@@ -381,17 +498,14 @@ private fun QuestionCard(
         if (editable && canUpload &&
             (question.kind == QuestionKind.ESSAY || question.kind == QuestionKind.FILL)
         ) {
-            Text(
-                "上传图片",
-                color = PocketColor.keyText,
-                fontSize = rpx(22).value.sp,
-                modifier = Modifier
-                    .padding(top = rpx(16))
-                    .clip(RoundedCornerShape(rpx(10)))
-                    .background(PocketColor.fill)
-                    .clickable(onClick = onPickImage)
-                    .padding(horizontal = rpx(20), vertical = rpx(12)),
-            )
+            // 与口袋一致：两个动作并排，「上传图片」和「上传附件」
+            Row(
+                Modifier.padding(top = rpx(16)),
+                horizontalArrangement = Arrangement.spacedBy(rpx(14)),
+            ) {
+                ToolButton("上传图片", onPickImage)
+                ToolButton("上传附件", onPickFile)
+            }
         }
     }
 }

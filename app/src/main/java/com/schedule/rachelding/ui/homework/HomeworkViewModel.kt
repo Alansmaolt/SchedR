@@ -158,9 +158,12 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update {
-                    it.copy(
+                val he = e as? HomeworkException
+                _state.update { s ->
+                    s.copy(
                         detailLoading = false,
+                        // 作答页被 9010 挡住时，把挑战交回列表页 —— 那里有验证码区块
+                        captcha = he?.captcha ?: s.captcha,
                         message = e.message ?: "打开作业失败",
                         messageIsError = true,
                     )
@@ -252,6 +255,43 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                             message = result.message.ifBlank { "上传失败" },
                             messageIsError = true,
                         )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e.message ?: "上传失败", messageIsError = true) }
+            }
+        }
+    }
+
+    /** 上传附件（文件），拼成 <p class="attach"><a href=...>名字</a></p>。 */
+    fun uploadFile(questionId: String, bytes: ByteArray, fileName: String) {
+        val detail = _state.value.detail ?: return
+        if (!detail.upload.ready) {
+            _state.update {
+                it.copy(message = "页面没提供上传凭证，请重新打开这道作业", messageIsError = true)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(message = "上传中…", messageIsError = false) }
+            try {
+                val r = repo.uploadFile(detail.upload, bytes, fileName)
+                if (r.ok) {
+                    val safe = fileName.replace("<", "&lt;").replace(""", "&quot;")
+                    val html = "<p class=\"attach\"><a href=\"" + r.url + "\" type=\"" +
+                        (fileName.substringAfterLast('.', "file")) + "\">" + safe + "</a></p>"
+                    _state.update {
+                        it.copy(
+                            message = "附件已插入",
+                            messageIsError = false,
+                            attachmentEvent = HomeworkUiState.AttachmentEvent(questionId, html),
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(message = r.message.ifBlank { "上传失败" }, messageIsError = true)
                     }
                 }
             } catch (e: CancellationException) {

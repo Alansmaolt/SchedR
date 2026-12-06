@@ -62,6 +62,7 @@ class HomeworkActivity : ComponentActivity() {
                         attachmentEvent = state.attachmentEvent,
                         onConsumeAttachment = vm::consumeAttachment,
                         onRedo = vm::redo,
+                        onUploadFile = vm::uploadFile,
                     )
                 } else {
                     HomeworkScreen(

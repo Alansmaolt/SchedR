@@ -68,6 +68,8 @@ fun HomeworkScreen(
     val listState = rememberLazyListState()
     var highlightKey by remember { mutableStateOf<String?>(null) }
     var codeInput by remember { mutableStateOf("") }
+    // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）
+    var filter by remember { mutableStateOf(0) }
 
     LaunchedEffect(state.focusKey, state.items.size) {
         val key = state.focusKey ?: return@LaunchedEffect
@@ -140,6 +142,7 @@ fun HomeworkScreen(
                 ),
             ) {
                 item(key = "stats") { StatRow(state.snapshot.summary) }
+                item(key = "tabs") { FilterRow(filter) { filter = it } }
 
                 val nearest = state.snapshot.summary.nearestText()
                 if (nearest.isNotBlank()) {
@@ -150,7 +153,27 @@ fun HomeworkScreen(
                     item(key = "msg") { WarnCard(msg) }
                 }
 
-                val grouped = state.items.groupBy { it.courseName.ifBlank { "未分组" } }
+                val visible = state.items.filter { item ->
+                    when (filter) {
+                        1 -> !item.isDone && !item.isClosed &&
+                            item.leftMinutes in 0..(24 * 60)
+                        2 -> item.isDone
+                        3 -> item.isClosed && !item.isDone
+                        else -> true
+                    }
+                }
+                if (visible.isEmpty()) {
+                    item(key = "empty-filter") {
+                        Text(
+                            "这个筛选下没有作业",
+                            color = PocketColor.muted,
+                            fontSize = rpx(22).value.sp,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = rpx(40)),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                val grouped = visible.groupBy { it.courseName.ifBlank { "未分组" } }
                 grouped.forEach { (course, rows) ->
                     item(key = "head-$course") {
                         GroupHead(course = course, count = rows.size)
@@ -276,6 +299,31 @@ private fun NearCard(text: String, summary: HomeworkSummary) {
             color = Color.White.copy(alpha = 0.62f),
             fontSize = rpx(21).value.sp,
         )
+    }
+}
+
+/** 筛选 pill 行：全部 / 今天 / 已完成 / 已截止。 */
+@Composable
+private fun FilterRow(selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf("全部", "今天", "已完成", "已截止")
+    Row(
+        Modifier.fillMaxWidth().padding(top = rpx(16)),
+        horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val on = selected == i
+            Text(
+                label,
+                color = if (on) Color.White else PocketColor.sub,
+                fontSize = rpx(23).value.sp,
+                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(rpx(12)))
+                    .background(if (on) PocketColor.ink else PocketColor.fill)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = rpx(24), vertical = rpx(12)),
+            )
+        }
     }
 }
 

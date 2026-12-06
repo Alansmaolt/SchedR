@@ -121,7 +121,10 @@ object ClassAlarm {
         for (offset in 0..7) {
             val day = today.plusDays(offset.toLong())
             val dow = day.dayOfWeek.value          // 1=周一 … 7=周日
-            val w = week + (offset / 7)
+            // ★ 周次按「周一为界」推进：今天可能是周日，往后第 1 天就跨周了。
+            //   用 offset/7 会把跨周的日子仍算在本周，单双周判断全错
+            //   （12/9 属于第 15 周单周、金属材料有课，却被当成第 14 周没有课）。
+            val w = week + ((offset + today.dayOfWeek.value - 1) / 7)
 
             val dayCourses = courses.filter {
                 it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
@@ -241,7 +244,7 @@ object ClassAlarm {
         for (offset in 0 until days) {
             val day = today.plusDays(offset.toLong())
             val dow = day.dayOfWeek.value
-            val w = week + (offset / 7)
+            val w = week + ((offset + today.dayOfWeek.value - 1) / 7)
             val dayCourses = courses.filter {
                 it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
             }
@@ -592,7 +595,7 @@ object ClassAlarm {
             if (skippedDates.contains(day)) continue
             if (day.dayOfWeek in skippedDows) continue
             val dow = day.dayOfWeek.value
-            val w = week + (offset / 7)
+            val w = week + ((offset + now.toLocalDate().dayOfWeek.value - 1) / 7)
             val dayCourses = courses.filter {
                 it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
             }
