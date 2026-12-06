@@ -214,13 +214,22 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         detailLoading = false,
                         // 作答页被 9010 挡住时，把挑战交回列表页 —— 那里有验证码区块
                         captcha = he?.captcha ?: s.captcha,
-                        message = e.message ?: "打开作业失败",
+                        message = when {
+                            // 已截止的作业超星常常直接 403，不再开放作答页：说清楚，别让人以为是坏了
+                            item.isClosed && he?.kind == HomeworkError.FORBIDDEN ->
+                                "这份作业已截止，超星不再开放作答页（403）。"
+                            else -> e.message ?: "打开作业失败"
+                        },
                         messageIsError = true,
                         // ★ 之前这里没重置 bannerDismissed：用户关过一次横幅后，
                         //   后面每次打开失败都静默退回列表，看起来就是「闪一下退出来」。
                         bannerDismissed = false,
                         toast = "打开失败：" + (e.message ?: "未知错误").take(24),
-                        detailError = e.message ?: "打开作业失败",
+                        detailError = if (item.isClosed && he?.kind == HomeworkError.FORBIDDEN) {
+                            "这份作业已截止，超星不再开放作答页（403）。"
+                        } else {
+                            e.message ?: "打开作业失败"
+                        },
                     )
                 }
             }

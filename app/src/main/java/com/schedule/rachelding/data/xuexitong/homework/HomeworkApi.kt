@@ -268,7 +268,19 @@ class HomeworkApi(private val session: HomeworkSession) {
             "&ut=s" +
             "&enc=${HomeworkSession.encode(item.encTask)}"
 
-        val raw = session.get(url, referer = "$BASE/mooc2/work/list")
+        var raw = session.get(url, referer = "$BASE/mooc2/work/list")
+        if (raw.code == 403) {
+            // 403 有时只是 Referer 校验比列表页严：换成带课程参数的具体列表页再试一次。
+            // 只重试一次，避免连打触发风控冷却。
+            val retry = runCatching {
+                session.get(
+                    url,
+                    referer = "$BASE/mooc2/work/list?courseId=${item.courseId}" +
+                        "&classId=${item.classId}&cpi=${HomeworkSession.encode(cpi)}",
+                )
+            }.getOrNull()
+            if (retry != null && retry.code != 403) raw = retry
+        }
         val err = HomeworkGuard.classify(raw.code, raw.body, raw.body.contains("question", true))
         if (err != HomeworkError.NONE) {
             if (err == HomeworkError.CAPTCHA) {
