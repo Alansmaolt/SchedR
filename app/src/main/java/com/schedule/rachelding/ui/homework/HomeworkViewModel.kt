@@ -105,12 +105,15 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         refreshing = false,
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
+                        phase = phase,
+                        // 刚过完验证码却又被挡：说明是网络被标记，不是验证码错，
+                        // 这种时候再弹一次输入框只会让人重复输。
                         message = if (snapshot.captcha != null && justVerified) {
                             "验证码通过了，但超星仍然拦着这个网络。建议切到手机流量再试，" +
                                 "或者过十几分钟再刷新。"
-                        } else s.message,
-                        phase = phase,
-                        message = snapshot.message.takeIf { it.isNotBlank() },
+                        } else {
+                            snapshot.message.takeIf { it.isNotBlank() }
+                        },
                         messageIsError = snapshot.error != HomeworkError.NONE,
                     )
                 }
