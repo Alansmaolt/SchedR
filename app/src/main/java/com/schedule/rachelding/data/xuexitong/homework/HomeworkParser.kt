@@ -247,17 +247,22 @@ object HomeworkParser {
         val encWork = hidden.firstOrNull { it.first == "enc_work" }?.second
             ?: param(pageUrl, "enc").ifBlank { "" }
 
-        // 作业名在 <h2 class="mark_title">作业20261126</h2>，
-        // <title> 只是「作业详情」，拿它当标题会显示成「作业详情」
+        // ★ 两个标题分开取：
+        //   rawTitle  = <title>，用来判断「这是不是只读详情页」
+        //   title     = <h2 class="mark_title">，用于界面显示作业名
+        //   之前混成一个，改成 mark_title 后 "作业详情" 判不出来，只读页被当成可作答。
+        val rawTitle = Regex("(?is)<title[^>]*>(.*?)</title>").find(page)
+            ?.groupValues?.get(1)?.let { htmlToText(it) }
+            .orEmpty().removeSuffix("-学习通").trim()
+
         val title = Regex("(?is)<h2[^>]*class=\"[^\"]*mark_title[^\"]*\"[^>]*>(.*?)</h2>")
             .find(page)?.groupValues?.get(1)?.let { htmlToText(it) }?.takeIf { it.isNotBlank() }
-            ?: Regex("(?is)<title[^>]*>(.*?)</title>").find(page)
-                ?.groupValues?.get(1)?.let { htmlToText(it) }
-                .orEmpty().removeSuffix("-学习通").trim()
+            ?: rawTitle
 
         val hasForm = formAction.isNotBlank() || encWork.isNotBlank()
         val questions = parseQuestions(page)
-        val looksDetail = title.contains("作业详情") || title.contains("查看详情")
+        val looksDetail = rawTitle.contains("作业详情") || rawTitle.contains("查看详情") ||
+            page.contains("查看模式")
         // ★ 标题写着「作业详情」就是只读页 —— 之前只在「解析不出题目」时才当只读，
         //   于是已提交的作业照样显示「进行中」和提交按钮。
         val readOnly = looksDetail || !hasForm

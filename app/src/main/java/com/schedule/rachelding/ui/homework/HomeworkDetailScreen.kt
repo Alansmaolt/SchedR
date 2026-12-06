@@ -293,7 +293,14 @@ fun HomeworkDetailScreen(
             }
         }
 
+        // 提交栏滑入（口袋 CSS 的 barIn .26s）
+        var barIn by remember { mutableStateOf(false) }
+        LaunchedEffect(detail) { barIn = true }
         if (!detail.readOnly) {
+            AnimatedVisibility(
+                visible = barIn,
+                enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it },
+            ) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -333,6 +340,7 @@ fun HomeworkDetailScreen(
                         .clickable(enabled = !submitting) { confirmSubmit = true }
                         .padding(vertical = rpx(24)),
                 )
+            }
             }
         }
     }
@@ -769,12 +777,17 @@ private fun OptionList(
             } else {
                 selected == opt.key
             }
+            val optionBg by animateColorAsState(
+                targetValue = if (checked) PocketColor.optionSelectedBg else PocketColor.white,
+                animationSpec = tween(180),
+                label = "optBg",
+            )
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(bottom = rpx(12))
                     .clip(RoundedCornerShape(rpx(10)))
-                    .background(if (checked) PocketColor.optionSelectedBg else PocketColor.white)
+                    .background(optionBg)
                     .border(
                         rpx(2),
                         if (checked) PocketColor.ink else PocketColor.line,
