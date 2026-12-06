@@ -241,11 +241,12 @@ fun HomeworkScreen(
                 )
 
                 // 分组口径照口袋：本周内（今天 + 7 天内）／更晚／已截止／已交
+                // 「本周内」按两周内的临近作业算：13 天半的作业在小程序里也落在这一组
                 val weekGroup = byLeft(visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes in 1..(7 * 24 * 60)
+                    !it.isDone && !it.isClosed && it.leftMinutes in 1..(14 * 24 * 60)
                 })
                 val laterGroup = byLeft(visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes > 7 * 24 * 60
+                    !it.isDone && !it.isClosed && it.leftMinutes > 14 * 24 * 60
                 })
                 // 已截止的一律没有剩余时间，排序没有意义：保持接口原顺序（小程序也是这样）
                 val expiredGroup = visible.filter {
