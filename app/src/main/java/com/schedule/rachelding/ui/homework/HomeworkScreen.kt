@@ -178,7 +178,7 @@ fun HomeworkScreen(
                 state = listState,
                 modifier = Modifier.fillMaxSize().alpha(tabAlpha),
                 contentPadding = PaddingValues(
-                    start = rpx(24), end = rpx(24), top = rpx(16), bottom = rpx(48),
+                    start = rpx(16), end = rpx(16), top = rpx(16), bottom = rpx(48),
                 ),
             ) {
                 item(key = "account") {
@@ -247,9 +247,10 @@ fun HomeworkScreen(
                 val laterGroup = byLeft(visible.filter {
                     !it.isDone && !it.isClosed && it.leftMinutes > 7 * 24 * 60
                 })
-                val expiredGroup = byLeft(visible.filter {
+                // 已截止的一律没有剩余时间，排序没有意义：保持接口原顺序（小程序也是这样）
+                val expiredGroup = visible.filter {
                     !it.isDone && (it.isClosed || it.leftMinutes == 0)
-                })
+                }
                 val doneGroup = visible.filter { it.isDone }
 
                 if (visible.isEmpty()) {
@@ -738,7 +739,7 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
             .heightIn(min = rpx(140)),
     ) {
         Box(Modifier.width(rpx(6)).height(rpx(140)).background(barColor))
-        Row(Modifier.padding(rpx(24)).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(rpx(20)).weight(1f), verticalAlignment = Alignment.CenterVertically) {
             // 天数块 hw-days
             Column(
                 Modifier.width(rpx(90)),
@@ -772,26 +773,29 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(rpx(12)))
+                Spacer(Modifier.height(rpx(10)))
+                // 小程序卡片这一行是「课程名 · 剩余时间」，右侧单独一个状态文案
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val stateText = stateLabel(item)
                     Text(
-                        stateText,
+                        buildString {
+                            append(item.courseName.ifBlank { "未知课程" })
+                            if (item.leftText.isNotBlank()) {
+                                append(" · ").append(item.leftText)
+                            }
+                        },
+                        color = PocketColor.muted,
+                        fontSize = rpx(20).value.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(rpx(12)))
+                    Text(
+                        stateLabel(item),
                         color = stateColor(item),
                         fontSize = rpx(21).value.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    // 「去完成」只出现在顶部黑卡上，列表卡片保持干净
-                    if (item.leftText.isNotBlank()) {
-                        Spacer(Modifier.width(rpx(12)))
-                        Text(
-                            item.leftText,
-                            color = PocketColor.faint,
-                            fontSize = rpx(20).value.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
         }

@@ -54,7 +54,11 @@ class HomeworkActivity : ComponentActivity() {
 
                 val homeworkListState = rememberLazyListState()
                 val detail = state.detail
-                BackHandler(enabled = detail != null || state.detailLoading) { vm.closeDetail() }
+                // 从通知中心「长按直达」进来时栈里只有作答页：
+                // 返回（按键 / 侧滑）应该退出回通知中心，而不是落回作业列表
+                BackHandler(enabled = detail != null || state.detailLoading) {
+                    if (autoOpen) finish() else vm.closeDetail()
+                }
 
                 Box(Modifier.fillMaxSize()) {
                     // ① 列表常驻
@@ -95,7 +99,7 @@ class HomeworkActivity : ComponentActivity() {
                                     submitting = state.submitting,
                                     message = state.message,
                                     messageIsError = state.messageIsError,
-                                    onBack = { vm.closeDetail() },
+                                    onBack = { if (autoOpen) finish() else vm.closeDetail() },
                                     onSaveDraft = vm::saveDraft,
                                     onSubmit = vm::submitNow,
                                     onConsumeMessage = vm::consumeMessage,

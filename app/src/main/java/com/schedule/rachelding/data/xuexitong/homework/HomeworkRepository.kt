@@ -134,9 +134,8 @@ class HomeworkRepository(
         // ② 聚合页没拿到（被挡 / 结构变了）才退回按课程翻页
         if (aggregateOk || firstError == HomeworkError.NEED_LOGIN) {
             val snapshot = HomeworkSnapshot(
-                items = collected.sortedWith(
-                    compareBy({ it.isDone || it.isClosed }, { it.leftMinutes }, { it.name }),
-                ),
+                // 保持接口原始顺序（小程序也是这样）；分组内的排序交给界面
+                items = collected,
                 summary = summarize(collected),
                 error = firstError,
                 message = firstMessage,
@@ -195,9 +194,7 @@ class HomeworkRepository(
         }
 
         val snapshot = HomeworkSnapshot(
-            items = collected.sortedWith(
-                compareBy({ it.isDone || it.isClosed }, { it.leftMinutes }, { it.name }),
-            ),
+            items = collected,
             summary = summarize(collected),
             error = firstError,
             message = firstMessage,
