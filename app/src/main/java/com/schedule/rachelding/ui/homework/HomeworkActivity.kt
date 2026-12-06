@@ -50,6 +50,18 @@ class HomeworkActivity : ComponentActivity() {
                     vm.enter(focusKey, autoOpen)
                 }
 
+                // 打开作业失败时给一条 Toast：否则覆盖层一闪而过，
+                // 列表顶部的提示在视野外，用户只看到「点了没反应」。
+                val toastCtx = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.LaunchedEffect(state.message, state.messageIsError) {
+                    val msg = state.message
+                    if (state.messageIsError && !msg.isNullOrBlank()) {
+                        android.widget.Toast.makeText(
+                            toastCtx, msg, android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+
                 // 列表滚动位置由 Activity 持有，叠放结构下本来也不会丢，双保险
                 val homeworkListState = rememberLazyListState()
 
