@@ -242,6 +242,20 @@ class HomeworkApi(private val session: HomeworkSession) {
         runCatching { blockedPageWriter?.invoke(raw.body) }
 
         val detail = HomeworkParser.parseDetail(raw.body, url)
+
+        // ★ 超星被挡时会返回一个「提示页面」，正文就是
+        //   「【9010】操作异常，请输入图片中的验证码」。
+        //   之前它被当成作业解析，界面上出现一个叫「提示页面」、0 道题的假作业。
+        val blockedHint = Regex("【\\s*9010\\s*】|操作异常|请输入图片中的验证码")
+            .containsMatchIn(raw.body) && !detail.hasStructure
+        if (blockedHint) {
+            throw HomeworkException(
+                "超星把这次请求挡下来了（9010 操作异常），等几分钟再试。",
+                HomeworkError.FORBIDDEN,
+                detail = "len=${raw.body.length} 正文=「" +
+                    HomeworkParser.htmlToText(raw.body).take(120) + "」",
+            )
+        }
         if (!detail.hasStructure && raw.body.length < 3000) {
             throw HomeworkException(
                 "作答页内容太短，可能没有权限或链接失效。",

@@ -7,7 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schedule.rachelding.ui.theme.TimetableTheme
@@ -19,7 +28,9 @@ import com.schedule.rachelding.ui.theme.TimetableTheme
  *   · 入口有三处（顶部卡长按、常用应用、通知卡长按），Activity 一处打开、处处可用；
  *   · 不碰主框架的 tab 状态机，出问题的影响面小。
  *
- * 页面内部只有两级：列表 ↔ 作答，用 BackHandler 接管返回，不新增 Activity。
+ * 页面内部两级：列表 ↔ 作答。
+ *   ★ 列表**常驻**在组合树里，作答页是盖在它上面的一层不透明遮罩 ——
+ *     这样返回时列表的滚动位置、筛选条件原样保留，不会「跳回首页」。
  */
 class HomeworkActivity : ComponentActivity() {
 
@@ -39,40 +50,16 @@ class HomeworkActivity : ComponentActivity() {
                     vm.enter(focusKey, autoOpen)
                 }
 
-                // 列表滚动位置在 Activity 层持有：详情返回时保持原位
-                val homeworkListState =
-                    androidx.compose.foundation.lazy.rememberLazyListState()
+                // 列表滚动位置由 Activity 持有，叠放结构下本来也不会丢，双保险
+                val homeworkListState = rememberLazyListState()
 
                 val detail = state.detail
-                BackHandler(enabled = detail != null) { vm.closeDetail() }
+                BackHandler(enabled = detail != null || state.detailLoading) {
+                    vm.closeDetail()
+                }
 
-                if (detail == null && state.detailLoading) {
-                    // 打开作答页的加载态：骨架屏（带 shimmer）
-                    HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
-                } else if (detail != null) {
-                    HomeworkDetailScreen(
-                        detail = detail,
-                        submitting = state.submitting,
-                        message = state.message,
-                        messageIsError = state.messageIsError,
-                        onBack = { vm.closeDetail() },
-                        onSaveDraft = vm::saveDraft,
-                        onSubmit = vm::submitNow,
-                        onConsumeMessage = vm::consumeMessage,
-                        onUploadImage = vm::uploadImage,
-                        // 附件多半要登录态，交给内置 WebView（它自己带 cookie），
-                        // 系统浏览器打开只会看到「请先登录」。
-                        onOpenAttachment = { url ->
-                            com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
-                                .start(this, url)
-                        },
-                        attachmentEvent = state.attachmentEvent,
-                        onConsumeAttachment = vm::consumeAttachment,
-                        onRedo = vm::redo,
-                        onUploadFile = vm::uploadFile,
-                        imageLoader = { url -> vm.loadImage(url) },
-                    )
-                } else {
+                Box(Modifier.fillMaxSize()) {
+                    // ① 列表常驻
                     HomeworkScreen(
                         state = state,
                         onBack = { finish() },
@@ -86,6 +73,51 @@ class HomeworkActivity : ComponentActivity() {
                         onDismissCaptcha = vm::dismissCaptcha,
                         onDismissBanner = vm::dismissBanner,
                     )
+
+                    // ② 盖在上面的层级：加载骨架 或 作答页
+                    val overlay = when {
+                        detail == null && state.detailLoading -> true
+                        detail != null -> true
+                        else -> false
+                    }
+                    if (overlay) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFF7F8FA))
+                                // 吞掉点击，避免触摸穿透到下面的列表
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { },
+                        ) {
+                            if (detail == null) {
+                                HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
+                            } else {
+                                HomeworkDetailScreen(
+                                    detail = detail,
+                                    submitting = state.submitting,
+                                    message = state.message,
+                                    messageIsError = state.messageIsError,
+                                    onBack = { vm.closeDetail() },
+                                    onSaveDraft = vm::saveDraft,
+                                    onSubmit = vm::submitNow,
+                                    onConsumeMessage = vm::consumeMessage,
+                                    onUploadImage = vm::uploadImage,
+                                    // 附件多半要登录态，交给内置 WebView（它自己带 cookie）
+                                    onOpenAttachment = { url ->
+                                        com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
+                                            .start(this, url)
+                                    },
+                                    attachmentEvent = state.attachmentEvent,
+                                    onConsumeAttachment = vm::consumeAttachment,
+                                    onRedo = vm::redo,
+                                    onUploadFile = vm::uploadFile,
+                                    imageLoader = { url -> vm.loadImage(url) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -97,6 +129,7 @@ class HomeworkActivity : ComponentActivity() {
 
         /**
          * @param focusKey 要定位的作业 key（workId 或 taskrefId）；不传就停在顶部
+         * @param autoOpen 定位到之后直接打开它的作答页（通知卡长按用）
          */
         fun start(context: Context, focusKey: String? = null, autoOpen: Boolean = false) {
             val i = Intent(context, HomeworkActivity::class.java).apply {
