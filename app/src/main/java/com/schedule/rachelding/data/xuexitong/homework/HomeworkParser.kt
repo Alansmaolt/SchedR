@@ -255,7 +255,9 @@ object HomeworkParser {
         val hasForm = formAction.isNotBlank() || encWork.isNotBlank()
         val questions = parseQuestions(page)
         val looksDetail = title.contains("作业详情") || title.contains("查看详情")
-        val readOnly = !hasForm || (looksDetail && questions.isEmpty())
+        // ★ 标题写着「作业详情」就是只读页 —— 之前只在「解析不出题目」时才当只读，
+        //   于是已提交的作业照样显示「进行中」和提交按钮。
+        val readOnly = looksDetail || !hasForm
 
         return HomeworkDetail(
             pageUrl = pageUrl,

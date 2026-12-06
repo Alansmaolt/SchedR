@@ -238,6 +238,9 @@ class HomeworkApi(private val session: HomeworkSession) {
             throw HomeworkException(messageFor(err), err, detail = "task code=${raw.code}")
         }
 
+        // 存一份作答页，页面结构一改就能对照（写到 App 私有目录 detail_last.html）
+        runCatching { blockedPageWriter?.invoke(raw.body) }
+
         val detail = HomeworkParser.parseDetail(raw.body, url)
         if (!detail.hasStructure && raw.body.length < 3000) {
             throw HomeworkException(
