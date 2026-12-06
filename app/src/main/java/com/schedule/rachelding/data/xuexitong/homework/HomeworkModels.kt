@@ -111,6 +111,8 @@ data class HomeworkDetail(
     val randomOptions: Boolean = false,
     val questions: List<HomeworkQuestion> = emptyList(),
     val deadlineText: String = "",
+    /** 作业满分（页面里「满分: 100」）。 */
+    val fullScore: Double? = null,
     val submitted: Boolean = false,
     val readOnly: Boolean = false,
     /** 老师挂的附件，能下载但不在 App 内打开。 */

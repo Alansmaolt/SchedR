@@ -281,6 +281,8 @@ object HomeworkParser {
                 it.first == "randomOptions" && it.second.equals("true", true)
             },
             questions = questions,
+            fullScore = Regex("满分[：:]\\s*(\\d+(?:\\.\\d+)?)").find(page)
+                ?.groupValues?.get(1)?.toDoubleOrNull(),
             deadlineText = Regex("(?:截止时间|作业截止)[：:]?\\s*([^<\\n]{6,40})")
                 .find(htmlToText(page))?.groupValues?.get(1)?.trim().orEmpty(),
             submitted = hasForm && Regex("已提交|已交").containsMatchIn(
