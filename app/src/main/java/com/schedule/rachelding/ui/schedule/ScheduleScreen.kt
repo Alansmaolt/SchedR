@@ -108,7 +108,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.schedule.rachelding.ui.glass.GlassElevation
 import com.schedule.rachelding.ui.glass.liquidGlassSurface
-import com.schedule.rachelding.ui.GlassBarState
+import com.schedule.rachelding.ui.common.GlassBarState
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.GlassControlColor
@@ -425,7 +425,7 @@ fun ScheduleScreen(
                 // 长按整卡进作业页：点击仍是通知中心，长按是另一条路
                 onOpenHomework = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    HomeworkActivity.start(context)
+                    com.schedule.rachelding.ui.homework.HomeworkRequest.open()
                 },
             )
         }
@@ -574,8 +574,7 @@ fun ScheduleScreen(
                     .find(url)?.groupValues?.get(1).orEmpty()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 showNoticeCenter = false
-                HomeworkActivity.start(
-                    context = context,
+                com.schedule.rachelding.ui.homework.HomeworkRequest.open(
                     focusKey = workId.ifBlank { null },
                     autoOpen = true,
                 )

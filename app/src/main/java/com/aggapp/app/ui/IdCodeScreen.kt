@@ -109,55 +109,39 @@ fun IdCodeScreen(vm: MainViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
+    AggPage(
+        title = "身份码",
+        subtitle = "取件时出示 · 双击条码可放大",
+        action = {
+            IconButton(onClick = { vm.refreshAll(force = true) }) {
+                if (state.loading) {
+                    CircularProgressIndicator(
+                        Modifier.size(22.dp),
+                        strokeWidth = 2.5.dp,
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        "刷新",
+                        tint = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
+                    )
+                }
+            }
+        },
+    ) { pagePad ->
         PullToRefreshBox(
             isRefreshing = state.loading,
             onRefresh = { vm.refreshAll(force = true) },
-            modifier = Modifier.padding(pad).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = pagePad.calculateBottomPadding()),
             ) {
-                // ===== 简洁头部（surface 底 + 主色点缀，与底部导航栏同风格）=====
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "身份码",
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        IconButton(onClick = { vm.refreshAll(force = true) }) {
-                            if (state.loading) {
-                                CircularProgressIndicator(
-                                    Modifier.size(22.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    strokeWidth = 2.5.dp,
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Filled.Refresh, "刷新",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    // ===== 平台切换：浅灰轨道分段控件（选中白底浮起 + 平台色字/点）=====
+                // ===== 平台切换：分段控件（选中白底浮起）=====
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -195,8 +179,6 @@ fun IdCodeScreen(vm: MainViewModel) {
                             }
                         }
                     }
-                }
-
                 val code = state.codes[state.selected]
                 if (code == null) {
                     Card(

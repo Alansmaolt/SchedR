@@ -108,53 +108,34 @@ fun ExpressScreen(viewModel: ExpressViewModel = androidx.lifecycle.viewmodel.com
             smsPermAsked = true
             permLauncher.launch(android.Manifest.permission.READ_SMS)
         }
-    }
-
     // 点击页面空白处清除查询结果展示（结果单号已加入跟踪列表）
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    AggPage(
+        title = "快递",
+        subtitle = "包裹动态与取件码查询",
+        action = {
+            IconButton(
+                onClick = { viewModel.refresh(force = true) },
+                enabled = !ui.loading,
+            ) {
+                if (ui.loading) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        "刷新",
+                        tint = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
+                    )
+                }
+            }
+        },
+    ) { pagePad ->
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .clickable(interaction, indication = null) { viewModel.clearSearchResult() },
+            .clickable(interaction, indication = null) { viewModel.clearSearchResult() }
+            .padding(bottom = pagePad.calculateBottomPadding()),
     ) {
-        // ===== 简洁头部（surface 底，与身份码页/底部导航同风格）=====
-        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-            Row(
-                Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "快递",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "包裹动态与取件码查询",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                }
-                // 手动刷新（force=true 绕过 30s 自动刷新节流）
-                IconButton(onClick = { viewModel.refresh(force = true) }, enabled = !ui.loading) {
-                    if (ui.loading) {
-                        CircularProgressIndicator(
-                            Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            Icons.Filled.Refresh, "刷新",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
 
         Column(
             Modifier
@@ -428,6 +409,8 @@ fun ExpressScreen(viewModel: ExpressViewModel = androidx.lifecycle.viewmodel.com
                 toast = toast,
             )
         }
+    }
+    }
     }
 }
 
