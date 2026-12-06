@@ -26,33 +26,23 @@ object HomeworkGuard {
     private var streak = 0               // 连续失败次数
     private var lastFailAt = 0L
 
-    /** 当前是否处在冷却期；返回剩余毫秒，0 表示没冷却。 */
+    /**
+     * 冷却已停用。
+     *
+     * 这套 403/9010 冷却是从口袋微工具箱抄来的，它默认「超星随时在风控」，
+     * 于是每次被挡就把自己关一小时 —— 实际用起来是「明明能刷，App 自己不动了」。
+     * 现在一律返回 0：不拦自己的请求，超星给什么就显示什么。
+     */
     @Synchronized
-    fun remainingMs(now: Long = System.currentTimeMillis()): Long {
-        val until = maxOf(blockUntil, captchaUntil)
-        return if (until > now) until - now else 0L
-    }
+    fun remainingMs(now: Long = System.currentTimeMillis()): Long = 0L
 
     @Synchronized
     fun isCaptchaCooling(now: Long = System.currentTimeMillis()): Boolean =
         captchaUntil > now
 
-    /**
-     * 请求前检查。冷却中直接抛，调用方连网络都不用碰。
-     */
-    @Synchronized
+    /** 请求前不再做任何拦截。 */
     fun ensure(now: Long = System.currentTimeMillis()) {
-        val left = remainingMs(now)
-        if (left <= 0) return
-        val minutes = (left + 59_999) / 60_000
-        val kind = if (isCaptchaCooling(now)) HomeworkError.CAPTCHA else HomeworkError.COOLING
-        val hint = if (kind == HomeworkError.CAPTCHA) {
-            "超星要求输入图片验证码（9010），已暂停 $minutes 分钟。" +
-                "请用浏览器或学习通 App 打开一次作业页面完成验证，完成后再刷新。"
-        } else {
-            "超星刚刚拒绝了请求，已暂停 $minutes 分钟自动重试（可用下拉刷新立即重试）。"
-        }
-        throw HomeworkException(hint, kind, detail = "left=${left}ms")
+        // 故意留空：不因为「可能被风控」而拒绝发请求。
     }
 
     /**
@@ -68,17 +58,8 @@ object HomeworkGuard {
         if (code == 403 || text.contains("403 Forbidden") || text.contains("<title>403")) {
             return HomeworkError.FORBIDDEN
         }
-        // ★ 只有「页面里真的有验证码图」才算 CAPTCHA。
-        //   之前只要出现 9010 + 验证码/操作异常 就判定成验证码页，
-        //   但超星对「操作异常」也回 9010 编号，页面只有几 KB 且没有图，
-        //   误判后会把用户锁在 1 小时冷却里，还提示去浏览器过验证 —— 全错。
-        val hasCaptchaImage = Regex(
-            "<img[^>]+src=[\"'][^\"']*(code|captcha|verify|valid|yzm|imgcode)[^\"']*",
-            RegexOption.IGNORE_CASE,
-        ).containsMatchIn(text)
-        if ((text.contains("captchaCaptchaId") || hasCaptchaImage) && !looksLikeList) {
-            return HomeworkError.CAPTCHA
-        }
+        // 验证码识别已停用：不再解析 9010 / captchaCaptchaId，
+        // 页面被挡就按「拒绝访问」处理，交给用户自己决定刷新还是等。
         if (!looksLikeList) {
             if (text.contains("访问过于频繁") || text.contains("请求过于频繁") ||
                 text.contains("操作太频繁") || text.contains("系统繁忙") ||
@@ -101,22 +82,10 @@ object HomeworkGuard {
         streak = 0
     }
 
-    /** 一次请求失败后调用：按类型写冷却时间。 */
+    /** 失败不再累计任何计数，也不写冷却。 */
     @Synchronized
     fun onFailure(kind: HomeworkError, now: Long = System.currentTimeMillis()) {
-        when (kind) {
-            HomeworkError.CAPTCHA -> {
-                captchaUntil = now + COOL_CAPTCHA_MS
-                streak = 0
-            }
-            HomeworkError.FORBIDDEN, HomeworkError.FREQ -> {
-                // 短时间内第二次撞墙 → 升级成 10 分钟，别跟风控硬顶
-                streak = if (now - lastFailAt <= COOL_FORBIDDEN_MS) streak + 1 else 1
-                lastFailAt = now
-                blockUntil = now + if (streak >= MAX_STREAK) COOL_HARD_MS else COOL_FORBIDDEN_MS
-            }
-            else -> Unit
-        }
+        // 故意留空
     }
 
     /** 手动清空（重新登录后调用，会话换了一个人，旧计数没有意义）。 */
