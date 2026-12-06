@@ -176,7 +176,11 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val detail = repo.detail(item)
-                _state.update { it.copy(detailLoading = false, detail = detail) }
+                // 详情页里没有课程名，用列表项里的补上（状态卡要显示它）
+                val merged = detail.copy(
+                    courseName = detail.courseName.ifBlank { item.courseName },
+                )
+                _state.update { it.copy(detailLoading = false, detail = merged) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

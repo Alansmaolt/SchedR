@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -131,6 +132,8 @@ fun HomeworkDetailScreen(
         onConsumeAttachment()
     }
 
+    // 全屏看图：(图片列表, 起始索引)
+    var viewer by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     val questionListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var confirmSubmit by remember { mutableStateOf(false) }
@@ -138,8 +141,8 @@ fun HomeworkDetailScreen(
 
     Column(Modifier.fillMaxSize().background(PocketColor.bg).imePadding()) {
         DetailNavBar(
-            title = detail.title,
-            subtitle = "已答 $answered/${detail.questions.size}",
+            title = "作业详情",
+            subtitle = "",
             onBack = onBack,
         )
 
@@ -207,8 +210,9 @@ fun HomeworkDetailScreen(
                         fontSize = rpx(26).value.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    Spacer(Modifier.weight(1f))
                     Text(
-                        "  共 ${detail.questions.size} 道",
+                        "共 ${detail.questions.size} 道",
                         color = PocketColor.muted,
                         fontSize = rpx(21).value.sp,
                     )
@@ -231,6 +235,7 @@ fun HomeworkDetailScreen(
                     },
                     showMyAnswer = detail.readOnly,
                     imageLoader = imageLoader,
+                    onOpenImage = { list, idx -> viewer = list to idx },
                 )
             }
             if (detail.questions.isEmpty() && detail.fallbackText.isNotBlank()) {
@@ -280,16 +285,7 @@ fun HomeworkDetailScreen(
                     fontSize = rpx(21).value.sp,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    "重做",
-                    color = PocketColor.ink,
-                    fontSize = rpx(22).value.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(rpx(10)))
-                        .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(10)))
-                        .clickable(onClick = onRedo)
-                        .padding(horizontal = rpx(20), vertical = rpx(10)),
-                )
+
             }
         }
 
@@ -345,6 +341,15 @@ fun HomeworkDetailScreen(
         }
     }
 
+    viewer?.let { (list, idx) ->
+        HomeworkImageViewer(
+            images = list,
+            startIndex = idx,
+            loader = imageLoader,
+            onClose = { viewer = null },
+        )
+    }
+
     if (confirmSubmit) {
         AlertDialog(
             onDismissRequest = { confirmSubmit = false },
@@ -369,7 +374,11 @@ fun HomeworkDetailScreen(
 
 /** 答案图片：按 URL 拉字节再解码，失败就留占位。 */
 @Composable
-private fun AnswerImage(url: String, loader: suspend (String) -> ByteArray) {
+private fun AnswerImage(
+    url: String,
+    loader: suspend (String) -> ByteArray,
+    onClick: () -> Unit = {},
+) {
     var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
     LaunchedEffect(url) {
         if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
@@ -382,16 +391,19 @@ private fun AnswerImage(url: String, loader: suspend (String) -> ByteArray) {
     }
     Box(
         Modifier
-            .size(width = rpx(220), height = rpx(170))
+            // 按 3:4 比例留位（手写答案多是竖版），内容用 Fit 显示，不裁不拉伸
+            .width(rpx(300))
+            .aspectRatio(0.75f)
             .clip(RoundedCornerShape(rpx(12)))
-            .background(Color(0xFFEFEFEF)),
+            .background(Color(0xFFEFEFEF))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {
             Image(
                 bitmap = bmp,
                 contentDescription = "答案图片",
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -453,7 +465,7 @@ private fun AnswerSheet(
                 val on = answers[q.questionId].orEmpty().isNotBlank()
                 Text(
                     "${q.index}",
-                    color = if (on) Color.White else PocketColor.keyText,
+                    color = if (on) PocketColor.successText else PocketColor.keyText,
                     fontSize = rpx(21).value.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
@@ -461,21 +473,37 @@ private fun AnswerSheet(
                         .padding(end = rpx(10))
                         .size(width = rpx(56), height = rpx(56))
                         .clip(RoundedCornerShape(rpx(12)))
-                        .background(if (on) PocketColor.blue else PocketColor.white)
+                        .background(if (on) PocketColor.successSoft else PocketColor.white)
                         .border(
                             rpx(2),
-                            if (on) PocketColor.blue else PocketColor.line,
+                            if (on) PocketColor.successSoft else PocketColor.line,
                             RoundedCornerShape(rpx(12)),
                         )
                         .clickable { onJump(i) },
                 )
             }
             Spacer(Modifier.weight(1f))
-            Text(
-                "答题卡 $answered/${questions.size}",
-                color = PocketColor.muted,
-                fontSize = rpx(21).value.sp,
-            )
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(10)))
+                    .padding(horizontal = rpx(16), vertical = rpx(8)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "答题卡",
+                    color = PocketColor.ink,
+                    fontSize = rpx(21).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(rpx(8)))
+                Text(
+                    "$answered/${questions.size}",
+                    color = PocketColor.blue,
+                    fontSize = rpx(21).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }
@@ -535,7 +563,9 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
         Spacer(Modifier.height(rpx(12)))
         // 已答进度条
         val total = detail.questions.size.coerceAtLeast(1)
-        val ratio = (answered.toFloat() / total).coerceIn(0f, 1f)
+        // 已提交的作业进度条推满（口袋就是这样）
+        val ratio = if (detail.readOnly || detail.submitted) 1f
+        else (answered.toFloat() / total).coerceIn(0f, 1f)
         val animRatio by androidx.compose.animation.core.animateFloatAsState(
             targetValue = ratio,
             animationSpec = androidx.compose.animation.core.tween(600),
@@ -628,6 +658,7 @@ private fun QuestionCard(
     onPickFile: () -> Unit,
     showMyAnswer: Boolean = false,
     imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
+    onOpenImage: (List<String>, Int) -> Unit = { _, _ -> },
 ) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
@@ -650,22 +681,21 @@ private fun QuestionCard(
                 Spacer(Modifier.width(rpx(12)))
             }
             Text(
-                "${question.index}.",
+                "第 ${question.index} 题",
                 color = PocketColor.ink,
-                fontSize = rpx(25).value.sp,
+                fontSize = rpx(26).value.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.width(rpx(10)))
+            Spacer(Modifier.width(rpx(12)))
             Text(
-                question.typeLabel(),
+                buildString {
+                    append(question.typeLabel())
+                    question.score?.let { append(" · ${it.toInt()} 分") }
+                },
                 color = PocketColor.muted,
-                fontSize = rpx(20).value.sp,
+                fontSize = rpx(22).value.sp,
                 modifier = Modifier.padding(top = rpx(4)),
             )
-            Spacer(Modifier.weight(1f))
-            question.score?.let {
-                Text("${it.toInt()} 分", color = PocketColor.muted, fontSize = rpx(20).value.sp)
-            }
         }
 
         Spacer(Modifier.height(rpx(14)))
@@ -712,8 +742,12 @@ private fun QuestionCard(
                         Modifier.padding(top = rpx(12)),
                         horizontalArrangement = Arrangement.spacedBy(rpx(12)),
                     ) {
-                        question.myAnswerImages.forEach { url ->
-                            AnswerImage(url, imageLoader)
+                        question.myAnswerImages.forEachIndexed { i, url ->
+                            AnswerImage(
+                                url = url,
+                                loader = imageLoader,
+                                onClick = { onOpenImage(question.myAnswerImages, i) },
+                            )
                         }
                     }
                 }
