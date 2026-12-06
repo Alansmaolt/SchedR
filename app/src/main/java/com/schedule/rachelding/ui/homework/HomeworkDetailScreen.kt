@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -420,18 +421,222 @@ private fun AnswerImage(
     }
 }
 
+/**
+ * 简答作答区，照口袋 `homework-detail`：
+ *   提示条（上次答案 / 可直接在下方修改）→ 带边框的框
+ *   框内：文本输入 → 图片缩略（右上角 × 删）→ 分割线 → 工具条（上传图片 / 上传附件 / 还原 / 清空）
+ */
 @Composable
-private fun ToolButton(text: String, tint: Color = PocketColor.keyText, onClick: () -> Unit) {
-    Text(
-        text,
-        color = tint,
-        fontSize = rpx(22).value.sp,
-        modifier = Modifier
+private fun EssayAnswerBlock(
+    hasLastAnswer: Boolean,
+    plainValue: String,
+    images: List<String>,
+    editable: Boolean,
+    canUpload: Boolean,
+    imageLoader: suspend (String) -> ByteArray,
+    onChange: (String) -> Unit,
+    onRemoveImage: (String) -> Unit,
+    onOpenImage: (Int) -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onRestore: () -> Unit,
+    onClear: () -> Unit,
+) {
+    if (hasLastAnswer) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = rpx(12)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "⏱ 上次答案",
+                color = Color(0xFFB07A2A),
+                fontSize = rpx(21).value.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(rpx(8)))
+                    .background(Color(0xFFFDF3E2))
+                    .padding(horizontal = rpx(14), vertical = rpx(6)),
+            )
+            Spacer(Modifier.width(rpx(12)))
+            Text(
+                "可直接在下方修改",
+                color = PocketColor.faint,
+                fontSize = rpx(21).value.sp,
+            )
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(rpx(12)))
+            .background(PocketColor.white)
+            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(12))),
+    ) {
+        // 文本区：占位照口袋的「上次写的文字已带入，可直接编辑…」
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = rpx(180))
+                .padding(horizontal = rpx(22), vertical = rpx(18)),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            if (plainValue.isEmpty()) {
+                Text(
+                    if (hasLastAnswer) "上次写的文字已带入，可直接编辑…" else "作答内容",
+                    color = PocketColor.faint,
+                    fontSize = rpx(24).value.sp,
+                )
+            }
+            BasicTextField(
+                value = plainValue,
+                onValueChange = { if (editable) onChange(it) },
+                enabled = editable,
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    color = PocketColor.text,
+                    fontSize = rpx(24).value.sp,
+                    lineHeight = (rpx(24).value * 1.6f).sp,
+                ),
+                cursorBrush = SolidColor(PocketColor.blue),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        // 框内图片缩略：点开看大图，右上角 × 删掉这张
+        if (images.isNotEmpty()) {
+            Row(
+                Modifier.padding(start = rpx(22), end = rpx(22), bottom = rpx(16)),
+                horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+            ) {
+                images.forEachIndexed { i, url ->
+                    AnswerThumb(
+                        url = url,
+                        loader = imageLoader,
+                        onOpen = { onOpenImage(i) },
+                        onRemove = { onRemoveImage(url) },
+                        removable = editable,
+                    )
+                }
+            }
+        }
+
+        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
+        AnswerToolBar(
+            uploadEnabled = editable && canUpload,
+            onPickImage = onPickImage,
+            onPickFile = onPickFile,
+            onRestore = onRestore,
+            onClear = onClear,
+        )
+    }
+}
+
+/** 作答框底部工具条：四格等分，格间细竖线。 */
+@Composable
+private fun AnswerToolBar(
+    uploadEnabled: Boolean,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onRestore: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(rpx(88)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolCell("📷", "上传图片", PocketColor.blue, uploadEnabled, Modifier.weight(1f), onPickImage)
+        ToolDivider()
+        ToolCell("📎", "上传附件", PocketColor.warn, uploadEnabled, Modifier.weight(1f), onPickFile)
+        ToolDivider()
+        ToolCell("", "还原", PocketColor.muted, true, Modifier.weight(1f), onRestore)
+        ToolDivider()
+        ToolCell("", "清空", PocketColor.muted, true, Modifier.weight(1f), onClear)
+    }
+}
+
+@Composable
+private fun ToolCell(
+    icon: String,
+    label: String,
+    tint: Color,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier
+            .fillMaxHeight()
+            .clickable(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon.isNotBlank()) {
+            Text(icon, fontSize = rpx(22).value.sp)
+            Spacer(Modifier.width(rpx(6)))
+        }
+        Text(
+            label,
+            color = if (enabled) tint else PocketColor.faint,
+            fontSize = rpx(22).value.sp,
+        )
+    }
+}
+
+@Composable
+private fun ToolDivider() {
+    Box(Modifier.width(rpx(2)).height(rpx(40)).background(PocketColor.lineSoft))
+}
+
+/** 作答框里的缩略图：正方形小图 + 右上角 ×。 */
+@Composable
+private fun AnswerThumb(
+    url: String,
+    loader: suspend (String) -> ByteArray,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+    removable: Boolean,
+) {
+    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(url) {
+        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
+    }
+    val bmp = remember(bytes) {
+        bytes?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                .getOrNull()?.asImageBitmap()
+        }
+    }
+    Box(
+        Modifier
+            .size(rpx(120))
             .clip(RoundedCornerShape(rpx(10)))
-            .background(PocketColor.fill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = rpx(20), vertical = rpx(12)),
-    )
+            .background(Color(0xFFEFEFEF))
+            .clickable(onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = "答案图片",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text("图片", color = PocketColor.faint, fontSize = rpx(20).value.sp)
+        }
+        if (removable) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(rpx(38))
+                    .clip(CircleShape)
+                    .background(Color(0x99000000))
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("×", color = Color.White, fontSize = rpx(24).value.sp)
+            }
+        }
+    }
 }
 
 /**
@@ -754,7 +959,7 @@ private fun QuestionCard(
                     AnswerImage(
                         url = url,
                         loader = imageLoader,
-                        modifier = Modifier.width(rpx(420)),
+                        modifier = Modifier.width(rpx(230)),
                         onClick = { onOpenImage(question.stemImages, i) },
                     )
                 }
@@ -804,44 +1009,38 @@ private fun QuestionCard(
         }
 
         if (!showMyAnswer) {
-            // 草稿里已有的答案图片：单独一行缩略图展示，不塞进输入框
-            if (answerImgs.isNotEmpty()) {
-                Row(
-                    Modifier.padding(bottom = rpx(16)),
-                    horizontalArrangement = Arrangement.spacedBy(rpx(12)),
-                ) {
-                    answerImgs.forEachIndexed { i, url ->
-                        AnswerImage(
-                            url = url,
-                            loader = imageLoader,
-                            onClick = { onOpenImage(answerImgs, i) },
-                        )
-                    }
-                }
-            }
             when (question.kind) {
                 QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
                     OptionList(question, value, editable, onChange)
-                QuestionKind.FILL -> FillArea(question, value, editable, onChange)
-                // 简答：只编辑文本，图片标签在 rebuild 里原样拼回，提交内容不丢
-                else -> EssayArea(
-                    value = plainValue,
+                QuestionKind.FILL -> Column {
+                    FillArea(question, value, editable, onChange)
+                    if (editable) {
+                        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
+                        AnswerToolBar(
+                            uploadEnabled = canUpload,
+                            onPickImage = onPickImage,
+                            onPickFile = onPickFile,
+                            onRestore = { onChange(question.existingAnswer) },
+                            onClear = { onChange("") },
+                        )
+                    }
+                }
+                // 简答：照口袋的作答区 —— 提示条 + 带边框的框（文本 / 图片 / 工具条）
+                else -> EssayAnswerBlock(
+                    hasLastAnswer = question.existingAnswer.isNotBlank(),
+                    plainValue = plainValue,
+                    images = answerImgs,
                     editable = editable,
+                    canUpload = canUpload,
+                    imageLoader = imageLoader,
                     onChange = { onChange(HomeworkAnswerHtml.rebuild(value, it)) },
+                    onRemoveImage = { url -> onChange(HomeworkAnswerHtml.removeImage(value, url)) },
+                    onOpenImage = { i -> onOpenImage(answerImgs, i) },
+                    onPickImage = onPickImage,
+                    onPickFile = onPickFile,
+                    onRestore = { onChange(question.existingAnswer) },
+                    onClear = { onChange("") },
                 )
-            }
-        }
-
-        if (editable && canUpload &&
-            (question.kind == QuestionKind.ESSAY || question.kind == QuestionKind.FILL)
-        ) {
-            // 与口袋一致：两个动作并排，「上传图片」和「上传附件」
-            Row(
-                Modifier.padding(top = rpx(16)),
-                horizontalArrangement = Arrangement.spacedBy(rpx(14)),
-            ) {
-                ToolButton("📷  上传图片", PocketColor.blue, onPickImage)
-                ToolButton("📎  上传附件", PocketColor.warn, onPickFile)
             }
         }
     }
@@ -988,18 +1187,6 @@ private fun FillArea(
             }
         }
     }
-}
-
-@Composable
-private fun EssayArea(value: String, editable: Boolean, onChange: (String) -> Unit) {
-    InputBox(
-        value = value,
-        placeholder = "作答内容",
-        singleLine = false,
-        editable = editable,
-        modifier = Modifier.fillMaxWidth(),
-        onChange = onChange,
-    )
 }
 
 @Composable

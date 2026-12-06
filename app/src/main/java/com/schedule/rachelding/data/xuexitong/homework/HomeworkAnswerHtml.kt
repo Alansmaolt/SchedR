@@ -48,6 +48,27 @@ object HomeworkAnswerHtml {
     }
 
     /**
+     * 删掉答案里某一张图（作答框缩略图右上角的 ×）。
+     *
+     * 只删匹配的那个 `<img>`，顺带清掉留下的空 `<p></p>`，
+     * 免得提交一串空段落上去。
+     */
+    fun removeImage(raw: String, url: String): String {
+        val tags = imageTags(raw)
+        if (tags.isEmpty()) return raw
+        var out = raw
+        tags.forEach { tag ->
+            val src = Regex("(?is)\\bsrc\\s*=\\s*[\"']?([^\"'\\s>]+)").find(tag)
+                ?.groupValues?.get(1)?.trim()
+            if (src == url) out = out.replace(tag, "")
+        }
+        out = out.replace(Regex("(?is)<p[^>]*>\\s*</p>"), "")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
+        return out
+    }
+
+    /**
      * 编辑文本后，把图片标签拼回去。
      *
      * 没有图片时原样返回纯文本（提交层会自己套 `<p>`）；
