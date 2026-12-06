@@ -4,7 +4,8 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -52,7 +53,11 @@ fun HomeworkImageViewer(
     if (images.isEmpty()) return
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            // 黑底要延伸到状态栏（否则上面留一条灰）
+            decorFitsSystemWindows = false,
+        ),
     ) {
         val pager = rememberPagerState(
             initialPage = startIndex.coerceIn(0, images.size - 1),
@@ -84,22 +89,7 @@ fun HomeworkImageViewer(
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
 
-            // 关闭
-            Text(
-                "✕",
-                color = Color.White,
-                fontSize = 16.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 8.dp, end = 12.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .clickable(onClick = onClose)
-                    .padding(top = 6.dp),
-            )
+            // 右上角不再放叉：返回键或点击空白关闭（onDismissRequest）
         }
     }
 }
@@ -127,16 +117,18 @@ private fun ZoomablePage(
 
     LaunchedEffect(scale) { onZoomChanged(scale > 1.02f) }
 
+    // ★ 用 transformable 并在 1 倍时禁用平移（canPan = false），
+    //   这样单指左右滑会交给外层 Pager 翻页；
+    //   之前用 detectTransformGestures 会吃掉所有拖动，翻页失效。
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        val next = (scale * zoomChange).coerceIn(1f, 5f)
+        scale = next
+        offset = if (next <= 1.02f) Offset.Zero else offset + panChange
+    }
     Box(
         Modifier
             .fillMaxSize()
-            .pointerInput(url) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val next = (scale * zoom).coerceIn(1f, 5f)
-                    scale = next
-                    offset = if (next <= 1.02f) Offset.Zero else offset + pan
-                }
-            },
+            .transformable(state = transformState, canPan = { scale > 1.02f }),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) {

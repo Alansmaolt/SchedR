@@ -137,7 +137,7 @@ fun HomeworkDetailScreen(
     val questionListState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var confirmSubmit by remember { mutableStateOf(false) }
-    val answered = answers.count { it.value.isNotBlank() }
+    val answered = detail.questions.count { q -> q.answeredBy(answers[q.questionId].orEmpty()) }
 
     Column(Modifier.fillMaxSize().background(PocketColor.bg).imePadding()) {
         DetailNavBar(
@@ -377,6 +377,7 @@ fun HomeworkDetailScreen(
 private fun AnswerImage(
     url: String,
     loader: suspend (String) -> ByteArray,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
@@ -390,9 +391,9 @@ private fun AnswerImage(
         }
     }
     Box(
-        Modifier
-            // 按 3:4 比例留位（手写答案多是竖版），内容用 Fit 显示，不裁不拉伸
-            .width(rpx(300))
+        modifier
+            // 缩略图固定小尺寸（约 96dp 宽），统一 3:4，内容裁切填满 —— 比例一致才对得齐
+            .width(rpx(200))
             .aspectRatio(0.75f)
             .clip(RoundedCornerShape(rpx(12)))
             .background(Color(0xFFEFEFEF))
@@ -403,7 +404,7 @@ private fun AnswerImage(
             Image(
                 bitmap = bmp,
                 contentDescription = "答案图片",
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -425,6 +426,15 @@ private fun ToolButton(text: String, tint: Color = PocketColor.keyText, onClick:
             .padding(horizontal = rpx(20), vertical = rpx(12)),
     )
 }
+
+/**
+ * 是否已答：有文字**或**有图片都算。
+ *
+ * 只提交作业的答案常常只有手写照片、没有文字，
+ * 只看文字会全部显示成 0/N，进度条、答题卡、绿框就全灭了。
+ */
+private fun HomeworkQuestion.answeredBy(value: String): Boolean =
+    value.isNotBlank() || myAnswerImages.isNotEmpty()
 
 /** 把「2026-12-08 07:48」这类截止文字换算成「xx 小时 xx 分钟」；失败返回空串。 */
 private fun remainText(deadline: String): String {
@@ -453,7 +463,7 @@ private fun AnswerSheet(
     answers: Map<String, String>,
     onJump: (Int) -> Unit,
 ) {
-    val answered = questions.count { answers[it.questionId].orEmpty().isNotBlank() }
+    val answered = questions.count { q -> q.answeredBy(answers[q.questionId].orEmpty()) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -462,7 +472,7 @@ private fun AnswerSheet(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             questions.forEachIndexed { i, q ->
-                val on = answers[q.questionId].orEmpty().isNotBlank()
+                val on = q.answeredBy(answers[q.questionId].orEmpty())
                 Text(
                     "${q.index}",
                     color = if (on) PocketColor.successText else PocketColor.keyText,
@@ -630,7 +640,8 @@ private fun DetailNavBar(title: String, subtitle: String, onBack: () -> Unit) {
                     .height(rpx(88))
                     .clickable(onClick = onBack),
             )
-            Column(Modifier.weight(1f)) {
+            // 标题居中（左侧返回、右侧留等宽占位，保证视觉中线不偏）
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Text(
                     title,
                     color = PocketColor.ink,
@@ -638,9 +649,8 @@ private fun DetailNavBar(title: String, subtitle: String, onBack: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
-                Text(subtitle, color = PocketColor.muted, fontSize = rpx(21).value.sp)
             }
-            Spacer(Modifier.width(rpx(16)))
+            Spacer(Modifier.width(rpx(88)))
         }
         Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
     }
