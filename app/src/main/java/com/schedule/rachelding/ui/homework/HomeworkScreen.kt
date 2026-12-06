@@ -75,8 +75,9 @@ fun HomeworkScreen(
     onSubmitCaptcha: (String) -> Unit = {},
     onDismissCaptcha: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
+    /** 列表滚动状态由调用方持有：从详情返回时不会跳回首页。 */
+    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
-    val listState = rememberLazyListState()
     var highlightKey by remember { mutableStateOf<String?>(null) }
     var codeInput by remember { mutableStateOf("") }
     // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）

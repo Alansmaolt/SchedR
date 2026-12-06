@@ -5,6 +5,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
@@ -53,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
 import kotlinx.coroutines.launch
@@ -976,5 +982,118 @@ private fun InputBox(
             cursorBrush = SolidColor(PocketColor.blue),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+/** 扫光效果：与列表骨架同一套。 */
+private fun Modifier.shimmerSweep(shift: Float): Modifier = drawWithContent {
+    drawContent()
+    val w = size.width
+    drawRect(
+        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to Color(0x14000000),
+            1f to Color.Transparent,
+            startX = w * (shift - 0.3f),
+            endX = w * (shift + 0.3f),
+        ),
+    )
+}
+
+/**
+ * 作答页加载骨架（带扫光）。
+ *
+ * 照口袋的加载态：一张状态卡 + 两块题目卡，都是灰条占位，
+ * 这样点开作业的瞬间不会白屏，视觉上也不会「跳一下」。
+ */
+@Composable
+fun HomeworkDetailSkeleton(onBack: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "detailSkeleton")
+    val shift by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "detailShimmer",
+    )
+    // 注意：局部函数里不能调 @Composable 的 rpx()，尺寸由调用处算好传进来，
+    // 圆角用固定 8dp。
+    fun bar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp): Modifier =
+        Modifier
+            .width(width)
+            .height(height)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFEEF0F3))
+            .shimmerSweep(shift)
+
+    Column(Modifier.fillMaxSize().background(PocketColor.bg)) {
+        DetailNavBar(title = "作业详情", subtitle = "", onBack = onBack)
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = rpx(24), vertical = rpx(12))
+                .clip(RoundedCornerShape(rpx(20)))
+                .background(PocketColor.white)
+                .padding(rpx(24)),
+        ) {
+            Box(bar(rpx(260), rpx(34)))
+            Spacer(Modifier.height(rpx(16)))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(rpx(10))
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .background(Color(0xFFEEF1F6))
+                    .shimmerSweep(shift),
+            )
+            Spacer(Modifier.height(rpx(12)))
+            Box(bar(rpx(180), rpx(24)))
+        }
+
+        repeat(2) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = rpx(24), vertical = rpx(10))
+                    .clip(RoundedCornerShape(rpx(20)))
+                    .background(PocketColor.white)
+                    .padding(rpx(28)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(bar(rpx(120), rpx(26)))
+                    Spacer(Modifier.width(rpx(12)))
+                    Box(bar(rpx(160), rpx(22)))
+                }
+                Spacer(Modifier.height(rpx(16)))
+                Box(bar(rpx(440), rpx(24)))
+                Spacer(Modifier.height(rpx(10)))
+                Box(bar(rpx(320), rpx(24)))
+                Spacer(Modifier.height(rpx(20)))
+                repeat(4) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = rpx(12))
+                            .clip(RoundedCornerShape(rpx(10)))
+                            .background(Color(0xFFFCFCFD))
+                            .padding(horizontal = rpx(20), vertical = rpx(18)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(rpx(32))
+                                .clip(CircleShape)
+                                .background(Color(0xFFEEF0F3))
+                                .shimmerSweep(shift),
+                        )
+                        Spacer(Modifier.width(rpx(14)))
+                        Box(bar(rpx(360), rpx(24)))
+                    }
+                }
+            }
+        }
     }
 }

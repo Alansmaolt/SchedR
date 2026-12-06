@@ -39,10 +39,17 @@ class HomeworkActivity : ComponentActivity() {
                     vm.enter(focusKey, autoOpen)
                 }
 
+                // 列表滚动位置在 Activity 层持有：详情返回时保持原位
+                val homeworkListState =
+                    androidx.compose.foundation.lazy.rememberLazyListState()
+
                 val detail = state.detail
                 BackHandler(enabled = detail != null) { vm.closeDetail() }
 
-                if (detail != null) {
+                if (detail == null && state.detailLoading) {
+                    // 打开作答页的加载态：骨架屏（带 shimmer）
+                    HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
+                } else if (detail != null) {
                     HomeworkDetailScreen(
                         detail = detail,
                         submitting = state.submitting,
@@ -72,6 +79,7 @@ class HomeworkActivity : ComponentActivity() {
                         onRefresh = { vm.refresh(force = true) },
                         onOpenItem = vm::openDetail,
                         onConsumeFocus = vm::consumeFocus,
+                        listState = homeworkListState,
                         onClearCooling = vm::clearCoolingAndRefresh,
                         onLoadCaptcha = vm::loadCaptcha,
                         onSubmitCaptcha = vm::submitCaptcha,

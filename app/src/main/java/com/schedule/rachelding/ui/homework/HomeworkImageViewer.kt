@@ -65,6 +65,17 @@ fun HomeworkImageViewer(
         )
         var zoomed by remember { mutableStateOf(false) }
 
+        // 黑底上把状态栏图标反白，否则时间/电量看不清
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val dialogWindow = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            val window = dialogWindow ?: (view.context as? android.app.Activity)?.window
+            if (window != null) {
+                androidx.core.view.WindowCompat.getInsetsController(window, view)
+                    .isAppearanceLightStatusBars = false
+            }
+        }
+
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pager,
