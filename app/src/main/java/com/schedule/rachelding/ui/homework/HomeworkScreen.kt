@@ -384,7 +384,7 @@ fun HomeworkScreen(
                                             )
                                         }
                                         item(key = "done-collapsible") {
-                                            AnimatedVisibility(
+                                            androidx.compose.animation.AnimatedVisibility(
                                                 visible = showDone,
                                                 enter = expandVertically(
                                                     CdsMotion.sheet<androidx.compose.ui.unit.IntSize>().orInstant(),

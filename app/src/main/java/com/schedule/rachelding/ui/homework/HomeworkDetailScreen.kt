@@ -264,9 +264,10 @@ fun HomeworkDetailScreen(
                             .clip(attShape)
                             .background(HwColor.card)
                             .border(0.5.dp, HwColor.hairline, attShape)
-                            .emilTap(enabled = att.href.isNotBlank()) {
-                                if (att.href.isNotBlank()) onOpenAttachment(att.href)
-                            }
+                            .emilTap(
+                                enabled = att.href.isNotBlank(),
+                                onTap = { if (att.href.isNotBlank()) onOpenAttachment(att.href) },
+                            )
                             .padding(horizontal = CdsSpace.md, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1397,20 +1398,26 @@ private fun OptionList(
                     .clip(rowShape)
                     .background(optionBg)
                     .border(if (checked) 1.dp else 0.5.dp, optionBorder, rowShape)
-                    .emilTap(enabled = editable) {
-                        if (!editable) return@emilTap
-                        if (question.kind == QuestionKind.MULTI) {
-                            val letter = opt.key.firstOrNull() ?: return@emilTap
-                            val merged = if (checked) {
-                                selected.filterNot { it == letter }
-                            } else {
-                                selected + letter
+                    .emilTap(
+                        enabled = editable,
+                        onTap = {
+                            if (editable) {
+                                if (question.kind == QuestionKind.MULTI) {
+                                    val letter = opt.key.firstOrNull()
+                                    if (letter != null) {
+                                        val merged = if (checked) {
+                                            selected.filterNot { it == letter }
+                                        } else {
+                                            selected + letter
+                                        }
+                                        onChange(merged.toSet().sorted().joinToString(""))
+                                    }
+                                } else {
+                                    onChange(opt.key)
+                                }
                             }
-                            onChange(merged.toSet().sorted().joinToString(""))
-                        } else {
-                            onChange(opt.key)
-                        }
-                    }
+                        },
+                    )
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
