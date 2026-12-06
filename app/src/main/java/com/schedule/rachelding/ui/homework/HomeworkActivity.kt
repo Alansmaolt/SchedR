@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schedule.rachelding.ui.theme.TimetableTheme
@@ -28,13 +32,9 @@ import com.schedule.rachelding.ui.theme.TimetableTheme
 /**
  * 作业页的原生承载。
  *
- * 用 Activity 而不是塞进 MainScaffold 的页面栈，理由：
- *   · 入口有三处（顶部卡长按、常用应用、通知卡长按），Activity 一处打开、处处可用；
- *   · 不碰主框架的 tab 状态机，出问题的影响面小。
- *
  * 页面内部两级：列表 ↔ 作答。
- *   ★ 列表**常驻**在组合树里，作答页是盖在它上面的一层不透明遮罩 ——
- *     这样返回时列表的滚动位置、筛选条件原样保留，不会「跳回首页」。
+ *   · 列表**常驻**在组合树里，作答页/骨架是盖在上面的不透明层 —— 返回不跳位；
+ *   · 验证码是独立弹窗，不占整页，错误直接显示在按钮下面。
  */
 class HomeworkActivity : ComponentActivity() {
 
@@ -50,19 +50,11 @@ class HomeworkActivity : ComponentActivity() {
                 val vm: HomeworkViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
 
-                androidx.compose.runtime.LaunchedEffect(Unit) {
-                    vm.enter(focusKey, autoOpen)
-                }
+                LaunchedEffect(Unit) { vm.enter(focusKey, autoOpen) }
 
-                }
-
-                // 列表滚动位置由 Activity 持有，叠放结构下本来也不会丢，双保险
                 val homeworkListState = rememberLazyListState()
-
                 val detail = state.detail
-                BackHandler(enabled = detail != null || state.detailLoading) {
-                    vm.closeDetail()
-                }
+                BackHandler(enabled = detail != null || state.detailLoading) { vm.closeDetail() }
 
                 Box(Modifier.fillMaxSize()) {
                     // ① 列表常驻
@@ -81,11 +73,7 @@ class HomeworkActivity : ComponentActivity() {
                     )
 
                     // ② 盖在上面的层级：加载骨架 或 作答页
-                    val overlay = when {
-                        detail == null && state.detailLoading -> true
-                        detail != null -> true
-                        else -> false
-                    }
+                    val overlay = detail != null || (detail == null && state.detailLoading)
                     if (overlay) {
                         Box(
                             Modifier
@@ -110,11 +98,10 @@ class HomeworkActivity : ComponentActivity() {
                                     onSubmit = vm::submitNow,
                                     onConsumeMessage = vm::consumeMessage,
                                     onUploadImage = vm::uploadImage,
-                                    // 附件多半要登录态，交给内置 WebView（它自己带 cookie）
+                                    // 附件多半要登录态，交给内置 WebView
                                     onOpenAttachment = { url ->
-                                        // 在 Box 作用域里 this 是 BoxScope，要显式指向 Activity
                                         com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
-                                            .start(this@HomeworkActivity, url)
+                                            .start(this, url)
                                     },
                                     attachmentEvent = state.attachmentEvent,
                                     onConsumeAttachment = vm::consumeAttachment,
@@ -127,18 +114,11 @@ class HomeworkActivity : ComponentActivity() {
                     }
                 }
 
-                // 验证码改成弹窗：不占整页，错误直接显示在按钮下面（不用 Toast）
+                // ③ 验证码弹窗
                 if (state.captcha != null && !state.captchaDismissed) {
-                    var captchaInput by androidx.compose.runtime.remember {
-                        androidx.compose.runtime.mutableStateOf("")
-                    }
-                    androidx.compose.ui.window.Dialog(
-                        onDismissRequest = { vm.dismissCaptcha() },
-                    ) {
-                        androidx.compose.material3.Surface(
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                            color = Color.White,
-                        ) {
+                    var captchaInput by remember { mutableStateOf("") }
+                    Dialog(onDismissRequest = { vm.dismissCaptcha() }) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
                             Box(Modifier.padding(16.dp)) {
                                 CaptchaBlock(
                                     image = state.captchaImage,
