@@ -72,6 +72,8 @@ class TimetableApp : Application() {
         private set
 
     override fun onCreate() {
+        // 快递模块（码上取）的日志下沉 + 依赖容器
+        com.aggapp.app.MsqBootstrap.install(this)
         super.onCreate()
         container = AppContainer(this)
         // 隐藏开关（开发者模式）要先读出来，界面才知道要不要显示「回家」

@@ -235,14 +235,7 @@ class HomeworkRepository(
                     api.credential(item.courseId, item.classId, cpi)
                 }.getOrNull() ?: throw first
                 val hit = runCatching {
-                    val list = api.list(cred)
-                    // 聚合页给的 workId 有时是空的或和课程列表对不上：
-                    // 先按 workId 精确找，找不到再按同课同名找，别直接放弃。
-                    list.firstOrNull {
-                        it.workId.isNotBlank() && it.workId == item.workId && it.encTask.isNotBlank()
-                    } ?: list.firstOrNull {
-                        it.encTask.isNotBlank() && it.name.trim() == item.name.trim()
-                    }
+                    api.list(cred).firstOrNull { it.workId == item.workId && it.encTask.isNotBlank() }
                 }.getOrNull() ?: throw first
                 api.detail(
                     item.copy(

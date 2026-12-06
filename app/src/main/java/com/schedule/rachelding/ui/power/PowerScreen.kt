@@ -565,7 +565,7 @@ fun PowerScreen(onBack: () -> Unit) {
 
     // 重新配置：先问清是照明还是空调，两个是完全不同的系统
     if (askRebind) {
-        com.schedule.rachelding.ui.common.AppAlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = { askRebind = false },
             title = { Text("重新配置") },
             text = { Text("要重新配置哪一项？", fontSize = CdsType.body, color = InkMid) },

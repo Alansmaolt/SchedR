@@ -53,10 +53,6 @@ data class HomeworkUiState(
     val detailLeftText: String = "",
     /** 一次性浮层提示（照小程序 wx.showToast），2 秒后自动消失。 */
     val toast: String? = null,
-    /** 打开详情失败的原因；非空时弹窗提示，避免静默退回列表 */
-    val detailError: String? = null,
-    /** 这次失败是不是「作业已截止、超星不再开放作答页」——弹窗按它换标题、图标和按钮 */
-    val detailErrorClosed: Boolean = false,
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -76,8 +72,6 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 标记「定位到之后直接进作答页」，用于通知卡长按直达。 */
     private var autoOpenKey: String? = null
-    /** 最后一次点开的作业：详情打开失败时弹窗里的「重试」用 */
-    private var lastOpenItem: HomeworkItem? = null
 
     /** 刚刚通过过一次验证码；若刷新后又被挡，说明网络仍被标记。 */
     private var justVerified = false
@@ -190,15 +184,8 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     /** 打开作答页。 */
     fun openDetail(item: HomeworkItem) {
         if (_state.value.detailLoading) return
-        lastOpenItem = item
         _state.update {
-            it.copy(
-                detailLoading = true,
-                message = null,
-                detailLeftText = item.leftText,
-                detailError = null,
-                detailErrorClosed = false,
-            )
+            it.copy(detailLoading = true, message = null, detailLeftText = item.leftText)
         }
         viewModelScope.launch {
             try {
@@ -212,48 +199,20 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 val he = e as? HomeworkException
-                // 已截止的作业超星常常直接 403，不再开放作答页：说人话，别让人以为是 App 坏了
-                val closedByForbid = item.isClosed && he?.kind == HomeworkError.FORBIDDEN
                 _state.update { s ->
                     s.copy(
                         detailLoading = false,
                         // 作答页被 9010 挡住时，把挑战交回列表页 —— 那里有验证码区块
                         captcha = he?.captcha ?: s.captcha,
-                        message = if (closedByForbid) {
-                            "这份作业已截止，超星不再开放作答页。"
-                        } else {
-                            e.message ?: "打开作业失败"
-                        },
+                        message = e.message ?: "打开作业失败",
                         messageIsError = true,
-                        // ★ 之前这里没重置 bannerDismissed：用户关过一次横幅后，
-                        //   后面每次打开失败都静默退回列表，看起来就是「闪一下退出来」。
-                        bannerDismissed = false,
-                        toast = "打开失败：" + (
-                            if (closedByForbid) "这份作业已截止"
-                            else (e.message ?: "未知错误")
-                            ).take(24),
-                        detailError = if (closedByForbid) {
-                            "超星不再开放作答页，所以打不开。"
-                        } else {
-                            e.message ?: "打开作业失败"
-                        },
-                        detailErrorClosed = closedByForbid,
                     )
                 }
             }
         }
     }
 
-    fun closeDetail() = _state.update { it.copy(detail = null, detailError = null) }
-
-    /** 详情打开失败的弹窗：知道了 */
-    fun dismissDetailError() = _state.update { it.copy(detailError = null) }
-
-    /** 详情打开失败的弹窗：重试 */
-    fun retryDetail() {
-        val item = lastOpenItem ?: return
-        openDetail(item)
-    }
+    fun closeDetail() = _state.update { it.copy(detail = null) }
 
     /** 暂存。这一段永远是默认路径：先证明能写，再交卷。 */
     fun saveDraft(answers: Map<String, String>) = doSubmit(answers, submit = false)

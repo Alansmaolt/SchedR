@@ -190,7 +190,7 @@ internal fun BackupPage() {
     // 两个槽位挤一行，宽度不够，第三个按钮被压到边缘，点起来像「点不动」。
     // 现在把动作竖着排进 text 区域，整行可点，命中面积足够大。
     pending?.let { entry ->
-        com.schedule.rachelding.ui.common.AppAlertDialog(
+        AlertDialog(
             onDismissRequest = { pending = null },
             title = { Text(entry.title, fontWeight = FontWeight.SemiBold) },
             text = {
@@ -257,7 +257,7 @@ internal fun BackupPage() {
 
     // 删除确认：单独一层，避免误删
     pendingDelete?.let { entry ->
-        com.schedule.rachelding.ui.common.AppAlertDialog(
+        AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("删除这份备份？", fontWeight = FontWeight.SemiBold) },
             text = {
@@ -287,7 +287,7 @@ internal fun BackupPage() {
 
     // 恢复后重启
     if (needRestart) {
-        com.schedule.rachelding.ui.common.AppAlertDialog(
+        AlertDialog(
             onDismissRequest = { needRestart = false },
             title = { Text("重启 App 生效", fontWeight = FontWeight.SemiBold) },
             text = {

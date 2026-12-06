@@ -148,6 +148,12 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // 「快递」模块（码上取）用到的依赖
+    implementation("androidx.security:security-crypto:1.0.0")
+    implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.browser:browser:1.8.0")
+    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // 定位：FusedLocationProvider 室内靠 WiFi/基站融合，比 LocationManager 准得多
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(libs.alipaysdk.android)

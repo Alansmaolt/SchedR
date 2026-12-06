@@ -567,7 +567,7 @@ fun SeatScreen(onBack: () -> Unit) {
 
     if (confirmOpen && picked != null) {
         val range = "${picked!!.start} - ${(pickedEnd ?: picked!!).end}"
-        com.schedule.rachelding.ui.common.AppAlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmOpen = false },
             title = { Text("确认预约") },
             text = {

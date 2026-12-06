@@ -335,10 +335,13 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.FRIENDS -> showFriends = true
             Q.POWER -> showPower = true
             Q.SEAT -> showSeat = true
-            Q.PDD_CODE -> openPickup("pinduoduo")
-            Q.PDD_PENDING -> openPickup("pinduoduo_pending")
-            Q.TB_CODE -> openPickup("taobao")
-            Q.TB_PENDING -> openPickup("taobao_pending")
+            Q.EXPRESS -> runCatching {
+                context.startActivity(
+                    android.content.Intent().setClassName(
+                        context, "com.aggapp.app.ui.MainActivity",
+                    ),
+                )
+            }
             else -> if (id.startsWith(Q.FRIEND_PREFIX)) {
                 pendingFriendId = id.removePrefix(Q.FRIEND_PREFIX)
                 showFriends = true
@@ -367,10 +370,7 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.FRIENDS -> "看好友课表 · 找共同空档"
             Q.POWER -> "宿舍电费 · 余额与缴费"
             Q.SEAT -> "图书馆座位预约"
-            Q.PDD_CODE -> pickHint("com.xunmeng.pinduoduo", "取件时出示")
-            Q.PDD_PENDING -> pickHint("com.xunmeng.pinduoduo", "待取快递列表")
-            Q.TB_CODE -> pickHint("com.taobao.taobao", "取件时出示")
-            Q.TB_PENDING -> pickHint("com.taobao.taobao", "待取快递列表")
+            Q.EXPRESS -> "身份码 · 包裹动态 · 取件码"
             else -> if (id.startsWith(Q.FRIEND_PREFIX)) "好友课表" else ""
         }
         SheetItem(

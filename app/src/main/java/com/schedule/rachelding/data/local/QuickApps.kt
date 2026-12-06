@@ -76,15 +76,12 @@ object QuickAppId {
     const val FRIENDS = "friends"       // 好友课表 / 共同空闲
     const val POWER = "power"           // 电费（照明 + 空调余额）
     const val SEAT = "seat"             // 座位预约（学习通）
-    // 取件：原来只在底栏上滑工具栏里，现在并进常用应用，两处同一份候选
-    const val PDD_CODE = "pdd_code"         // 拼多多身份码
-    const val PDD_PENDING = "pdd_pending"   // 拼多多待取
-    const val TB_CODE = "tb_code"           // 淘宝身份码
-    const val TB_PENDING = "tb_pending"     // 淘宝待取
+    // 快递：4 个取件入口（拼多多/淘宝身份码与待取）并成这一个，内含多平台身份码与包裹聚合
+    const val EXPRESS = "express"
 
     val ALL = listOf(
         TIMETABLE, GRADES, EXAMS, HOMEWORK, UJING, POWER, SEAT, CET, KAOYAN, BACK_HOME, NOTICES, FRIENDS,
-        PDD_CODE, PDD_PENDING, TB_CODE, TB_PENDING,
+        EXPRESS,
     )
 
     fun label(id: String): String {
@@ -102,10 +99,7 @@ object QuickAppId {
             FRIENDS -> "好友课表"
             POWER -> "电费"
             SEAT -> "座位预约"
-            PDD_CODE -> "拼多多身份码"
-            PDD_PENDING -> "拼多多待取"
-            TB_CODE -> "淘宝身份码"
-            TB_PENDING -> "淘宝待取"
+            EXPRESS -> "快递"
             else -> id
         }
     }

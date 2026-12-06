@@ -1,0 +1,51 @@
+package com.aggapp.app
+
+import android.content.Context
+import com.aggapp.app.di.AppGraph
+
+/**
+ * 「码上取」模块的进程初始化。
+ *
+ * 原工程是独立 Application（@HiltAndroidApp）；并入 SchedR 后由 SchedR 的
+ * TimetableApp.onCreate 调 [install]，只做日志下沉与依赖容器初始化。
+ */
+object MsqBootstrap {
+
+    @Volatile private var done = false
+
+    fun install(context: Context) {
+        if (done) return
+        done = true
+
+        com.aggapp.platform.api.AppLog.logcatSink = { level, tag, line ->
+            when (level) {
+                "E" -> android.util.Log.e(tag, line)
+                "W" -> android.util.Log.w(tag, line)
+                else -> android.util.Log.d(tag, line)
+            }
+        }
+        val logFile = java.io.File(context.filesDir, "aggapp.log")
+        val logOld = java.io.File(context.filesDir, "aggapp.log.1")
+        val logIo = java.util.concurrent.Executors.newSingleThreadExecutor()
+        com.aggapp.platform.api.AppLog.fileSink = { line ->
+            logIo.execute {
+                try {
+                    if (logFile.length() > 2_000_000) {
+                        logOld.delete()
+                        logFile.renameTo(logOld)
+                    }
+                    java.io.FileWriter(logFile, true).use { it.append(line).append('\n') }
+                } catch (_: java.io.IOException) {
+                }
+            }
+        }
+        com.aggapp.platform.api.AppLog.d("AggApp", "app start")
+
+        val isDebug = (context.applicationInfo.flags and
+            android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        com.aggapp.platform.api.NetDebug.enabled = isDebug
+        com.aggapp.platform.api.NetDebug.withBody = isDebug
+
+        AppGraph.init(context)
+    }
+}
