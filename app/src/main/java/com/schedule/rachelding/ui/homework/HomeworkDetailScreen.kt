@@ -2,6 +2,11 @@ package com.schedule.rachelding.ui.homework
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -155,35 +160,7 @@ fun HomeworkDetailScreen(
             )
         }
 
-        if (detail.readOnly) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = rpx(24), vertical = rpx(12))
-                    .clip(RoundedCornerShape(rpx(16)))
-                    .background(Color(0xFFFDF8F1))
-                    .border(rpx(2), Color(0xFFF2E6D4), RoundedCornerShape(rpx(16)))
-                    .padding(rpx(24)),
-            ) {
-                Text(
-                    "这是只读页（已提交或已批阅），超星没有下发提交表单。",
-                    color = Color(0xFFA1610C),
-                    fontSize = rpx(22).value.sp,
-                )
-                Spacer(Modifier.height(rpx(12)))
-                Text(
-                    "尝试重做",
-                    color = PocketColor.ink,
-                    fontSize = rpx(23).value.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(rpx(12)))
-                        .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(12)))
-                        .clickable(onClick = onRedo)
-                        .padding(horizontal = rpx(24), vertical = rpx(12)),
-                )
-            }
-        }
+        // 只读页说明按口袋的做法放到最底部（查看模式栏），顶部不再压黄底
 
         if (detail.attachments.isNotEmpty()) {
             Column(
@@ -279,6 +256,40 @@ fun HomeworkDetailScreen(
                     scope.launch { questionListState.animateScrollToItem(idx + 1) }
                 },
             )
+        }
+
+        if (detail.readOnly) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .background(PocketColor.white)
+                    .padding(horizontal = rpx(24), vertical = rpx(16)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "👁  查看模式",
+                    color = PocketColor.ink,
+                    fontSize = rpx(24).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "  仅可查看，不能在此提交",
+                    color = PocketColor.muted,
+                    fontSize = rpx(21).value.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "重做",
+                    color = PocketColor.ink,
+                    fontSize = rpx(22).value.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(rpx(10)))
+                        .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(10)))
+                        .clickable(onClick = onRedo)
+                        .padding(horizontal = rpx(20), vertical = rpx(10)),
+                )
+            }
         }
 
         if (!detail.readOnly) {
@@ -487,13 +498,14 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
+            val done = detail.readOnly || detail.submitted
             Text(
-                stateText,
-                color = PocketColor.navDoneText,
+                if (done) "✓ 已完成" else stateText,
+                color = if (done) PocketColor.successText else PocketColor.navDoneText,
                 fontSize = rpx(20).value.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(rpx(8)))
-                    .background(PocketColor.navDoneBg)
+                    .background(if (done) PocketColor.successSoft else PocketColor.navDoneBg)
                     .padding(horizontal = rpx(10), vertical = rpx(4)),
             )
         }
@@ -515,6 +527,11 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
         // 已答进度条
         val total = detail.questions.size.coerceAtLeast(1)
         val ratio = (answered.toFloat() / total).coerceIn(0f, 1f)
+        val animRatio by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = ratio,
+            animationSpec = androidx.compose.animation.core.tween(600),
+            label = "hwProgress",
+        )
         Box(
             Modifier
                 .fillMaxWidth()
@@ -524,25 +541,36 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
         ) {
             Box(
                 Modifier
-                    .fillMaxWidth(ratio)
+                    .fillMaxWidth(animRatio)
                     .height(rpx(10))
                     .clip(RoundedCornerShape(rpx(10)))
                     .background(PocketColor.blue),
             )
         }
         Spacer(Modifier.height(rpx(8)))
-        Text(
-            buildString {
-                append(detail.courseName.ifBlank { "作业" })
-                append(" · 已答 $answered/${detail.questions.size}")
-                detail.questions.firstOrNull { it.score != null }?.let { _ ->
-                    val sum = detail.questions.sumOf { it.score ?: 0.0 }
-                    if (sum > 0) append(" · 满分 ${sum.toInt()}")
-                }
-            },
-            color = PocketColor.muted,
-            fontSize = rpx(21).value.sp,
-        )
+        val gotScore = detail.questions.sumOf { it.score ?: 0.0 }
+        val fullScore = detail.fullScore ?: detail.questions.sumOf { it.score ?: 0.0 }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                buildString {
+                    append(detail.courseName.ifBlank { "作业" })
+                    append(" · 已答 $answered/${detail.questions.size}")
+                    if (gotScore > 0 || fullScore > 0) append(" · ")
+                },
+                color = PocketColor.muted,
+                fontSize = rpx(21).value.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (gotScore > 0 || fullScore > 0) {
+                Text(
+                    "${gotScore.toInt()} / ${fullScore.toInt()} 分",
+                    color = PocketColor.successText,
+                    fontSize = rpx(21).value.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
     }
 }
 
@@ -592,6 +620,12 @@ private fun QuestionCard(
     showMyAnswer: Boolean = false,
     imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
 ) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    AnimatedVisibility(
+        visible = entered,
+        enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 10 },
+    ) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -627,7 +661,14 @@ private fun QuestionCard(
 
         Spacer(Modifier.height(rpx(14)))
         Text(
-            question.stem.ifBlank { "（题干为空）" },
+            // 标题行已经写了「1. 简答题」，题干自带的「1.(简答题)」剥掉
+            question.stem
+                .replace(Regex("^\\s*\\d+[.、]\\s*"), "")
+                .replace(
+                    Regex("^\\s*[（(]\\s*(单选题|多选题|判断题|填空题|简答题|论述题|名词解释|计算题)\\s*[）)]\\s*"),
+                    "",
+                )
+                .ifBlank { "（题干为空）" },
             color = PocketColor.textStem,
             fontSize = rpx(25).value.sp,
             lineHeight = (rpx(25).value * 1.75f).sp,
@@ -691,6 +732,7 @@ private fun QuestionCard(
                 ToolButton("📎  上传附件", PocketColor.warn, onPickFile)
             }
         }
+    }
     }
 }
 

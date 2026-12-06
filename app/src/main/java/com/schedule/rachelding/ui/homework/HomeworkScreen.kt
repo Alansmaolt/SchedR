@@ -2,6 +2,10 @@ package com.schedule.rachelding.ui.homework
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -521,6 +525,13 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
         item.isClosed -> PocketColor.barExpired
         else -> PocketColor.barPending
     }
+    // 逐张淡入上浮（口袋的 stagger-item 是 .32s）
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    AnimatedVisibility(
+        visible = entered,
+        enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 8 },
+    ) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -589,6 +600,7 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
                 }
             }
         }
+    }
     }
 }
 

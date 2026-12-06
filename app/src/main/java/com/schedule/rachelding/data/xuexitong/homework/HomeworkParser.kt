@@ -247,10 +247,13 @@ object HomeworkParser {
         val encWork = hidden.firstOrNull { it.first == "enc_work" }?.second
             ?: param(pageUrl, "enc").ifBlank { "" }
 
-        val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(page)
-            ?.groupValues?.get(1)?.let { htmlToText(it) }
-            .orEmpty()
-            .removeSuffix("-学习通").trim()
+        // 作业名在 <h2 class="mark_title">作业20261126</h2>，
+        // <title> 只是「作业详情」，拿它当标题会显示成「作业详情」
+        val title = Regex("(?is)<h2[^>]*class=\"[^\"]*mark_title[^\"]*\"[^>]*>(.*?)</h2>")
+            .find(page)?.groupValues?.get(1)?.let { htmlToText(it) }?.takeIf { it.isNotBlank() }
+            ?: Regex("(?is)<title[^>]*>(.*?)</title>").find(page)
+                ?.groupValues?.get(1)?.let { htmlToText(it) }
+                .orEmpty().removeSuffix("-学习通").trim()
 
         val hasForm = formAction.isNotBlank() || encWork.isNotBlank()
         val questions = parseQuestions(page)
@@ -410,10 +413,12 @@ object HomeworkParser {
         // ★ 已提交作业是只读页：答案不在 input/textarea 里，而在
         //   `stuAnswerContent` / `mark_answer` / `reading_answer` 这些展示块里。
         //   不解析它，已交的作业点进去就是「已答 0/N + 空白框」。
+        // ★ 真实结构（2026-12 实测）：我的答案在 <dd class="textwrap stuAnswerContent ...">，
+        //   不是 <div>；里面通常只有 <img>，文字为空。
         val myAnswerHtml = listOf(
+            "(?is)<dd[^>]*class=\"[^\"]*stuAnswerContent[^\"]*\"[^>]*>(.*?)</dd>",
             "(?is)<div[^>]*class=\"[^\"]*stuAnswerContent[^\"]*\"[^>]*>(.*?)</div>",
-            "(?is)<div[^>]*class=\"[^\"]*mark_answer[^\"]*\"[^>]*>(.*?)</div>",
-            "(?is)<div[^>]*class=\"[^\"]*reading_answer[^\"]*\"[^>]*>(.*?)</div>",
+            "(?is)<dd[^>]*class=\"[^\"]*mark_answer[^\"]*\"[^>]*>(.*?)</dd>",
         ).firstNotNullOfOrNull { p ->
             Regex(p).find(block)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
         }.orEmpty()
@@ -421,11 +426,17 @@ object HomeworkParser {
         val myAnswerText = htmlToText(myAnswerHtml)
             .replace("我的答案", "").replace("：", "").trim()
 
+        // 本题得分：<div class="totalScore fr"><i>90</i>分</div>
+        val parsedScore = Regex(
+            "(?is)totalScore[^>]*>\\s*<i[^>]*>\\s*(\\d+(?:\\.\\d+)?)\\s*</i>",
+        ).find(block)?.groupValues?.get(1)?.toDoubleOrNull()
+
         val myAnswerImages = Regex("<img[^>]+src=[\"']([^\"']+)", RegexOption.IGNORE_CASE)
             .findAll(myAnswerHtml.take(6000))
             .mapNotNull { m ->
                 val u = m.groupValues[1].trim()
-                if (u.isBlank()) null else absolutize(u)
+                if (u.isBlank() || u.contains("popClose") || u.contains("/images/")) null
+                else absolutize(u)
             }
             .distinct()
             .toList()
@@ -456,6 +467,7 @@ object HomeworkParser {
             blanks = blanks,
             editorFields = editorFields,
             groupId = groupId,
+            score = parsedScore,
             myAnswerImages = myAnswerImages,
             hasAnswerField = editorFields.isNotEmpty() ||
                 Regex("answer$qid").containsMatchIn(block),
