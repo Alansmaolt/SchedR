@@ -72,6 +72,8 @@ fun HomeworkScreen(
     var codeInput by remember { mutableStateOf("") }
     // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）
     var filter by remember { mutableStateOf(0) }
+    // 已交的那一组默认折叠，点一下展开
+    var showDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.focusKey, state.items.size) {
         val key = state.focusKey ?: return@LaunchedEffect
@@ -145,6 +147,17 @@ fun HomeworkScreen(
                     start = rpx(24), end = rpx(24), top = rpx(16), bottom = rpx(48),
                 ),
             ) {
+                item(key = "account") {
+                    AccountLine(phone = state.accountPhone, school = state.accountSchool)
+                }
+                item(key = "headline") {
+                    HeadlineBlock(
+                        todo = state.snapshot.summary.todoCount,
+                        done = state.snapshot.summary.doneCount,
+                        fetchedAt = state.snapshot.fetchedAt,
+                        courses = state.snapshot.summary.courseCount,
+                    )
+                }
                 item(key = "stats") { StatRow(state.snapshot.summary) }
                 item(key = "tabs") { FilterRow(filter) { filter = it } }
 
@@ -179,17 +192,46 @@ fun HomeworkScreen(
                         )
                     }
                 }
-                val grouped = visible.groupBy { it.courseName.ifBlank { "未分组" } }
-                grouped.forEach { (course, rows) ->
-                    item(key = "head-$course") {
-                        GroupHead(course = course, count = rows.size)
-                    }
+                // 按状态分组，与口袋一致：更晚 / 今天 / 已截止 / 已交（折叠）
+                val todayGroup = visible.filter {
+                    !it.isDone && !it.isClosed && it.leftMinutes <= 24 * 60
+                }
+                val laterGroup = visible.filter {
+                    !it.isDone && !it.isClosed && it.leftMinutes > 24 * 60
+                }
+                val expiredGroup = visible.filter { it.isClosed && !it.isDone }
+                val doneGroup = visible.filter { it.isDone }
+
+                fun section(rows: List<HomeworkItem>, title: String) {
+                    if (rows.isEmpty()) return
+                    item(key = "head-$title") { GroupHead(course = title, count = rows.size) }
                     items(rows, key = { it.key }) { item ->
                         HwCard(
                             item = item,
                             highlighted = highlightKey == item.key,
                             onClick = { onOpenItem(item) },
                         )
+                    }
+                }
+                section(todayGroup, "今天")
+                section(laterGroup, "更晚")
+                section(expiredGroup, "已截止")
+                if (doneGroup.isNotEmpty()) {
+                    item(key = "head-done") {
+                        DoneToggleRow(
+                            count = doneGroup.size,
+                            expanded = showDone,
+                            onClick = { showDone = !showDone },
+                        )
+                    }
+                    if (showDone) {
+                        items(doneGroup, key = { it.key }) { item ->
+                            HwCard(
+                                item = item,
+                                highlighted = highlightKey == item.key,
+                                onClick = { onOpenItem(item) },
+                            )
+                        }
                     }
                 }
             }
@@ -303,6 +345,102 @@ private fun NearCard(text: String, summary: HomeworkSummary) {
         Text(
             "${summary.todoCount} 项未交 · ${summary.courseCount} 门课程",
             color = Color.White.copy(alpha = 0.62f),
+            fontSize = rpx(21).value.sp,
+        )
+    }
+}
+
+/** 顶部账号行：手机号 · 学校。 */
+@Composable
+private fun AccountLine(phone: String, school: String) {
+    val text = listOfNotNull(
+        phone.takeIf { it.isNotBlank() },
+        school.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    if (text.isBlank()) return
+    Text(
+        text,
+        color = PocketColor.muted,
+        fontSize = rpx(21).value.sp,
+        modifier = Modifier.fillMaxWidth().padding(bottom = rpx(8)),
+    )
+}
+
+/** 大标题：还有 N 个作业没交 + 同步时间。 */
+@Composable
+private fun HeadlineBlock(todo: Int, done: Int, fetchedAt: Long, courses: Int) {
+    Column(Modifier.fillMaxWidth().padding(bottom = rpx(4))) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                "还有 ",
+                color = PocketColor.ink,
+                fontSize = rpx(38).value.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                todo.toString(),
+                color = PocketColor.blue,
+                fontSize = rpx(44).value.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                " 个作业没交",
+                color = PocketColor.ink,
+                fontSize = rpx(38).value.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        val time = if (fetchedAt > 0L) {
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(fetchedAt))
+        } else ""
+        val sub = buildString {
+            if (time.isNotBlank()) append("上次同步 ").append(time)
+            if (courses > 0) {
+                if (isNotEmpty()) append(" · ")
+                append("$courses 门课程")
+            }
+            if (done > 0) {
+                if (isNotEmpty()) append(" · ")
+                append("已完成 $done")
+            }
+        }
+        if (sub.isNotBlank()) {
+            Text(
+                sub,
+                color = PocketColor.muted,
+                fontSize = rpx(20).value.sp,
+                modifier = Modifier.padding(top = rpx(6)),
+            )
+        }
+    }
+}
+
+/** 已交分组行：可折叠。 */
+@Composable
+private fun DoneToggleRow(count: Int, expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = rpx(4), end = rpx(4), top = rpx(32), bottom = rpx(12))
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (expanded) "已交 / 已完成" else "已交 / 已完成",
+            color = PocketColor.groupTitle,
+            fontSize = rpx(23).value.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            " $count",
+            color = PocketColor.faint,
+            fontSize = rpx(22).value.sp,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (expanded) "收起" else "展开",
+            color = PocketColor.sub,
             fontSize = rpx(21).value.sp,
         )
     }
@@ -426,6 +564,15 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
                         fontSize = rpx(21).value.sp,
                         fontWeight = FontWeight.Medium,
                     )
+                    Spacer(Modifier.weight(1f))
+                    if (item.actionable) {
+                        Text(
+                            "去完成 →",
+                            color = PocketColor.blue,
+                            fontSize = rpx(21).value.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                     if (item.leftText.isNotBlank()) {
                         Spacer(Modifier.width(rpx(12)))
                         Text(

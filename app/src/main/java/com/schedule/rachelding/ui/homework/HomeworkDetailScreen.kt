@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
+import kotlinx.coroutines.launch
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkQuestion
 import com.schedule.rachelding.data.xuexitong.homework.QuestionKind
 import com.schedule.rachelding.data.xuexitong.homework.QuestionOption
@@ -120,6 +121,8 @@ fun HomeworkDetailScreen(
         onConsumeAttachment()
     }
 
+    val questionListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var confirmSubmit by remember { mutableStateOf(false) }
     val answered = answers.count { it.value.isNotBlank() }
 
@@ -205,11 +208,30 @@ fun HomeworkDetailScreen(
         }
 
         LazyColumn(
+            state = questionListState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(
                 start = rpx(24), end = rpx(24), top = rpx(8), bottom = rpx(32),
             ),
         ) {
+            item(key = "q-head") {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = rpx(16)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "题目",
+                        color = PocketColor.ink,
+                        fontSize = rpx(26).value.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "  共 ${detail.questions.size} 道",
+                        color = PocketColor.muted,
+                        fontSize = rpx(21).value.sp,
+                    )
+                }
+            }
             items(detail.questions, key = { it.questionId.ifBlank { it.index.toString() } }) { q ->
                 QuestionCard(
                     question = q,
@@ -240,6 +262,17 @@ fun HomeworkDetailScreen(
                     )
                 }
             }
+        }
+
+        // 答题卡：题号方块 + 已答/总数，点方块跳到那一题
+        if (detail.questions.isNotEmpty()) {
+            AnswerSheet(
+                questions = detail.questions,
+                answers = answers,
+                onJump = { idx ->
+                    scope.launch { questionListState.animateScrollToItem(idx + 1) }
+                },
+            )
         }
 
         if (!detail.readOnly) {
@@ -309,10 +342,10 @@ fun HomeworkDetailScreen(
 }
 
 @Composable
-private fun ToolButton(text: String, onClick: () -> Unit) {
+private fun ToolButton(text: String, tint: Color = PocketColor.keyText, onClick: () -> Unit) {
     Text(
         text,
-        color = PocketColor.keyText,
+        color = tint,
         fontSize = rpx(22).value.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(rpx(10)))
@@ -320,6 +353,72 @@ private fun ToolButton(text: String, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = rpx(20), vertical = rpx(12)),
     )
+}
+
+/** 把「2026-12-08 07:48」这类截止文字换算成「xx 小时 xx 分钟」；失败返回空串。 */
+private fun remainText(deadline: String): String {
+    if (deadline.isBlank()) return ""
+    val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2})").find(deadline)
+        ?: return ""
+    return runCatching {
+        val at = java.time.LocalDateTime.of(
+            m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(),
+            m.groupValues[4].toInt(), m.groupValues[5].toInt(),
+        )
+        val minutes = java.time.Duration.between(java.time.LocalDateTime.now(), at).toMinutes()
+        when {
+            minutes <= 0 -> "已过"
+            minutes < 60 -> "$minutes 分钟"
+            minutes < 24 * 60 -> "${minutes / 60} 小时 ${minutes % 60} 分钟"
+            else -> "${minutes / (24 * 60)} 天 ${(minutes % (24 * 60)) / 60} 小时"
+        }
+    }.getOrDefault("")
+}
+
+/** 答题卡：题号方块，已答实心，未答描边。 */
+@Composable
+private fun AnswerSheet(
+    questions: List<HomeworkQuestion>,
+    answers: Map<String, String>,
+    onJump: (Int) -> Unit,
+) {
+    val answered = questions.count { answers[it.questionId].orEmpty().isNotBlank() }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(PocketColor.white)
+            .padding(horizontal = rpx(24), vertical = rpx(12)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            questions.forEachIndexed { i, q ->
+                val on = answers[q.questionId].orEmpty().isNotBlank()
+                Text(
+                    "${q.index}",
+                    color = if (on) Color.White else PocketColor.keyText,
+                    fontSize = rpx(21).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(end = rpx(10))
+                        .size(width = rpx(56), height = rpx(56))
+                        .clip(RoundedCornerShape(rpx(12)))
+                        .background(if (on) PocketColor.blue else PocketColor.white)
+                        .border(
+                            rpx(2),
+                            if (on) PocketColor.blue else PocketColor.line,
+                            RoundedCornerShape(rpx(12)),
+                        )
+                        .clickable { onJump(i) },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "答题卡 $answered/${questions.size}",
+                color = PocketColor.muted,
+                fontSize = rpx(21).value.sp,
+            )
+        }
+    }
 }
 
 /** 作业详情顶部状态卡。 */
@@ -359,12 +458,18 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
                     .padding(horizontal = rpx(10), vertical = rpx(4)),
             )
         }
-        if (detail.deadlineText.isNotBlank()) {
+        // 剩余时间胶囊（照口袋的橙色 pill）；解析不出就退回显示原文
+        val remain = remainText(detail.deadlineText)
+        if (remain.isNotBlank() || detail.deadlineText.isNotBlank()) {
             Text(
-                detail.deadlineText,
+                if (remain.isNotBlank()) "剩余 $remain" else detail.deadlineText,
                 color = PocketColor.warn,
                 fontSize = rpx(20).value.sp,
-                modifier = Modifier.padding(top = rpx(8)),
+                modifier = Modifier
+                    .padding(top = rpx(8))
+                    .clip(RoundedCornerShape(rpx(8)))
+                    .background(Color(0xFFFEF3E0))
+                    .padding(horizontal = rpx(10), vertical = rpx(4)),
             )
         }
         Spacer(Modifier.height(rpx(12)))
@@ -503,8 +608,8 @@ private fun QuestionCard(
                 Modifier.padding(top = rpx(16)),
                 horizontalArrangement = Arrangement.spacedBy(rpx(14)),
             ) {
-                ToolButton("上传图片", onPickImage)
-                ToolButton("上传附件", onPickFile)
+                ToolButton("📷  上传图片", PocketColor.blue, onPickImage)
+                ToolButton("📎  上传附件", PocketColor.warn, onPickFile)
             }
         }
     }

@@ -46,6 +46,9 @@ data class HomeworkUiState(
     val captchaDismissed: Boolean = false,
     /** 用户关掉了顶部那条黄色提示。 */
     val bannerDismissed: Boolean = false,
+    /** 顶部账号行：学习通手机号 + 学校名（与口袋的头部一致）。 */
+    val accountPhone: String = "",
+    val accountSchool: String = "",
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -77,6 +80,19 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun enter(focusKey: String? = null, autoOpen: Boolean = false) {
         autoOpenKey = if (autoOpen) focusKey else null
+        // 账号行：手机号来自学习通仓库，学校名由教务 baseUrl 推断
+        val phone = runCatching { container.xuexitong.phone() }.getOrDefault("")
+        val base = runCatching {
+            com.schedule.rachelding.data.local.ScheduleCache(getApplication()).load()?.baseUrl
+                .orEmpty()
+        }.getOrDefault("")
+        val school = when {
+            base.contains("tiangong") -> "天津工业大学"
+            base.contains("gxuwz") -> "梧州职业学院"
+            phone.isNotBlank() -> "学习通"
+            else -> ""
+        }
+        _state.update { it.copy(accountPhone = phone, accountSchool = school) }
         _state.update { it.copy(focusKey = focusKey) }
         val cached = repo.cached()
         if (cached != null && cached.hasItems) {
