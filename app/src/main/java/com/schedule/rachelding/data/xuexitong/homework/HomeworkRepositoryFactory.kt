@@ -2,6 +2,7 @@ package com.schedule.rachelding.data.xuexitong.homework
 
 import android.content.Context
 import okhttp3.CookieJar
+import java.io.File
 
 /**
  * 把「会话 → API → 仓库」串起来的唯一入口。
@@ -15,6 +16,12 @@ object HomeworkRepositoryFactory {
     fun create(context: Context, jar: CookieJar): HomeworkRepository {
         val session = HomeworkSession(jar)
         val api = HomeworkApi(session)
+        // 被挡住时把正文存到 App 私有目录，便于事后核对
+        HomeworkApi.blockedPageWriter = { html ->
+            runCatching {
+                File(context.filesDir, "blocked_last.html").writeText(html)
+            }
+        }
         val store = HomeworkStore(context)
         return HomeworkRepository(api, store).also { repo ->
             repo.attachSession { session }

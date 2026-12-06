@@ -68,12 +68,15 @@ object HomeworkGuard {
         if (code == 403 || text.contains("403 Forbidden") || text.contains("<title>403")) {
             return HomeworkError.FORBIDDEN
         }
-        if (text.contains("【9010】") ||
-            (text.contains("9010") && (text.contains("验证码") || text.contains("操作异常")))
-        ) {
-            return HomeworkError.CAPTCHA
-        }
-        if (text.contains("captchaCaptchaId") && !looksLikeList) {
+        // ★ 只有「页面里真的有验证码图」才算 CAPTCHA。
+        //   之前只要出现 9010 + 验证码/操作异常 就判定成验证码页，
+        //   但超星对「操作异常」也回 9010 编号，页面只有几 KB 且没有图，
+        //   误判后会把用户锁在 1 小时冷却里，还提示去浏览器过验证 —— 全错。
+        val hasCaptchaImage = Regex(
+            "<img[^>]+src=[\"'][^\"']*(code|captcha|verify|valid|yzm|imgcode)[^\"']*",
+            RegexOption.IGNORE_CASE,
+        ).containsMatchIn(text)
+        if ((text.contains("captchaCaptchaId") || hasCaptchaImage) && !looksLikeList) {
             return HomeworkError.CAPTCHA
         }
         if (!looksLikeList) {

@@ -55,14 +55,27 @@ class HomeworkApi(private val session: HomeworkSession) {
                 continue
             }
 
-            // 9010：把验证码挑战解析出来，交给 UI 原地过验证
-            if (HomeworkGuard.classify(raw.code, raw.body) == HomeworkError.CAPTCHA) {
+            // 被挡住时：能解析出验证码图才当验证码，否则按「访问被拒」处理，
+            // 并把页面正文落盘，方便事后确认超星到底说了什么。
+            val errKind = HomeworkGuard.classify(raw.code, raw.body)
+            if (errKind == HomeworkError.CAPTCHA) {
+                val challenge = parseCaptcha(raw.body, url)
+                if (challenge == null) {
+                    saveBlockedPage(raw.body)
+                    HomeworkGuard.onFailure(HomeworkError.FORBIDDEN)
+                    throw HomeworkException(
+                        "超星拒绝了这次请求（页面里没有验证码，属于拒绝访问）。",
+                        HomeworkError.FORBIDDEN,
+                        detail = host + " len=" + raw.body.length + " 正文=「" +
+                            HomeworkParser.htmlToText(raw.body).take(180) + "」",
+                    )
+                }
                 HomeworkGuard.onFailure(HomeworkError.CAPTCHA)
                 throw HomeworkException(
                     messageFor(HomeworkError.CAPTCHA),
                     HomeworkError.CAPTCHA,
-                    detail = host + " 9010 len=" + raw.body.length,
-                    captcha = parseCaptcha(raw.body, url),
+                    detail = host + " len=" + raw.body.length,
+                    captcha = challenge,
                 )
             }
 
@@ -127,14 +140,32 @@ class HomeworkApi(private val session: HomeworkSession) {
         val looksLikeList = raw.body.contains("goTask") || raw.body.contains("enc_task")
         val err = HomeworkGuard.classify(raw.code, raw.body, looksLikeList)
         if (err != HomeworkError.NONE) {
+            if (err == HomeworkError.CAPTCHA) {
+                val challenge = parseCaptcha(raw.body, url)
+                if (challenge == null) {
+                    // 页面里没有验证码图 → 不是「要你输验证码」，而是拒绝访问
+                    saveBlockedPage(raw.body)
+                    HomeworkGuard.onFailure(HomeworkError.FORBIDDEN)
+                    throw HomeworkException(
+                        "超星拒绝了这次请求（页面里没有验证码，属于拒绝访问）。",
+                        HomeworkError.FORBIDDEN,
+                        detail = "len=${raw.body.length} 正文=「" +
+                            HomeworkParser.htmlToText(raw.body).take(180) + "」",
+                    )
+                }
+                HomeworkGuard.onFailure(HomeworkError.CAPTCHA)
+                throw HomeworkException(
+                    messageFor(HomeworkError.CAPTCHA),
+                    HomeworkError.CAPTCHA,
+                    detail = "list len=${raw.body.length}",
+                    captcha = challenge,
+                )
+            }
             HomeworkGuard.onFailure(err)
             throw HomeworkException(
                 messageFor(err), err,
                 detail = "list code=${raw.code} len=${raw.body.length} " +
                     "goTask=${raw.body.contains("goTask")}",
-                captcha = if (err == HomeworkError.CAPTCHA) {
-                    parseCaptcha(raw.body, url)
-                } else null,
             )
         }
 
@@ -690,6 +721,12 @@ class HomeworkApi(private val session: HomeworkSession) {
         return "title=${title.take(40)} body=${body}"
     }
 
+    /** 存一份被挡页面，方便事后确认超星到底返回了什么。 */
+    private fun saveBlockedPage(html: String) {
+        if (html.isBlank()) return
+        runCatching { blockedPageWriter?.invoke(html) }
+    }
+
     private fun messageFor(err: HomeworkError): String = when (err) {
         HomeworkError.NEED_LOGIN -> "学习通登录已失效，请到「我的 → 学习通账号」重新登录。"
         HomeworkError.FORBIDDEN -> "超星拒绝了访问（403）：可能需要先在网页端打开一次作业页面。"
@@ -701,6 +738,12 @@ class HomeworkApi(private val session: HomeworkSession) {
     }
 
     companion object {
+        /**
+         * 被挡住时把页面正文写出去（由 Factory 注入，用 App 私有目录）。
+         * 超星说不清自己为什么不给，留个原件比猜便宜。
+         */
+        var blockedPageWriter: ((String) -> Unit)? = null
+
         private val FACE_RE = Regex(
             "knowledge/startface|人脸信息采集|请使用手机\\s*APP\\s*采集人脸",
             RegexOption.IGNORE_CASE,
