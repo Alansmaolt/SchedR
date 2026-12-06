@@ -605,7 +605,9 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
         Spacer(Modifier.height(rpx(8)))
         // 未批阅的作业没有得分 —— 只显示「满分 100」；
         // 有得分才显示「90 / 100 分」。之前一律显示成「0 / 100 分」。
-        val scored = detail.questions.any { it.score != null }
+        // 得分 > 0 才算「已批阅」。未批阅的作业有时也会解析出 0，
+        // 那种情况要和口袋一样只显示「满分 100」（灰色，不是绿色）。
+        val scored = detail.questions.any { (it.score ?: 0.0) > 0.0 }
         val gotScore = detail.questions.sumOf { it.score ?: 0.0 }
         val fullScore = detail.fullScore ?: 0.0
         Row(verticalAlignment = Alignment.CenterVertically) {
