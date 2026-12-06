@@ -646,6 +646,9 @@ internal fun CaptchaBlock(
     onReload: () -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit = {},
+    /** 提交结果：显示在按钮下面，不用 Toast（Toast 会被输入法挡住）。 */
+    hint: String = "",
+    hintIsError: Boolean = false,
 ) {
     Column(
         Modifier
@@ -755,6 +758,14 @@ internal fun CaptchaBlock(
                 fontSize = rpx(26).value.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
+            )
+        }
+        if (hint.isNotBlank()) {
+            Text(
+                hint,
+                color = if (hintIsError) PocketColor.danger else PocketColor.successText,
+                fontSize = rpx(21).value.sp,
+                modifier = Modifier.padding(top = rpx(10)),
             )
         }
     }

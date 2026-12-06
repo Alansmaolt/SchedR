@@ -392,14 +392,26 @@ object HomeworkParser {
         val kind = kindOf(typeValue, typeName)
 
         // 题干：优先 mark_name / colorDeep / qtContent，再退到整块前 300 字
-        val stem = listOf(
+        val stemHtml = listOf(
             "(?is)<div[^>]*class=\"[^\"]*mark_name[^\"]*\"[^>]*>(.*?)</div>",
             "(?is)<h3[^>]*class=\"[^\"]*colorDeep[^\"]*\"[^>]*>(.*?)</h3>",
             "(?is)<div[^>]*class=\"[^\"]*qtContent[^\"]*\"[^>]*>(.*?)</div>",
-        ).firstNotNullOfOrNull { p ->
-            Regex(p).find(block)?.groupValues?.get(1)?.let { htmlToText(it).trim() }
-                ?.takeIf { it.isNotEmpty() }
-        } ?: htmlToText(block).take(300)
+        ).firstNotNullOfOrNull { p -> Regex(p).find(block)?.groupValues?.get(1) }
+
+        val stem = stemHtml?.let { htmlToText(it).trim() }?.takeIf { it.isNotEmpty() }
+            ?: htmlToText(block).take(300)
+
+        // ★ 题干里的配图（例如「按图所示拍照」的那张示意图）。
+        //   之前只取纯文本，图被丢掉了 —— 界面上只剩一句话，看着像「没有题目」。
+        val stemImages = Regex("<img[^>]+src=[\"']([^\"']+)", RegexOption.IGNORE_CASE)
+            .findAll(stemHtml ?: "")
+            .mapNotNull { m ->
+                val u = m.groupValues[1].trim()
+                if (u.isBlank() || u.contains("popClose") || u.contains("/images/")) null
+                else absolutize(u)
+            }
+            .distinct()
+            .toList()
 
         // 选项：radio / checkbox 的 value + 后面那段文本
         val options = if (kind == QuestionKind.SINGLE || kind == QuestionKind.MULTI ||
@@ -468,6 +480,7 @@ object HomeworkParser {
             kind = kind,
             typeValue = typeValue,
             stem = stem,
+            stemImages = stemImages,
             options = options,
             // 只读页把答案放在展示块里 → 用解析出来的文本兜底
             existingAnswer = checked.ifBlank { existing }.ifBlank { myAnswerText },

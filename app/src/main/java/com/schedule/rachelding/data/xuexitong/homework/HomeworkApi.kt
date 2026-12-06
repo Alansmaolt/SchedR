@@ -453,7 +453,11 @@ class HomeworkApi(private val session: HomeworkSession) {
 
         // 存一份响应，便于确认是「验证码错」还是「过了但仍被拦」
         saveBlockedPage("<!-- captcha submit -->\n" + raw.body)
-        val stillBlocked = Regex("9010|验证码|操作异常").containsMatchIn(raw.body)
+        // ★ 判据：返回里还有没有验证输入框本身。
+        //   之前用「正文含 9010/验证码」判断，验证成功后跳转页里照样带这些字样，
+        //   于是明明过了也报「验证码不对」，用户重进才发现已经能看了。
+        val stillBlocked = raw.body.contains("name=\"ucode\"") ||
+            raw.body.contains("processVerifyPng")
         if (!stillBlocked) HomeworkGuard.reset()
         return !stillBlocked
     }

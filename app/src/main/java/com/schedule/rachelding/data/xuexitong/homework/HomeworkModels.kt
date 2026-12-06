@@ -82,6 +82,8 @@ data class HomeworkQuestion(
     val kind: QuestionKind = QuestionKind.UNKNOWN,
     val typeValue: String = "",
     val stem: String = "",
+    /** 题干里配的图（老师出的题面图，不是我的答案）。 */
+    val stemImages: List<String> = emptyList(),
     val options: List<QuestionOption> = emptyList(),
     val existingAnswer: String = "",
     val score: Double? = null,

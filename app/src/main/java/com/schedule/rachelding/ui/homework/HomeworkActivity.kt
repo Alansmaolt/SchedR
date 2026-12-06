@@ -54,16 +54,6 @@ class HomeworkActivity : ComponentActivity() {
                     vm.enter(focusKey, autoOpen)
                 }
 
-                // 打开作业失败时给一条 Toast：否则覆盖层一闪而过，
-                // 列表顶部的提示在视野外，用户只看到「点了没反应」。
-                val toastCtx = androidx.compose.ui.platform.LocalContext.current
-                androidx.compose.runtime.LaunchedEffect(state.message, state.messageIsError) {
-                    val msg = state.message
-                    if (state.messageIsError && !msg.isNullOrBlank()) {
-                        android.widget.Toast.makeText(
-                            toastCtx, msg, android.widget.Toast.LENGTH_LONG,
-                        ).show()
-                    }
                 }
 
                 // 列表滚动位置由 Activity 持有，叠放结构下本来也不会丢，双保险
@@ -91,15 +81,10 @@ class HomeworkActivity : ComponentActivity() {
                     )
 
                     // ② 盖在上面的层级：加载骨架 或 作答页
-                    val needCaptcha = state.captcha != null && !state.captchaDismissed
                     val overlay = when {
-                        needCaptcha -> true
                         detail == null && state.detailLoading -> true
                         detail != null -> true
                         else -> false
-                    }
-                    var captchaInput by androidx.compose.runtime.remember {
-                        androidx.compose.runtime.mutableStateOf("")
                     }
                     if (overlay) {
                         Box(
@@ -112,37 +97,7 @@ class HomeworkActivity : ComponentActivity() {
                                     indication = null,
                                 ) { },
                         ) {
-                            if (needCaptcha) {
-                                // 需要过验证码：原地显示，不用退回列表找
-                                androidx.compose.foundation.layout.Column(
-                                    Modifier
-                                        .fillMaxSize()
-                                        .padding(androidx.compose.foundation.layout.PaddingValues(16.dp)),
-                                ) {
-                                    androidx.compose.material3.Text(
-                                        "超星要求输入验证码",
-                                        color = androidx.compose.ui.graphics.Color(0xFF1A1D24),
-                                        fontSize = 16.sp,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                        modifier = Modifier.padding(bottom = 12.dp),
-                                    )
-                                    CaptchaBlock(
-                                        image = state.captchaImage,
-                                        busy = state.captchaBusy,
-                                        code = captchaInput,
-                                        onCodeChange = { captchaInput = it },
-                                        onReload = vm::loadCaptcha,
-                                        onSubmit = { vm.submitCaptcha(captchaInput) },
-                                        onDismiss = vm::dismissCaptcha,
-                                    )
-                                    androidx.compose.material3.Text(
-                                        "过掉这一次，重新点作业就能进了",
-                                        color = androidx.compose.ui.graphics.Color(0xFF868F9E),
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(top = 12.dp),
-                                    )
-                                }
-                            } else if (detail == null) {
+                            if (detail == null) {
                                 HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
                             } else {
                                 HomeworkDetailScreen(
@@ -166,6 +121,35 @@ class HomeworkActivity : ComponentActivity() {
                                     onRedo = vm::redo,
                                     onUploadFile = vm::uploadFile,
                                     imageLoader = { url -> vm.loadImage(url) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 验证码改成弹窗：不占整页，错误直接显示在按钮下面（不用 Toast）
+                if (state.captcha != null && !state.captchaDismissed) {
+                    var captchaInput by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf("")
+                    }
+                    androidx.compose.ui.window.Dialog(
+                        onDismissRequest = { vm.dismissCaptcha() },
+                    ) {
+                        androidx.compose.material3.Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                            color = Color.White,
+                        ) {
+                            Box(Modifier.padding(16.dp)) {
+                                CaptchaBlock(
+                                    image = state.captchaImage,
+                                    busy = state.captchaBusy,
+                                    code = captchaInput,
+                                    onCodeChange = { captchaInput = it },
+                                    onReload = vm::loadCaptcha,
+                                    onSubmit = { vm.submitCaptcha(captchaInput) },
+                                    onDismiss = vm::dismissCaptcha,
+                                    hint = state.message.orEmpty(),
+                                    hintIsError = state.messageIsError,
                                 )
                             }
                         }

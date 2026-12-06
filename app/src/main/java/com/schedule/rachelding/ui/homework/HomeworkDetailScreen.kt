@@ -603,26 +603,35 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
             )
         }
         Spacer(Modifier.height(rpx(8)))
+        // 未批阅的作业没有得分 —— 只显示「满分 100」；
+        // 有得分才显示「90 / 100 分」。之前一律显示成「0 / 100 分」。
+        val scored = detail.questions.any { it.score != null }
         val gotScore = detail.questions.sumOf { it.score ?: 0.0 }
-        val fullScore = detail.fullScore ?: detail.questions.sumOf { it.score ?: 0.0 }
+        val fullScore = detail.fullScore ?: 0.0
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 buildString {
                     append(detail.courseName.ifBlank { "作业" })
                     append(" · 已答 $answered/${detail.questions.size}")
-                    if (gotScore > 0 || fullScore > 0) append(" · ")
+                    if (scored || fullScore > 0) append(" · ")
                 },
                 color = PocketColor.muted,
                 fontSize = rpx(21).value.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (gotScore > 0 || fullScore > 0) {
+            if (scored) {
                 Text(
                     "${gotScore.toInt()} / ${fullScore.toInt()} 分",
                     color = PocketColor.successText,
                     fontSize = rpx(21).value.sp,
                     fontWeight = FontWeight.Medium,
+                )
+            } else if (fullScore > 0) {
+                Text(
+                    "满分 ${fullScore.toInt()}",
+                    color = PocketColor.muted,
+                    fontSize = rpx(21).value.sp,
                 )
             }
         }
@@ -728,6 +737,23 @@ private fun QuestionCard(
             fontSize = rpx(25).value.sp,
             lineHeight = (rpx(25).value * 1.75f).sp,
         )
+        // 题干配图（老师出的题面图），与口袋一致：紧跟在题干下面
+        if (question.stemImages.isNotEmpty()) {
+            Row(
+                Modifier.padding(top = rpx(16)),
+                horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+            ) {
+                question.stemImages.forEachIndexed { i, url ->
+                    AnswerImage(
+                        url = url,
+                        loader = imageLoader,
+                        modifier = Modifier.width(rpx(420)),
+                        onClick = { onOpenImage(question.stemImages, i) },
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(rpx(20)))
 
         // 已提交的作业：展示「我的答案」（文字 + 图片），与口袋一致
