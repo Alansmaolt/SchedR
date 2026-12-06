@@ -221,7 +221,7 @@ fun HomeworkScreen(
                     when (filter) {
                         1 -> !item.isDone && !item.isClosed && item.leftMinutes in 1..(24 * 60)
                         2 -> item.isDone
-                        3 -> !item.isDone && (it.isClosed || item.leftMinutes == 0)
+                        3 -> !item.isDone && (item.isClosed || item.leftMinutes == 0)
                         else -> true
                     }
                 }
@@ -295,7 +295,6 @@ fun HomeworkScreen(
                             }
                         }
                     }
-                }
                 }
             }
         }
