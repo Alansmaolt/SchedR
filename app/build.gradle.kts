@@ -150,6 +150,7 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     // 「快递」模块（码上取）用到的依赖
     implementation("androidx.security:security-crypto:1.0.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.browser:browser:1.8.0")
     implementation("io.coil-kt:coil-compose:2.6.0")
