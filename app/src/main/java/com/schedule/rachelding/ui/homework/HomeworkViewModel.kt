@@ -55,6 +55,8 @@ data class HomeworkUiState(
     val toast: String? = null,
     /** 打开详情失败的原因；非空时弹窗提示，避免静默退回列表 */
     val detailError: String? = null,
+    /** 这次失败是不是「作业已截止、超星不再开放作答页」——弹窗按它换标题、图标和按钮 */
+    val detailErrorClosed: Boolean = false,
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -195,6 +197,7 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                 message = null,
                 detailLeftText = item.leftText,
                 detailError = null,
+                detailErrorClosed = false,
             )
         }
         viewModelScope.launch {
@@ -209,27 +212,32 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 val he = e as? HomeworkException
+                // 已截止的作业超星常常直接 403，不再开放作答页：说人话，别让人以为是 App 坏了
+                val closedByForbid = item.isClosed && he?.kind == HomeworkError.FORBIDDEN
                 _state.update { s ->
                     s.copy(
                         detailLoading = false,
                         // 作答页被 9010 挡住时，把挑战交回列表页 —— 那里有验证码区块
                         captcha = he?.captcha ?: s.captcha,
-                        message = when {
-                            // 已截止的作业超星常常直接 403，不再开放作答页：说清楚，别让人以为是坏了
-                            item.isClosed && he?.kind == HomeworkError.FORBIDDEN ->
-                                "这份作业已截止，超星不再开放作答页（403）。"
-                            else -> e.message ?: "打开作业失败"
+                        message = if (closedByForbid) {
+                            "这份作业已截止，超星不再开放作答页。"
+                        } else {
+                            e.message ?: "打开作业失败"
                         },
                         messageIsError = true,
                         // ★ 之前这里没重置 bannerDismissed：用户关过一次横幅后，
                         //   后面每次打开失败都静默退回列表，看起来就是「闪一下退出来」。
                         bannerDismissed = false,
-                        toast = "打开失败：" + (e.message ?: "未知错误").take(24),
-                        detailError = if (item.isClosed && he?.kind == HomeworkError.FORBIDDEN) {
-                            "这份作业已截止，超星不再开放作答页（403）。"
+                        toast = "打开失败：" + (
+                            if (closedByForbid) "这份作业已截止"
+                            else (e.message ?: "未知错误")
+                            ).take(24),
+                        detailError = if (closedByForbid) {
+                            "超星不再开放作答页，所以打不开。"
                         } else {
                             e.message ?: "打开作业失败"
                         },
+                        detailErrorClosed = closedByForbid,
                     )
                 }
             }

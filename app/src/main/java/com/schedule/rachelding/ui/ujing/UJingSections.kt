@@ -262,7 +262,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
     var showPlaces by remember { mutableStateOf(false) }
 
     if (showPlaces) {
-        androidx.compose.material3.AlertDialog(
+        com.schedule.rachelding.ui.common.AppAlertDialog(
             onDismissRequest = { showPlaces = false },
             title = { Text("选择浴室", fontWeight = FontWeight.SemiBold) },
             text = {

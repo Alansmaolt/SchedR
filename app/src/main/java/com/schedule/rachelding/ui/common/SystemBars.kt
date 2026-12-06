@@ -85,7 +85,7 @@ fun AppAlertDialog(
             inner()
         }
     }
-    AlertDialog(
+    CdsDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
         modifier = modifier,
