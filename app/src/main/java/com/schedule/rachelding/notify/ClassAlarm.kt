@@ -521,6 +521,149 @@ object ClassAlarm {
     }
 
     /**
+     * 用 root 往时钟数据库里精确插一条带日期的一次性闹钟。
+     *
+     * 为什么需要它：`SET_ALARM` 不传日期，时钟 App 会把闹钟排到「下一个该时刻」，
+     * 于是「提前铺未来一周」这件事通过 Intent 做不到 —— 每条都会落到同一个下一次。
+     * 只有直接 INSERT 才能把 alarmtime 钉在指定那一天。
+     *
+     * 代价：字段由我们填，时钟界面可能显示成「仅在 X月X日响一次」，
+     * 但闹钟存在、能响、时间准确。
+     */
+    private fun insertViaRootContent(
+        context: Context,
+        at: LocalDateTime,
+        label: String,
+    ): Boolean {
+        ctxCacheDir = context.applicationContext.cacheDir
+        val dir = ctxCacheDir ?: return false
+        val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val safe = label.replace("'", " ").replace("\"", " ").trim().ifBlank { "上课" }
+        val script = java.io.File(dir, "alarm_insert.sh")
+        script.writeText(
+            "content insert --uri content://com.android.deskclock/alarm" +
+                " --bind message:s:'" + safe + "'" +
+                " --bind hour:i:" + at.hour +
+                " --bind minutes:i:" + at.minute +
+                " --bind alarmtime:l:" + millis +
+                " --bind enabled:i:1" +
+                " --bind daysofweek:i:0" +
+                " --bind vibrate:i:1" +
+                " --bind closeonce:i:0\n",
+        )
+        script.setExecutable(true, false)
+        return runCatching {
+            val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", "sh " + script.absolutePath))
+            proc.waitFor(8, java.util.concurrent.TimeUnit.SECONDS)
+            val out = proc.inputStream.bufferedReader().readText()
+            val bad = proc.exitValue() != 0 || out.contains("Exception") || out.contains("Error")
+            !bad
+        }.getOrDefault(false)
+    }
+
+    /**
+     * 一次铺满未来 [days] 天：把每个「有课的早上」各写一条，多余的清掉。
+     *
+     * 与 [apply] 的区别：
+     *   · apply 只设「最近那一条」，响过之后靠下一次 reschedule 补，中间有空窗；
+     *   · 这里把一整周都排上，手机重启、App 被杀、某天没重排都不会漏。
+     *
+     * 与「每周固定（daysofweek）」的区别：
+     *   课表按周次不同，第 5 周的周二和第 17 周的周二可能不是同一门课、
+     *   甚至没课。写死星期会在没课的那周照响，所以这里逐日算，每条钉死日期。
+     */
+    fun applyRange(
+        context: Context,
+        settings: AppSettings,
+        courses: List<CourseBlock>,
+        week: Int,
+        periods: List<PeriodTime>,
+        skippedDates: Set<LocalDate> = emptySet(),
+        skippedDows: Set<java.time.DayOfWeek> = emptySet(),
+        days: Int = 7,
+        now: LocalDateTime = LocalDateTime.now(),
+    ): Boolean {
+        ctxCacheDir = context.applicationContext.cacheDir
+        val weekUnknown = week <= 0
+        val targets = ArrayList<Pair<LocalDateTime, String>>(days)
+
+        for (offset in 0 until days) {
+            val day = now.toLocalDate().plusDays(offset.toLong())
+            if (skippedDates.contains(day)) continue
+            if (day.dayOfWeek in skippedDows) continue
+            val dow = day.dayOfWeek.value
+            val w = week + (offset / 7)
+            val dayCourses = courses.filter {
+                it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
+            }
+            if (dayCourses.isEmpty()) continue
+
+            val hasMajor1 = dayCourses.any { it.startPeriod <= 2 && it.endPeriod >= 1 }
+            val hasMajor2 = dayCourses.any { it.startPeriod <= 4 && it.endPeriod >= 3 }
+            val stage = when {
+                hasMajor1 -> 1
+                hasMajor2 -> 2
+                else -> 0
+            }
+            if (stage == 0) continue
+            val hhmm = if (stage == 1) settings.alarmFirstTime else settings.alarmSecondTime
+            val time = parseHhmm(hhmm) ?: continue
+            val at = LocalDateTime.of(day, time)
+            if (!at.isAfter(now)) continue
+            val majorRange = if (stage == 1) 1..2 else 3..4
+            val name = dayCourses.firstOrNull {
+                it.startPeriod <= majorRange.last && it.endPeriod >= majorRange.first
+            }?.name.orEmpty()
+            targets += at to autoMessage(name)
+        }
+
+        // 现有自动闹钟：按毫秒比对，不在目标里的删掉
+        val existing = ownClockRows(context)
+        val keepMs = targets.map { it.first.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        val stale = existing.filter { row ->
+            keepMs.none { kotlin.math.abs(it - row.alarmtime) < 60_000L }
+        }
+        // ★ 先补、后删：插入失败时不能把现有的闹钟清光，
+        //   否则用户第二天就是没闹钟可响。
+
+        // 缺的补上：优先让时钟 App 自己建（界面完整），
+        // 但只有「今天/明天」这种最近一条能靠它（它不认日期）；
+        // 其余用 root 直插，保证日期准确。
+        var anyOk = false
+        for ((at, name) in targets) {
+            val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val exists = existing.any { kotlin.math.abs(it.alarmtime - ms) < 60_000L }
+            if (exists) {
+                anyOk = true
+                continue
+            }
+            val isNearest = targets.first().first == at
+            val ok = if (isNearest) {
+                createClockAlarm(context, at, name)
+            } else {
+                insertViaRootContent(context, at, name)
+            }
+            if (ok) anyOk = true
+        }
+
+        // 最后清理多余条目（不在目标日期里的旧闹钟）
+        if (stale.isNotEmpty()) deleteClockRows(stale.map { it.id })
+
+        // 记一条说明，设置页能看到这次铺了什么
+        val note = if (targets.isEmpty()) {
+            "未来 ${days} 天前两大节都没课，不设闹钟"
+        } else {
+            "已排 ${targets.size} 条：" + targets.joinToString("、") { (at, name) ->
+                "${at.monthValue}/${at.dayOfMonth} ${"%02d".format(at.hour)}:" +
+                    "%02d".format(at.minute) + " " + name
+            }
+        }
+        context.getSharedPreferences("class_alarm_state", Context.MODE_PRIVATE)
+            .edit().putString("pending_note", note).apply()
+        return anyOk
+    }
+
+    /**
      * 在系统时钟里创建一条真闹钟（会出现在时钟 App 的闹钟列表里）。
      *
      * ★ 荣耀/华为 ROM 的坑（实测）：
@@ -1283,14 +1426,31 @@ object ClassAlarm {
             skippedDates = alarmState.skipped,
             skippedDows = alarmState.skippedDows,
         )
-        apply(ctx, settings, plan)
+        // ★ 铺满未来一周：逐日按周次算，不再只设最近那一条。
+        //   只设一条的话，响完到下一次 reschedule 之间是空窗期，
+        //   手机重启 / App 被杀 / 某天没重排都会漏响。
+        val rangeOk = applyRange(
+            context = ctx,
+            settings = settings,
+            courses = effective,
+            week = week,
+            periods = settings.periodTimes(),
+            skippedDates = alarmState.skipped,
+            skippedDows = alarmState.skippedDows,
+            days = 7,
+        )
+        // 一条都没铺上时，退回原来「只设最近一条」的路径，至少保证明天能响
+        if (!rangeOk) apply(ctx, settings, plan)
         // 记录待建闹钟，供用户打开设置页（前台）时补建
         plan.triggerAt?.let { rememberPending(ctx, it, "上课提醒") }
         // 写入失败时把原因也显示出来，便于排查
         val err = ctx.getSharedPreferences("class_alarm_state", Context.MODE_PRIVATE)
             .getString("last_error", "").orEmpty()
+        val pendingNote = ctx.getSharedPreferences("class_alarm_state", Context.MODE_PRIVATE)
+            .getString("pending_note", "").orEmpty()
+        val baseNote = pendingNote.ifBlank { plan.note }
         store.setAlarmTodayNote(
-            if (err.isBlank()) plan.note else "${plan.note}\n（写入时钟失败：$err）"
+            if (err.isBlank()) baseNote else "$baseNote\n（写入时钟失败：$err）"
         )
         // 记录精确闹钟权限状态，设置页据此决定要不要显示「去开启」按钮
         store.setAlarmExactOk(canScheduleExact(ctx))
