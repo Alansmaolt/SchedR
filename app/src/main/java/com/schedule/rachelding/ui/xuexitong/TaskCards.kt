@@ -112,7 +112,7 @@ fun TaskCard(
                     fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     // 只留这一个权重：课程名吃掉所有余量，右侧状态胶囊才能钉在行尾。
                     // 之前这里 fill=false 再补一个 Spacer(weight(1f))，两段权重平分余量，
@@ -293,7 +293,7 @@ fun ChangeCard(
                     fontSize = CdsType.bodySm,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )

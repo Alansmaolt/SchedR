@@ -130,6 +130,9 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
                         toast = when {
+                            // 缓存没过期、这次根本没联网：不是被挡，不必弹吐司打扰。
+                            // 真正被挡回退缓存时 error 一定非 NONE，两者靠这个区分。
+                            snapshot.fromCache && snapshot.error == HomeworkError.NONE -> null
                             snapshot.fromCache -> "拉取被挡，显示的是缓存"
                             snapshot.error == HomeworkError.NONE -> "已刷新"
                             else -> null

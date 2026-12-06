@@ -1095,6 +1095,7 @@ private fun HwCard(
                 HwCourseTag(
                     text = item.courseName.ifBlank { "未知课程" },
                     isDone = item.isDone,
+                    // 状态徽章移到了这一行外面：课程胶囊和剩余时间不再和它抢宽度
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (item.leftText.isNotBlank()) {
@@ -1105,14 +1106,13 @@ private fun HwCard(
                         fontSize = CdsType.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(8.dp))
-                HwStateBadge(item)
             }
         }
+
+        Spacer(Modifier.width(8.dp))
+        HwStateBadge(item)
     }
 }
 
@@ -1137,7 +1137,8 @@ private fun HwCourseTag(
             color = fg,
             fontSize = CdsType.caption,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
+            // 课程名常常比胶囊宽：给两行，别一上来就截断
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
