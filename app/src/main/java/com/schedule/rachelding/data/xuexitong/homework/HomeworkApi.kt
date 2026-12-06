@@ -257,14 +257,26 @@ class HomeworkApi(private val session: HomeworkSession) {
      * 这里退一步拉一次「我的课程」页（PC/手机端都带顶栏），解析不到就留空。
      */
     fun profile(): HomeworkProfile {
-        val raw = runCatching {
-            session.get("$MOOC2ANS/mycourse/studentcourse", referer = "$BASE/")
-        }.getOrNull() ?: return HomeworkProfile()
-        listPageWriter?.invoke("studentcourse", raw.body)
-        return HomeworkProfile(
-            name = HomeworkParser.parseStudentName(raw.body),
-            avatar = HomeworkParser.parseAvatar(raw.body),
+        // stu-work 页里没有姓名/头像，PC 与手机端各自有带顶栏的页面；
+        // 逐个试，谁先解析出来用谁（每份正文都落盘，方便回头核对结构）。
+        val candidates = listOf(
+            "$BASE/visit/interaction",
+            "$MOOC2ANS/visit/interaction",
+            "$BASE/mooc2/space/index",
         )
+        for (url in candidates) {
+            val raw = runCatching {
+                session.get(url, referer = "$BASE/")
+            }.getOrNull() ?: continue
+            listPageWriter?.invoke("profile_" + url.hashCode(), raw.body)
+            if (raw.body.length < 2000) continue
+            val name = HomeworkParser.parseStudentName(raw.body)
+            val avatar = HomeworkParser.parseAvatar(raw.body)
+            if (name.isNotBlank() || avatar.isNotBlank()) {
+                return HomeworkProfile(name = name, avatar = avatar)
+            }
+        }
+        return HomeworkProfile()
     }
 
     /** 聚合页的解析结果：作业条目 + 页面顶栏里的学生姓名（可能为空）。 */
