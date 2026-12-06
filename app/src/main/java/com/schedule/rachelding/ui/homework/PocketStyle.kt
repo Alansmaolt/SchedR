@@ -1,113 +1,369 @@
 package com.schedule.rachelding.ui.homework
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.theme.IsDark
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsShadow
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.alpha1
+import com.schedule.rachelding.ui.theme.cds.alpha2
+import com.schedule.rachelding.ui.theme.cds.cdsTouchTarget
+import com.schedule.rachelding.ui.theme.cds.orInstant
 
 /**
- * 口袋微工具箱的视觉规格。
- *
- * 全部照它编译后的 CSS 还原（`homework.wxss` / `homework-detail.wxss`）：
- * 尺寸单位是 `rpx`，规则是 750rpx = 屏幕宽度 —— 所以这里用屏幕宽换算，
- * 保证任何机型上的比例与它一致，而不是写死 dp。
- *
- * 色值逐个抄自它的样式表，不要自行「调好看一点」。
+ * 作业模块视觉令牌与共用组件（对齐 CDS + EmilMotion，支持明暗双模）。
  */
-object PocketColor {
-    /** 主文字 #1a1d24 */
-    val ink = Color(0xFF1A1D24)
+object HwColor {
+    val bg: Color get() = CdsSurface.s0
+    val card: Color get() = CdsSurface.s2
+    val surfaceSubtle: Color get() = CdsSurface.s1
+    val elevated: Color get() = CdsSurface.s3
 
-    /** 正文 #2b3240 / #3d4654 */
-    val text = Color(0xFF2B3240)
-    val textStem = Color(0xFF3D4654)
+    val ink: Color get() = CdsText.primary
+    val sub: Color get() = CdsText.secondary
+    val muted: Color get() = CdsText.muted
+    val faint: Color get() = CdsText.disabled
 
-    /** 次要 #5a6473 */
-    val sub = Color(0xFF5A6473)
+    val hairline: Color get() = CdsBorder.hairline
+    val borderStrong: Color get() = CdsBorder.strong
+    val fillSubtle: Color get() = alpha1
 
-    /** 弱 #868f9e */
-    val muted = Color(0xFF868F9E)
+    val brandInk: Color get() = CdsBrand.ink
+    val brandFill: Color get() = CdsBrand.fill
+    val brandSoft: Color get() = CdsBrand.soft
+    val brandOnSoft: Color get() = CdsBrand.onSoft
+    val brandBorder: Color get() = CdsBrand.border
 
-    /** 更弱 #a9b0bc */
-    val faint = Color(0xFFA9B0BC)
+    val danger: Color get() = CdsRole.danger
+    val dangerSoft: Color get() = CdsRole.dangerSoft
+    val success: Color get() = CdsRole.success
+    val successSoft: Color get() = CdsRole.successSoft
+    val warning: Color get() = CdsRole.warning
+    val warningSoft: Color get() = CdsRole.warningSoft
+    val info: Color get() = CdsRole.info
+    val infoSoft: Color get() = CdsRole.infoSoft
 
-    /** 空态 #b3b9c6 */
-    val empty = Color(0xFFB3B9C6)
-
-    /** 分组标题 #6b7483 */
-    val groupTitle = Color(0xFF6B7483)
-
-    /** 卡片描边 #e5e8ee */
-    val line = Color(0xFFE5E8EE)
-
-    /** 浅分隔 #eef1f5 */
-    val lineSoft = Color(0xFFEEF1F5)
-
-    /** 题目卡描边 #eaedf2 */
-    val lineCard = Color(0xFFEAEDF2)
-
-    /** 画布 #f7f8fa */
-    val bg = Color(0xFFF7F8FA)
-
-    /** 填充 #f2f4f7 */
-    val fill = Color(0xFFF2F4F7)
-
-    /** 选中底 #f7f8fa（题目选项） */
-    val optionSelectedBg = Color(0xFFF7F8FA)
-
-    val white = Color.White
-
-    /** 主色 #1a73e8 */
-    val blue = Color(0xFF1A73E8)
-
-    /** 未交色条 #f5a623 */
-    val barPending = Color(0xFFF5A623)
-
-    /** 已过期色条 #f26969 */
-    val barExpired = Color(0xFFF26969)
-
-    /** 已交色条 #00b45a */
-    val barDone = Color(0xFF00B45A)
-
-    /** 警告 #f5a623（与未交色条同值） */
-    val warn = Color(0xFFF5A623)
-
-    /** 危险 #e5484d */
-    val danger = Color(0xFFE5484D)
-
-    /** 成功 #00b45a */
-    val success = Color(0xFF00B45A)
-
-    /** 成功浅底（tag-ongoing）#e7f6ee */
-    val successSoft = Color(0xFFE7F6EE)
-
-    /** 绿字 #27ae60 */
-    val successText = Color(0xFF27AE60)
-
-    /** 已答导航 #dcebfe / #2b7de9 */
-    val navDoneBg = Color(0xFFDCEBFE)
-    val navDoneText = Color(0xFF2B7DE9)
-
-    /** 选项圆圈边框 #c9cfd9 */
-    val keyBorder = Color(0xFFC9CFD9)
-
-    /** 选项字母 #6b7483 */
-    val keyText = Color(0xFF6B7483)
+    val heroGradient: Brush
+        get() = Brush.linearGradient(
+            colors = if (IsDark) {
+                listOf(Color(0xFF1A3A6B), Color(0xFF285AA3))
+            } else {
+                listOf(Color(0xFF154380), Color(0xFF245FB0))
+            },
+        )
 }
+
+/** 作业页共用顶部栏：CdsSurface.s2 + 0.5dp 发丝底边 + 48dp 返回触控区。 */
+@Composable
+internal fun HwTopBar(
+    title: String,
+    onBack: () -> Unit,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(HwColor.card)
+            .statusBarsPadding(),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = CdsSpace.xs),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .cdsTouchTarget()
+                    .clip(CdsRadius.shapeLg)
+                    .emilTap(onTap = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CdsIcons.AutoMirroredArrowBack,
+                    contentDescription = "返回",
+                    tint = HwColor.ink,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+
+            Text(
+                title,
+                color = HwColor.ink,
+                fontSize = CdsType.titleLg,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center),
+            )
+
+            Row(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = CdsSpace.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                content = trailing,
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
+    }
+}
+
+internal data class HwSegmentItem(
+    val label: String,
+    val icon: ImageVector,
+)
 
 /**
- * `rpx` 换算：750rpx = 屏幕宽度。
- *
- * 小程序里所有尺寸都是 rpx，所以这里不写死 dp，按屏宽等比缩放，
- * 才能在不同手机上得到与它一致的视觉比例。
+ * 带矢量图标的弹簧滑动胶囊条：滑块使用 [CdsMotion.indicator] 弹簧平滑位移，
+ * 选中态统一品牌深蓝填充 + 白色前景，支持无障碍触控高度。
  */
 @Composable
-fun rpx(value: Float): Dp {
-    val widthDp = LocalConfiguration.current.screenWidthDp
-    return (widthDp / 750f * value).dp
+internal fun HwSegmentedFilter(
+    items: List<HwSegmentItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    val trackHeight = 42.dp
+    val inset = 3.dp
+    val pillShape = RoundedCornerShape(CdsRadius.xl)
+    val innerShape = RoundedCornerShape((CdsRadius.xl - 2.dp).coerceAtLeast(6.dp))
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(trackHeight)
+            .clip(pillShape)
+            .background(alpha2)
+            .border(0.5.dp, HwColor.hairline, pillShape),
+    ) {
+        val count = items.size
+        val itemWidth = (maxWidth - inset * 2) / count
+        val offset by animateDpAsState(
+            targetValue = itemWidth * selectedIndex,
+            animationSpec = CdsMotion.indicator<androidx.compose.ui.unit.Dp>().orInstant(),
+            label = "hw-seg-offset",
+        )
+
+        Box(
+            Modifier
+                .padding(inset)
+                .offset(x = offset)
+                .width(itemWidth)
+                .height(trackHeight - inset * 2)
+                .then(CdsShadow.sm(innerShape))
+                .clip(innerShape)
+                .background(HwColor.brandFill),
+        )
+
+        Row(
+            Modifier.fillMaxWidth().height(trackHeight).padding(horizontal = inset),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { index, item ->
+                val selected = index == selectedIndex
+                val fg = if (selected) Color.White else HwColor.sub
+                Row(
+                    Modifier
+                        .width(itemWidth)
+                        .height(trackHeight)
+                        .clip(innerShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelect(index) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = item.label,
+                        color = fg,
+                        fontSize = CdsType.bodySm,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
 }
 
-/** 整数版，便于写 `rpx(24)`。 */
+/** 轻量状态胶囊：小矢量图标 + 文案。 */
 @Composable
-fun rpx(value: Int): Dp = rpx(value.toFloat())
+internal fun HwIconPill(
+    text: String,
+    icon: ImageVector,
+    fg: Color,
+    bg: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier
+            .clip(CdsRadius.shapePill)
+            .background(bg)
+            .padding(horizontal = CdsSpace.sm, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = text,
+            color = fg,
+            fontSize = CdsType.caption,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 内联消息/警告条：统一图标 + 可关闭交互。 */
+@Composable
+internal fun HwMessageBanner(
+    text: String,
+    icon: ImageVector,
+    fg: Color,
+    bg: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
+) {
+    val shape = CdsRadius.shapeLg
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bg)
+            .border(0.5.dp, borderColor, shape)
+            .then(
+                if (onClick != null) Modifier.emilTap(onTap = onClick) else Modifier,
+            )
+            .padding(horizontal = CdsSpace.md, vertical = 10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+        )
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(
+            text = text,
+            color = fg,
+            fontSize = CdsType.bodySm,
+            lineHeight = 18.sp,
+            modifier = Modifier.weight(1f),
+        )
+        if (onDismiss != null) {
+            Spacer(Modifier.width(CdsSpace.xs))
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .clip(CdsRadius.shapePill)
+                    .emilTap(onTap = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CdsIcons.Close,
+                    contentDescription = "关闭",
+                    tint = fg.copy(alpha = 0.8f),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 105° 斜向扫光骨架占位块（尊重 [CdsReduceMotion]）。 */
+@Composable
+internal fun HwShimmerBox(
+    modifier: Modifier = Modifier,
+    shape: Shape = CdsRadius.shapeLg,
+) {
+    val transition = rememberInfiniteTransition(label = "hw-shimmer")
+    val phase by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = LinearEasing),
+        ),
+        label = "hw-shimmer-phase",
+    )
+    val p = if (CdsReduceMotion.enabled) phase else 0.5f
+    val base = alpha1
+    val shine = if (IsDark) Color.White.copy(alpha = 0.11f) else Color.White.copy(alpha = 0.85f)
+    val brush = Brush.linearGradient(
+        colors = listOf(base, shine, base),
+        start = Offset(p * 600f - 300f, 0f),
+        end = Offset(p * 600f + 60f, 200f),
+    )
+    Box(
+        modifier
+            .clip(shape)
+            .background(brush),
+    )
+}

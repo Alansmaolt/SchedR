@@ -9,12 +9,15 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,8 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
 
 /**
  * 全屏查看作业图片。
@@ -49,7 +53,7 @@ import androidx.core.view.WindowCompat
  *   · 宽度铺满、保持比例（不拉伸不裁切）
  *   · 双指缩放 1~5 倍；放大后平移限制在图片范围内，拖不到黑边外面
  *   · 1 倍时单指左右滑切换上一张 / 下一张
- *   · 点图片以外的黑色区域退出；返回键同样退出
+ *   · 点图片以外的黑色区域或右上角关闭按钮退出；返回键同样退出
  */
 @Composable
 fun HomeworkImageViewer(
@@ -63,18 +67,14 @@ fun HomeworkImageViewer(
         onDismissRequest = onClose,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            // 黑底延伸到状态栏
             decorFitsSystemWindows = false,
         ),
     ) {
-        // 黑底上把状态栏图标反白
         val view = LocalView.current
         SideEffect {
-            val dialogWindow = (view.parent as? DialogWindowProvider)?.window
-            val window = dialogWindow ?: (view.context as? android.app.Activity)?.window
-            if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
-            }
+            val controller = ViewCompat.getWindowInsetsController(view) ?: return@SideEffect
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
         }
 
         val pager = rememberPagerState(
@@ -96,20 +96,41 @@ fun HomeworkImageViewer(
                 ) { z -> zoomed = z }
             }
 
-            // 顶部页码
-            Text(
-                "${pager.currentPage + 1} / ${images.size}",
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
+            // 顶部页码 + 右上角关闭按钮
+            Box(
+                Modifier
+                    .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 12.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    "${pager.currentPage + 1} / ${images.size}",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .emilTap(onTap = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = CdsIcons.Close,
+                        contentDescription = "关闭",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -135,7 +156,6 @@ private fun ZoomablePage(
 
     var scale by remember(url) { mutableStateOf(1f) }
     var offset by remember(url) { mutableStateOf(Offset.Zero) }
-    // 图片实际显示尺寸（像素）：用来把平移限制在图片内
     var imgW by remember(url) { mutableStateOf(0f) }
     var imgH by remember(url) { mutableStateOf(0f) }
 
@@ -147,7 +167,6 @@ private fun ZoomablePage(
         if (next <= 1.02f) {
             offset = Offset.Zero
         } else {
-            // 放大后能走的最大位移 = 图片超出屏幕那一圈的一半
             val maxX = (imgW * (next - 1f)) / 2f
             val maxY = (imgH * (next - 1f)) / 2f
             offset = Offset(
@@ -163,7 +182,6 @@ private fun ZoomablePage(
             .transformable(state = transformState, canPan = { scale > 1.02f }),
         contentAlignment = Alignment.Center,
     ) {
-        // 黑色留白：点一下退出
         Box(
             Modifier
                 .fillMaxSize()
@@ -195,12 +213,15 @@ private fun ZoomablePage(
                             translationX = offset.x,
                             translationY = offset.y,
                         )
-                        // 图片上吞掉点击：点图不退出，只有黑边退出
                         .pointerInput(Unit) { detectTapGestures { } },
                 )
             }
         } else {
-            Text("加载中…", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+            CircularProgressIndicator(
+                color = Color.White.copy(alpha = 0.75f),
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(28.dp),
+            )
         }
     }
 }

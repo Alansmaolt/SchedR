@@ -1,52 +1,68 @@
 package com.schedule.rachelding.ui.homework
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,18 +71,37 @@ import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkError
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkItem
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkSummary
+import com.schedule.rachelding.ui.common.emilEnter
+import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.common.rememberEmilEnter
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsCard
+import com.schedule.rachelding.ui.theme.cds.CdsDotMode
+import com.schedule.rachelding.ui.theme.cds.CdsElevation
+import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
+import com.schedule.rachelding.ui.theme.cds.CdsShadow
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsStatusDot
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.orInstant
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
- * 作业列表页。
- *
- * 视觉完全照口袋微工具箱的 `homework.wxss`：
- *   nav-bar 88rpx / 标题 32rpx 700 / 卡片 16rpx 圆角 + 2rpx #e5e8ee 描边
- *   左侧 6rpx 状态条、天数块、28rpx 标题、chip、20rpx 截止、21rpx 状态
- * 尺寸统一走 [rpx]，换算规则 750rpx = 屏宽，与它一致。
+ * 作业列表页（CDS 视觉规范 + EmilMotion 手感）。
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeworkScreen(
     state: HomeworkUiState,
@@ -81,26 +116,15 @@ fun HomeworkScreen(
     onDismissBanner: () -> Unit = {},
     onConsumeToast: () -> Unit = {},
     /** 列表滚动状态由调用方持有：从详情返回时不会跳回首页。 */
-    listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val toast = state.toast
     var highlightKey by remember { mutableStateOf<String?>(null) }
     var codeInput by remember { mutableStateOf("") }
-    // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）
-    // ★ 用 rememberSaveable：进详情再返回时这两个不能重置，
-    //   否则「已交」组会折叠回去，列表内容一变，滚动位置就对不上了。
-    var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-    var showDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // 切 tab 时的淡出淡入（口袋 tabFading 150ms）
-    var tabFading by remember { mutableStateOf(false) }
-    val tabAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (tabFading) 0f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(150),
-        label = "hwTabFade",
-    )
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // 0=全部 1=今天 2=已完成 3=已截止
+    var filter by rememberSaveable { mutableStateOf(0) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
 
-    // 口袋：切到「已完成」这一页时这组是默认展开的，不用再手动点一次
     LaunchedEffect(filter) { if (filter == 2) showDone = true }
 
     LaunchedEffect(state.focusKey, state.items.size) {
@@ -108,7 +132,9 @@ fun HomeworkScreen(
         if (state.items.isEmpty()) return@LaunchedEffect
         val index = state.items.indexOfFirst { it.key == key || it.workId == key }
         if (index >= 0) {
-            listState.animateScrollToItem(index + 2)
+            filter = 0
+            if (state.items[index].isDone) showDone = true
+            listState.animateScrollToItem((index + 4).coerceAtLeast(0))
             highlightKey = state.items[index].key
             delay(2000)
             highlightKey = null
@@ -116,362 +142,374 @@ fun HomeworkScreen(
         onConsumeFocus()
     }
 
-    // 有验证码挑战会自动拉一次图
     LaunchedEffect(state.captcha?.imgUrl) {
         if (state.captcha != null && state.captchaImage == null) onLoadCaptcha()
     }
 
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(PocketColor.bg)) {
-        PocketNavBar(
-            title = "作业",
-            onBack = onBack,
-            onRefresh = onRefresh,
-            refreshing = state.refreshing,
-            onClearCooling = onClearCooling,
-        )
-
-        // 9010 验证码：不论列表是否加载成功都要能过验证
-        // （之前只放在 READY 分支里，首次就失败时根本看不到输入框）
-        if (state.captcha != null && !state.captchaDismissed) {
-            val challenge = state.captcha
-            Column(Modifier.padding(horizontal = rpx(24), vertical = rpx(16))) {
-                CaptchaBlock(
-                    onDismiss = onDismissCaptcha,
-                    image = state.captchaImage,
-                    busy = state.captchaBusy,
-                    code = codeInput,
-                    onCodeChange = { codeInput = it },
-                    onReload = onLoadCaptcha,
-                    onSubmit = { onSubmitCaptcha(codeInput) },
-                )
-                if (challenge.imgUrl.isBlank()) {
-                    Text(
-                        "（这个页面没有给出验证码图片地址）",
-                        color = PocketColor.muted,
-                        fontSize = rpx(20).value.sp,
-                        modifier = Modifier.padding(top = rpx(8)),
-                    )
-                }
-            }
-        }
-
-        when (state.phase) {
-            HomeworkUiState.Phase.LOADING -> LoadingSkeleton()
-            HomeworkUiState.Phase.EMPTY -> EmptyCard("暂无作业", "学习通里的作业、测验会汇总到这里")
-            HomeworkUiState.Phase.ERROR -> ErrorCard(
-                message = state.snapshot.message.ifBlank { "加载失败" },
-                detail = state.snapshot.detail,
-                onRetry = onRefresh,
-            )
-            HomeworkUiState.Phase.OFFLINE -> ErrorCard(
-                message = "网络不通",
-                detail = "检查连接后重试",
-                onRetry = onRefresh,
-            )
-            HomeworkUiState.Phase.READY -> androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                isRefreshing = state.refreshing,
+    Box(Modifier.fillMaxSize().background(HwColor.bg)) {
+        Column(Modifier.fillMaxSize()) {
+            HomeworkNavBar(
+                title = "作业",
+                onBack = onBack,
                 onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize(),
+                refreshing = state.refreshing,
+                onClearCooling = onClearCooling,
+            )
+
+            // 9010 验证码区块（独立在顶部，任何阶段都能解）
+            AnimatedVisibility(
+                visible = state.captcha != null && !state.captchaDismissed,
+                enter = expandVertically(CdsMotion.sheet<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                    fadeIn(CdsMotion.base<Float>().orInstant()),
+                exit = shrinkVertically(CdsMotion.snap<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                    fadeOut(CdsMotion.snap<Float>().orInstant()),
             ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize().alpha(tabAlpha),
-                contentPadding = PaddingValues(
-                    start = rpx(16), end = rpx(16), top = rpx(16), bottom = rpx(48),
-                ),
-            ) {
-                item(key = "account") {
-                    AccountLine(
-                        phone = state.accountPhone,
-                        school = state.accountSchool,
-                    )
-                }
-                item(key = "headline") {
-                    HeadlineBlock(
-                        todo = state.snapshot.summary.todoCount,
-                        done = state.snapshot.summary.doneCount,
-                        fetchedAt = state.snapshot.fetchedAt,
-                        courses = state.snapshot.summary.courseCount,
-                    )
-                }
-                item(key = "stats") { StatRow(state.snapshot.summary) }
-                item(key = "tabs") {
-                    FilterRow(filter) { target ->
-                        if (target != filter) {
-                            scope.launch {
-                                tabFading = true
-                                delay(150)
-                                filter = target
-                                tabFading = false
-                            }
+                val challenge = state.captcha
+                if (challenge != null) {
+                    Column(Modifier.padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.sm)) {
+                        CaptchaBlock(
+                            onDismiss = onDismissCaptcha,
+                            image = state.captchaImage,
+                            busy = state.captchaBusy,
+                            code = codeInput,
+                            onCodeChange = { codeInput = it },
+                            onReload = onLoadCaptcha,
+                            onSubmit = { onSubmitCaptcha(codeInput) },
+                        )
+                        if (challenge.imgUrl.isBlank()) {
+                            Text(
+                                "（这个页面没有给出验证码图片地址）",
+                                color = HwColor.muted,
+                                fontSize = CdsType.caption,
+                                modifier = Modifier.padding(top = CdsSpace.xs),
+                            )
                         }
                     }
                 }
+            }
 
-                // 最近截止：黑卡显示的就是具体这一条，点「去完成」直接进作答页
-                val nearestItem = state.items
-                    .filter { !it.isDone && !it.isClosed && it.leftMinutes > 0 }
-                    .minByOrNull { it.leftMinutes }
-                if (nearestItem != null) {
-                    item(key = "near") {
-                        NearCard(nearestItem, state.snapshot.summary) { onOpenItem(nearestItem) }
-                    }
-                }
+            Crossfade(
+                targetState = state.phase,
+                animationSpec = CdsMotion.base<Float>().orInstant(),
+                label = "hw-phase",
+                modifier = Modifier.weight(1f),
+            ) { phase ->
+                when (phase) {
+                    HomeworkUiState.Phase.LOADING -> LoadingSkeleton()
+                    HomeworkUiState.Phase.EMPTY -> EmptyCard(
+                        title = "暂无作业",
+                        subtitle = "学习通里的作业、测验会汇总到这里",
+                        onRefresh = onRefresh,
+                    )
+                    HomeworkUiState.Phase.ERROR -> ErrorCard(
+                        icon = CdsIcons.ErrorOutline,
+                        title = "加载失败",
+                        message = state.snapshot.message.ifBlank { "获取作业列表失败" },
+                        detail = state.snapshot.detail,
+                        onRetry = onRefresh,
+                    )
+                    HomeworkUiState.Phase.OFFLINE -> ErrorCard(
+                        icon = CdsIcons.CloudOff,
+                        title = "网络不通",
+                        message = "当前无法连接学习通",
+                        detail = "检查网络连接后重试",
+                        onRetry = onRefresh,
+                    )
+                    HomeworkUiState.Phase.READY -> PullToRefreshBox(
+                        isRefreshing = state.refreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        val visible = state.items.filter { item ->
+                            when (filter) {
+                                1 -> !item.isDone && !item.isClosed && item.leftMinutes in 1..(24 * 60)
+                                2 -> item.isDone
+                                3 -> !item.isDone && (item.isClosed || item.leftMinutes == 0)
+                                else -> true
+                            }
+                        }
 
-                if (state.message != null && !state.bannerDismissed &&
-                    state.snapshot.error != HomeworkError.NONE
-                ) {
-                    item(key = "msg") {
-                        WarnCard(state.message, onDismiss = onDismissBanner)
-                    }
-                }
-
-                val visible = state.items.filter { item ->
-                    when (filter) {
-                        1 -> !item.isDone && !item.isClosed && item.leftMinutes in 1..(24 * 60)
-                        2 -> item.isDone
-                        3 -> !item.isDone && (item.isClosed || item.leftMinutes == 0)
-                        else -> true
-                    }
-                }
-
-                fun byLeft(rows: List<HomeworkItem>) = rows.sortedWith(
-                    compareBy({ it.leftMinutes }, { it.name }),
-                )
-
-                // 分组口径照口袋：本周内（今天 + 7 天内）／更晚／已截止／已交
-                // 「本周内」按两周内的临近作业算：13 天半的作业在小程序里也落在这一组
-                val weekGroup = byLeft(visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes in 1..(14 * 24 * 60)
-                })
-                val laterGroup = byLeft(visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes > 14 * 24 * 60
-                })
-                // 已截止的一律没有剩余时间，排序没有意义：保持接口原顺序（小程序也是这样）
-                val expiredGroup = visible.filter {
-                    !it.isDone && (it.isClosed || it.leftMinutes == 0)
-                }
-                val doneGroup = visible.filter { it.isDone }
-
-                if (visible.isEmpty()) {
-                    item(key = "empty-filter") {
-                        EmptyFilterCard(
-                            title = when (filter) {
-                                1 -> "今天没有截止的作业"
-                                2 -> "还没有已完成的作业"
-                                3 -> "没有已截止的作业"
-                                else -> "暂无作业"
-                            },
-                            subtitle = "换个筛选条件看看，或下拉刷新",
+                        fun byLeft(rows: List<HomeworkItem>) = rows.sortedWith(
+                            compareBy({ it.leftMinutes }, { it.name }),
                         )
-                    }
-                }
 
-                fun section(rows: List<HomeworkItem>, title: String) {
-                    if (rows.isEmpty()) return
-                    item(key = "head-$title") { GroupHead(course = title, count = rows.size) }
-                    items(rows, key = { it.key }) { item ->
-                        HwCard(
-                            item = item,
-                            highlighted = highlightKey == item.key,
-                            onClick = { onOpenItem(item) },
+                        // 分组口径：「本周内」放宽到 14 天与小程序对齐
+                        val weekGroup = byLeft(visible.filter {
+                            !it.isDone && !it.isClosed && it.leftMinutes in 1..(14 * 24 * 60)
+                        })
+                        val laterGroup = byLeft(visible.filter {
+                            !it.isDone && !it.isClosed && it.leftMinutes > 14 * 24 * 60
+                        })
+                        val expiredGroup = visible.filter {
+                            !it.isDone && (it.isClosed || it.leftMinutes == 0)
+                        }
+                        val doneGroup = visible.filter { it.isDone }
+
+                        val nearestItem = state.items
+                            .filter { !it.isDone && !it.isClosed && it.leftMinutes > 0 }
+                            .minByOrNull { it.leftMinutes }
+
+                        val filterItems = listOf(
+                            HwSegmentItem("全部", CdsIcons.Apps),
+                            HwSegmentItem("今天", CdsIcons.WbTwilight),
+                            HwSegmentItem("已完成", CdsIcons.CheckCircle),
+                            HwSegmentItem("已截止", CdsIcons.EventBusy),
                         )
-                    }
-                }
 
-                when (filter) {
-                    1 -> section(weekGroup, "今天截止")
-                    2 -> section(doneGroup, "已完成")
-                    3 -> section(expiredGroup, "已截止")
-                    else -> {
-                        section(weekGroup, "本周内")
-                        section(laterGroup, "更晚")
-                        section(expiredGroup, "已截止")
-                        if (doneGroup.isNotEmpty()) {
-                            item(key = "head-done") {
-                                DoneToggleRow(
-                                    count = doneGroup.size,
-                                    expanded = showDone,
-                                    onClick = { showDone = !showDone },
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = CdsLayout.gutter,
+                                end = CdsLayout.gutter,
+                                top = CdsSpace.md,
+                                bottom = 40.dp,
+                            ),
+                        ) {
+                            // ① 账号信息行
+                            item(key = "account") {
+                                val enter = rememberEmilEnter(0, "hw-head")
+                                AccountLine(
+                                    phone = state.accountPhone,
+                                    school = state.accountSchool,
+                                    modifier = Modifier.emilEnter(enter),
                                 )
                             }
-                            if (showDone) {
-                                items(doneGroup, key = { it.key }) { item ->
+
+                            // ② 今日概览大数字
+                            item(key = "headline") {
+                                val enter = rememberEmilEnter(1, "hw-head")
+                                HeadlineBlock(
+                                    todo = state.snapshot.summary.todoCount,
+                                    fetchedAt = state.snapshot.fetchedAt,
+                                    courses = state.snapshot.summary.courseCount,
+                                    modifier = Modifier.emilEnter(enter),
+                                )
+                            }
+
+                            // ③ 三格统计卡
+                            item(key = "stats") {
+                                val enter = rememberEmilEnter(2, "hw-head")
+                                StatRow(
+                                    summary = state.snapshot.summary,
+                                    modifier = Modifier.emilEnter(enter),
+                                )
+                            }
+
+                            // ④ 品牌深蓝焦点卡（最近截止）
+                            if (nearestItem != null) {
+                                item(key = "near") {
+                                    val enter = rememberEmilEnter(3, "hw-head")
+                                    NearCard(
+                                        item = nearestItem,
+                                        summary = state.snapshot.summary,
+                                        modifier = Modifier.emilEnter(enter),
+                                        onClick = { onOpenItem(nearestItem) },
+                                    )
+                                }
+                            }
+
+                            // 筛选弹簧胶囊条
+                            item(key = "tabs") {
+                                HwSegmentedFilter(
+                                    items = filterItems,
+                                    selectedIndex = filter,
+                                    onSelect = { filter = it },
+                                    modifier = Modifier.padding(top = CdsSpace.lg),
+                                )
+                            }
+
+                            if (state.message != null && !state.bannerDismissed &&
+                                state.snapshot.error != HomeworkError.NONE
+                            ) {
+                                item(key = "msg") {
+                                    HwMessageBanner(
+                                        text = state.message,
+                                        icon = CdsIcons.Warning,
+                                        fg = HwColor.warning,
+                                        bg = HwColor.warningSoft,
+                                        borderColor = HwColor.warning.copy(alpha = 0.28f),
+                                        onDismiss = onDismissBanner,
+                                        modifier = Modifier.padding(top = CdsSpace.md),
+                                    )
+                                }
+                            }
+
+                            if (visible.isEmpty()) {
+                                item(key = "empty-filter") {
+                                    EmptyFilterCard(
+                                        title = when (filter) {
+                                            1 -> "今天没有截止的作业"
+                                            2 -> "还没有已完成的作业"
+                                            3 -> "没有已截止的作业"
+                                            else -> "暂无作业"
+                                        },
+                                        subtitle = "换个筛选条件看看，或下拉刷新同步",
+                                    )
+                                }
+                            }
+
+                            fun section(rows: List<HomeworkItem>, title: String, icon: ImageVector) {
+                                if (rows.isEmpty()) return
+                                item(key = "head-$title") {
+                                    GroupHead(title = title, count = rows.size, icon = icon)
+                                }
+                                itemsIndexed(rows, key = { _, item -> item.key }) { idx, item ->
+                                    val enter = rememberEmilEnter(idx.coerceAtMost(8), "sec-$filter-$title")
                                     HwCard(
                                         item = item,
                                         highlighted = highlightKey == item.key,
+                                        modifier = Modifier
+                                            .animateItem()
+                                            .emilEnter(enter),
                                         onClick = { onOpenItem(item) },
                                     )
+                                }
+                            }
+
+                            when (filter) {
+                                1 -> section(weekGroup, "今天截止", CdsIcons.WbTwilight)
+                                2 -> section(doneGroup, "已完成", CdsIcons.CheckCircle)
+                                3 -> section(expiredGroup, "已截止", CdsIcons.EventBusy)
+                                else -> {
+                                    section(weekGroup, "本周内", CdsIcons.Schedule)
+                                    section(laterGroup, "更晚", CdsIcons.Today)
+                                    section(expiredGroup, "已截止", CdsIcons.EventBusy)
+                                    if (doneGroup.isNotEmpty()) {
+                                        item(key = "head-done") {
+                                            DoneToggleRow(
+                                                count = doneGroup.size,
+                                                expanded = showDone,
+                                                onClick = { showDone = !showDone },
+                                            )
+                                        }
+                                        item(key = "done-collapsible") {
+                                            AnimatedVisibility(
+                                                visible = showDone,
+                                                enter = expandVertically(
+                                                    CdsMotion.sheet<androidx.compose.ui.unit.IntSize>().orInstant(),
+                                                ) + fadeIn(CdsMotion.base<Float>().orInstant()),
+                                                exit = shrinkVertically(
+                                                    CdsMotion.snap<androidx.compose.ui.unit.IntSize>().orInstant(),
+                                                ) + fadeOut(CdsMotion.snap<Float>().orInstant()),
+                                            ) {
+                                                Column {
+                                                    doneGroup.forEachIndexed { idx, item ->
+                                                        val enter = rememberEmilEnter(
+                                                            idx.coerceAtMost(6),
+                                                            "done-expand",
+                                                        )
+                                                        HwCard(
+                                                            item = item,
+                                                            highlighted = highlightKey == item.key,
+                                                            modifier = Modifier.emilEnter(enter),
+                                                            onClick = { onOpenItem(item) },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            }
         }
-    }
-        if (toast != null) {
+
+        // 底部悬浮 Toast
+        AnimatedVisibility(
+            visible = toast != null,
+            enter = slideInVertically(CdsMotion.pop<androidx.compose.ui.unit.IntOffset>().orInstant()) { it / 2 } +
+                fadeIn(CdsMotion.snap<Float>().orInstant()),
+            exit = slideOutVertically(CdsMotion.snap<androidx.compose.ui.unit.IntOffset>().orInstant()) { it / 2 } +
+                fadeOut(CdsMotion.snap<Float>().orInstant()),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+        ) {
+            val currentToast = toast.orEmpty()
             LaunchedEffect(toast) {
-                delay(2000)
-                onConsumeToast()
+                if (toast != null) {
+                    delay(2000)
+                    onConsumeToast()
+                }
             }
-            Text(
-                toast,
-                color = Color.White,
-                fontSize = rpx(23).value.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = rpx(150))
-                    .clip(RoundedCornerShape(rpx(24)))
-                    .background(Color(0xDD1A1D24))
-                    .padding(horizontal = rpx(30), vertical = rpx(16)),
-            )
+            val toastShape = CdsRadius.shapePill
+            Row(
+                Modifier
+                    .then(CdsShadow.popover(toastShape))
+                    .clip(toastShape)
+                    .background(HwColor.elevated)
+                    .border(0.5.dp, HwColor.hairline, toastShape)
+                    .padding(horizontal = CdsSpace.lg, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (currentToast.contains("缓存")) CdsIcons.Info else CdsIcons.CheckCircle,
+                    contentDescription = null,
+                    tint = if (currentToast.contains("缓存")) HwColor.warning else HwColor.success,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(CdsSpace.sm))
+                Text(
+                    currentToast,
+                    color = HwColor.ink,
+                    fontSize = CdsType.bodySm,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
         }
     }
 }
 
-/** nav-bar：白底 88rpx 高，标题 32rpx 700，底部 2rpx #eef1f5。 */
 @Composable
-private fun PocketNavBar(
+private fun HomeworkNavBar(
     title: String,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     refreshing: Boolean,
     onClearCooling: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().background(PocketColor.white).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(rpx(88))) {
-            Text(
-                "‹",
-                color = PocketColor.ink,
-                fontSize = 26.sp,
+    val spinTransition = rememberInfiniteTransition(label = "hw-refresh-spin")
+    val angle by spinTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = LinearEasing),
+        ),
+        label = "hw-refresh-angle",
+    )
+    val iconRotation = if (refreshing && CdsReduceMotion.enabled) angle else 0f
+
+    HwTopBar(title = title, onBack = onBack) {
+        Row(
+            Modifier
+                .clip(CdsRadius.shapePill)
+                .background(if (refreshing) HwColor.fillSubtle else HwColor.brandSoft)
+                .emilTap(
+                    enabled = !refreshing,
+                    onTap = onRefresh,
+                    onLongPress = onClearCooling,
+                )
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = CdsIcons.Refresh,
+                contentDescription = "刷新",
+                tint = if (refreshing) HwColor.muted else HwColor.brandOnSoft,
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .width(rpx(88))
-                    .height(rpx(88))
-                    .clickable(onClick = onBack),
-                textAlign = TextAlign.Center,
+                    .size(15.dp)
+                    .rotate(iconRotation),
             )
+            Spacer(Modifier.width(5.dp))
             Text(
-                title,
-                color = PocketColor.ink,
-                fontSize = rpx(32).value.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = rpx(1).value.sp,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Text(
-                if (refreshing) "刷新中" else "刷新",
-                color = PocketColor.muted,
-                fontSize = rpx(23).value.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .height(rpx(88))
-                    .padding(horizontal = rpx(24))
-                    .clickable(enabled = !refreshing, onClick = onRefresh),
-            )
-        }
-        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
-    }
-}
-
-/** 统计卡：.stat-card 白底 16rpx 圆角 2rpx 描边。 */
-@Composable
-private fun StatRow(summary: HomeworkSummary) {
-    Row(Modifier.fillMaxWidth().padding(top = rpx(16))) {
-        StatCell("未交", summary.todoCount, PocketColor.danger, Modifier.weight(1f))
-        Spacer(Modifier.width(rpx(16)))
-        StatCell("今天", summary.todayCount, PocketColor.warn, Modifier.weight(1f))
-        Spacer(Modifier.width(rpx(16)))
-        StatCell("已交", summary.doneCount, PocketColor.success, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatCell(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(rpx(16)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
-            .padding(start = rpx(20), end = rpx(20), top = rpx(20), bottom = rpx(16)),
-    ) {
-        Text(
-            value.toString(),
-            color = if (value == 0) PocketColor.faint else color,
-            fontSize = rpx(40).value.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(label, color = PocketColor.muted, fontSize = rpx(21).value.sp)
-    }
-}
-
-/** 最近截止：.near-card 黑卡 16rpx 圆角。 */
-@Composable
-private fun NearCard(item: HomeworkItem, summary: HomeworkSummary, onClick: () -> Unit) {
-    val (num, unit) = when {
-        item.leftMinutes >= Int.MAX_VALUE / 2 -> "—" to "未限期"
-        item.leftMinutes >= 24 * 60 -> ((item.leftMinutes + 1439) / 1440).toString() to "天后"
-        else -> ((item.leftMinutes + 59) / 60).coerceAtLeast(1).toString() to "小时后"
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = rpx(16))
-            .clip(RoundedCornerShape(rpx(16)))
-            .background(PocketColor.ink)
-            .clickable(onClick = onClick)
-            .padding(horizontal = rpx(24), vertical = rpx(22)),
-    ) {
-        Text(
-            "最近截止",
-            color = Color.White.copy(alpha = 0.55f),
-            fontSize = rpx(21).value.sp,
-            letterSpacing = rpx(1).value.sp,
-        )
-        Spacer(Modifier.height(rpx(6)))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                num,
-                color = Color.White,
-                fontSize = rpx(64).value.sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = rpx(64).value.sp,
-            )
-            Spacer(Modifier.width(rpx(8)))
-            Text(
-                unit,
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = rpx(28).value.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        Spacer(Modifier.height(rpx(10)))
-        Text(
-            item.name,
-            color = Color.White,
-            fontSize = rpx(34).value.sp,
-            fontWeight = FontWeight.Bold,
-            lineHeight = (rpx(34).value * 1.35f).sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(rpx(14)))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.courseName.ifBlank { "${summary.courseCount} 门课程" },
-                color = Color.White.copy(alpha = 0.62f),
-                fontSize = rpx(23).value.sp,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "去完成 →",
-                color = Color.White,
-                fontSize = rpx(23).value.sp,
+                if (refreshing) "同步中" else "刷新",
+                color = if (refreshing) HwColor.muted else HwColor.brandOnSoft,
+                fontSize = CdsType.label,
                 fontWeight = FontWeight.Medium,
             )
         }
@@ -479,204 +517,144 @@ private fun NearCard(item: HomeworkItem, summary: HomeworkSummary, onClick: () -
 }
 
 @Composable
-private fun AccountLine(phone: String, school: String) {
+private fun AccountLine(
+    phone: String,
+    school: String,
+    modifier: Modifier = Modifier,
+) {
     if (phone.isBlank() && school.isBlank()) return
     val sub = listOfNotNull(
         phone.takeIf { it.isNotBlank() },
         school.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
+    val shape = CdsRadius.shapeXl
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(bottom = rpx(16))
-            .clip(RoundedCornerShape(rpx(16)))
-            .background(PocketColor.white)
-            .padding(horizontal = rpx(20), vertical = rpx(16)),
+            .padding(bottom = CdsSpace.md)
+            .then(CdsShadow.sm(shape))
+            .clip(shape)
+            .background(HwColor.card)
+            .cdsTopHighlight()
+            .border(0.5.dp, HwColor.hairline, shape)
+            .padding(horizontal = CdsSpace.md, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                sub,
-                color = PocketColor.ink,
-                fontSize = rpx(26).value.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(CdsRadius.shapeLg)
+                .background(HwColor.brandSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = CdsIcons.School,
+                contentDescription = null,
+                tint = HwColor.brandInk,
+                modifier = Modifier.size(16.dp),
             )
         }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            sub,
+            color = HwColor.ink,
+            fontSize = CdsType.body,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(CdsSpace.sm))
+        CdsStatusDot(
+            color = HwColor.success,
+            size = 7.dp,
+            mode = CdsDotMode.Static,
+        )
     }
 }
 
 @Composable
-private fun HeadlineBlock(todo: Int, done: Int, fetchedAt: Long, courses: Int) {
-    val cal = java.util.Calendar.getInstance()
+private fun HeadlineBlock(
+    todo: Int,
+    fetchedAt: Long,
+    courses: Int,
+    modifier: Modifier = Modifier,
+) {
+    val cal = Calendar.getInstance()
     val week = listOf("星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六")
-    val dateText = "${cal.get(java.util.Calendar.MONTH) + 1}月" +
-        "${cal.get(java.util.Calendar.DAY_OF_MONTH)}日 " +
-        week[(cal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+    val dateText = "${cal.get(Calendar.MONTH) + 1}月" +
+        "${cal.get(Calendar.DAY_OF_MONTH)}日 " +
+        week[(cal.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
 
-    Column(Modifier.fillMaxWidth()) {
-        // 日期行：口袋把这行做得比正文大一号，是页面入口的视觉锚点
+    Column(modifier.fillMaxWidth().padding(top = CdsSpace.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(rpx(10)).clip(CircleShape).background(PocketColor.faint))
-            Spacer(Modifier.width(rpx(10)))
-            Text(dateText, color = PocketColor.sub, fontSize = rpx(26).value.sp)
+            Icon(
+                imageVector = CdsIcons.Today,
+                contentDescription = null,
+                tint = HwColor.brandInk,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                dateText,
+                color = HwColor.sub,
+                fontSize = CdsType.body,
+                fontWeight = FontWeight.Medium,
+            )
         }
-        Spacer(Modifier.height(rpx(12)))
+        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 "还有",
-                color = PocketColor.ink,
-                fontSize = rpx(40).value.sp,
+                color = HwColor.ink,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 3.dp),
             )
-            Spacer(Modifier.width(rpx(10)))
+            Spacer(Modifier.width(6.dp))
             Text(
                 todo.toString(),
-                color = Color(0xFFE39A1A),
-                fontSize = rpx(56).value.sp,
+                color = if (todo > 0) HwColor.brandInk else HwColor.success,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
-                lineHeight = rpx(56).value.sp,
+                lineHeight = 34.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"),
             )
-            Spacer(Modifier.width(rpx(10)))
+            Spacer(Modifier.width(6.dp))
             Text(
                 "个作业没交",
-                color = PocketColor.ink,
-                fontSize = rpx(40).value.sp,
+                color = HwColor.ink,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 3.dp),
             )
         }
         val time = if (fetchedAt > 0L) {
-            java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                .format(java.util.Date(fetchedAt))
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(fetchedAt))
         } else ""
-        Text(
-            buildString {
-                if (time.isNotBlank()) append("上次同步 ").append(time)
-                if (courses > 0) {
-                    if (isNotEmpty()) append(" · ")
-                    append(courses).append(" 门课程")
-                }
-            },
-            color = PocketColor.muted,
-            fontSize = rpx(26).value.sp,
-            modifier = Modifier.padding(top = rpx(10)),
-        )
-    }
-}
-
-/** 空状态卡：白底圆角 + 灰信封 + 一行说明，照小程序的「今天没有截止的作业」。 */
-@Composable
-private fun EmptyFilterCard(title: String, subtitle: String) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = rpx(24))
-            .clip(RoundedCornerShape(rpx(20)))
-            .background(PocketColor.white)
-            .padding(horizontal = rpx(24), vertical = rpx(44)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("✉", color = PocketColor.faint, fontSize = rpx(64).value.sp)
-        Spacer(Modifier.height(rpx(14)))
-        Text(
-            title,
-            color = PocketColor.ink,
-            fontSize = rpx(28).value.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(rpx(10)))
-        Text(subtitle, color = PocketColor.muted, fontSize = rpx(23).value.sp)
-    }
-}
-
-@Composable
-private fun DoneToggleRow(count: Int, expanded: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = rpx(4), end = rpx(4), top = rpx(32), bottom = rpx(12))
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (expanded) "已交 / 已完成" else "已交 / 已完成",
-            color = PocketColor.groupTitle,
-            fontSize = rpx(23).value.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            " $count",
-            color = PocketColor.faint,
-            fontSize = rpx(22).value.sp,
-        )
-        Spacer(Modifier.weight(1f))
-        Text(
-            if (expanded) "收起" else "展开",
-            color = PocketColor.sub,
-            fontSize = rpx(21).value.sp,
-        )
-    }
-}
-
-/** 筛选 pill 行：全部 / 今天 / 已完成 / 已截止。 */
-@Composable
-private fun FilterRow(selected: Int, onSelect: (Int) -> Unit) {
-    // 四个分类各带图标：全部=宫格、今天=太阳、已完成=勾、已截止=叉
-    val labels = listOf("全部", "今天", "已完成", "已截止")
-    val icons = listOf("▦", "☀", "✓", "✕")
-    val iconColors = listOf(PocketColor.sub, PocketColor.warn, PocketColor.success, PocketColor.danger)
-    Row(
-        Modifier.fillMaxWidth().padding(top = rpx(16)),
-        horizontalArrangement = Arrangement.spacedBy(rpx(12)),
-    ) {
-        labels.forEachIndexed { i, label ->
-            val on = selected == i
+        val syncText = buildString {
+            if (time.isNotBlank()) append("上次同步 ").append(time)
+            if (courses > 0) {
+                if (isNotEmpty()) append(" · ")
+                append(courses).append(" 门课程")
+            }
+        }
+        if (syncText.isNotBlank()) {
             Row(
-                Modifier
-                    .clip(RoundedCornerShape(rpx(12)))
-                    .background(if (on) PocketColor.ink else PocketColor.white)
-                    .border(
-                        rpx(2),
-                        if (on) PocketColor.ink else PocketColor.line,
-                        RoundedCornerShape(rpx(12)),
-                    )
-                    .clickable { onSelect(i) }
-                    .padding(horizontal = rpx(20), vertical = rpx(12)),
+                Modifier.padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (i >= 2) {
-                    // 「已完成 / 已截止」的图标带一圈描边，和小程序一致
-                    Box(
-                        Modifier
-                            .size(rpx(30))
-                            .clip(CircleShape)
-                            .border(
-                                rpx(2),
-                                if (on) Color.White else iconColors[i],
-                                CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            icons[i],
-                            color = if (on) Color.White else iconColors[i],
-                            fontSize = rpx(18).value.sp,
-                        )
-                    }
-                } else {
-                    Text(
-                        icons[i],
-                        color = if (on) Color.White else iconColors[i],
-                        fontSize = rpx(24).value.sp,
-                    )
-                }
-                Spacer(Modifier.width(rpx(8)))
+                Icon(
+                    imageVector = CdsIcons.Sync,
+                    contentDescription = null,
+                    tint = HwColor.muted,
+                    modifier = Modifier.size(13.dp),
+                )
+                Spacer(Modifier.width(5.dp))
                 Text(
-                    label,
-                    color = if (on) Color.White else PocketColor.sub,
-                    fontSize = rpx(24).value.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    syncText,
+                    color = HwColor.muted,
+                    fontSize = CdsType.bodySm,
                 )
             }
         }
@@ -684,152 +662,553 @@ private fun FilterRow(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun GroupHead(course: String, count: Int) {
+private fun StatRow(
+    summary: HomeworkSummary,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(top = CdsSpace.md),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        StatCell(
+            label = "未交",
+            value = summary.todoCount,
+            color = HwColor.danger,
+            icon = CdsIcons.EditNote,
+            modifier = Modifier.weight(1f),
+        )
+        StatCell(
+            label = "今天",
+            value = summary.todayCount,
+            color = HwColor.warning,
+            icon = CdsIcons.WbTwilight,
+            modifier = Modifier.weight(1f),
+        )
+        StatCell(
+            label = "已交",
+            value = summary.doneCount,
+            color = HwColor.success,
+            icon = CdsIcons.CheckCircle,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StatCell(
+    label: String,
+    value: Int,
+    color: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val shape = CdsRadius.shapeXl
+    Column(
+        modifier
+            .then(CdsShadow.sm(shape))
+            .clip(shape)
+            .background(HwColor.card)
+            .cdsTopHighlight()
+            .border(0.5.dp, HwColor.hairline, shape)
+            .padding(horizontal = CdsSpace.md, vertical = 12.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                label,
+                color = HwColor.muted,
+                fontSize = CdsType.caption,
+                fontWeight = FontWeight.Medium,
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (value == 0) HwColor.faint else color,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            value.toString(),
+            color = if (value == 0) HwColor.faint else color,
+            fontSize = 23.sp,
+            fontWeight = FontWeight.Bold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+/** 最近截止焦点卡：品牌深蓝渐变 + 等宽倒计时 + 胶囊行动按钮。 */
+@Composable
+private fun NearCard(
+    item: HomeworkItem,
+    summary: HomeworkSummary,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val (num, unit) = when {
+        item.leftMinutes >= Int.MAX_VALUE / 2 -> "—" to "未限期"
+        item.leftMinutes >= 24 * 60 -> ((item.leftMinutes + 1439) / 1440).toString() to "天后"
+        else -> ((item.leftMinutes + 59) / 60).coerceAtLeast(1).toString() to "小时后"
+    }
+    val urgent = item.leftMinutes <= 24 * 60
+    val shape = CdsRadius.shapeXxl
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(top = CdsSpace.md)
+            .then(CdsShadow.md(shape))
+            .clip(shape)
+            .background(HwColor.heroGradient)
+            .border(0.5.dp, Color.White.copy(alpha = 0.20f), shape)
+            .emilTap(onTap = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = CdsIcons.Schedule,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.80f),
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                "最近截止",
+                color = Color.White.copy(alpha = 0.80f),
+                fontSize = CdsType.caption,
+                fontWeight = FontWeight.Medium,
+            )
+            if (urgent) {
+                Spacer(Modifier.width(8.dp))
+                CdsStatusDot(
+                    color = Color(0xFFFCD34D),
+                    size = 6.dp,
+                    mode = CdsDotMode.Pulse,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                num,
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 36.sp,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                unit,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = CdsType.title,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 3.dp),
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            item.name,
+            color = Color.White,
+            fontSize = CdsType.titleLg,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 23.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = CdsIcons.School,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.70f),
+                modifier = Modifier.size(13.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                item.courseName.ifBlank { "${summary.courseCount} 门课程" },
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = CdsType.bodySm,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(CdsSpace.sm))
+            Row(
+                Modifier
+                    .clip(CdsRadius.shapePill)
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), CdsRadius.shapePill)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "去完成",
+                    color = Color.White,
+                    fontSize = CdsType.label,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = CdsIcons.AutoMirroredArrowForward,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupHead(
+    title: String,
+    count: Int,
+    icon: ImageVector,
+) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = rpx(4), end = rpx(4), top = rpx(32), bottom = rpx(12)),
-        verticalAlignment = Alignment.Bottom,
+            .padding(start = 2.dp, end = 2.dp, top = CdsSpace.lg, bottom = CdsSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = HwColor.sub,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(6.dp))
         Text(
-            course,
-            color = PocketColor.groupTitle,
-            fontSize = rpx(23).value.sp,
+            title,
+            color = HwColor.sub,
+            fontSize = CdsType.bodySm,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = rpx(1).value.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
             "$count",
-            color = PocketColor.faint,
-            fontSize = rpx(23).value.sp,
+            color = HwColor.muted,
+            fontSize = CdsType.bodySm,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = rpx(12)),
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+@Composable
+private fun DoneToggleRow(
+    count: Int,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val arrowRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = CdsMotion.base<Float>().orInstant(),
+        label = "hw-done-arrow",
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = CdsSpace.lg, bottom = CdsSpace.sm)
+            .clip(CdsRadius.shapeLg)
+            .emilTap(onTap = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = CdsIcons.CheckCircle,
+            contentDescription = null,
+            tint = HwColor.success,
+            modifier = Modifier.size(15.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "已交 / 已完成",
+            color = HwColor.sub,
+            fontSize = CdsType.bodySm,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "$count",
+            color = HwColor.muted,
+            fontSize = CdsType.bodySm,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (expanded) "收起" else "展开",
+            color = HwColor.brandInk,
+            fontSize = CdsType.label,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.width(2.dp))
+        Icon(
+            imageVector = CdsIcons.ExpandMore,
+            contentDescription = null,
+            tint = HwColor.brandInk,
+            modifier = Modifier
+                .size(16.dp)
+                .rotate(arrowRot),
         )
     }
 }
 
 /**
- * 作业卡：.hw-card
- * 白底 / 2rpx #e5e8ee / 圆角 16rpx / padding 24rpx / 左侧 6rpx 状态条
+ * 作业卡片（A2 方案）：
+ * CDS 卡片材质 + 左侧圆润状态色条 + 天数/图标块 + 课程淡色胶囊 + 右侧状态图标标签。
  */
 @Composable
-private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit) {
+private fun HwCard(
+    item: HomeworkItem,
+    highlighted: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val barColor = when {
-        item.isDone -> PocketColor.barDone
-        item.isClosed -> PocketColor.barExpired
-        else -> PocketColor.barPending
+        item.isDone -> HwColor.success
+        item.isClosed -> HwColor.danger
+        item.leftMinutes <= 24 * 60 -> HwColor.danger
+        else -> HwColor.warning
     }
-    // 逐张淡入上浮（口袋的 stagger-item 是 .32s）
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    AnimatedVisibility(
-        visible = entered,
-        enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 8 },
-    ) {
+    val cardBg by animateColorAsState(
+        targetValue = if (highlighted) HwColor.brandSoft else HwColor.card,
+        animationSpec = CdsMotion.base<Color>().orInstant(),
+        label = "hw-card-bg",
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = if (highlighted) HwColor.brandBorder else HwColor.hairline,
+        animationSpec = CdsMotion.base<Color>().orInstant(),
+        label = "hw-card-bd",
+    )
+    val shape = CdsRadius.shapeXl
+
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(bottom = rpx(16))
-            .clip(RoundedCornerShape(rpx(16)))
-            .background(if (highlighted) Color(0xFFFFFBEB) else PocketColor.white)
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
-            .clickable(onClick = onClick)
-            .heightIn(min = rpx(140)),
+            .padding(bottom = 10.dp)
+            .then(CdsShadow.sm(shape))
+            .clip(shape)
+            .background(cardBg)
+            .cdsTopHighlight()
+            .border(if (highlighted) 1.dp else 0.5.dp, cardBorder, shape)
+            .emilTap(onTap = onClick)
+            .height(IntrinsicSize.Min)
+            .padding(horizontal = 12.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(rpx(6)).height(rpx(140)).background(barColor))
-        Row(Modifier.padding(rpx(20)).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            // 天数块 hw-days
-            Column(
-                Modifier.width(rpx(90)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val (num, unit, color) = dayBlock(item)
-                Text(
-                    num,
-                    color = color,
-                    fontSize = rpx(if (num.length > 2) 34 else 46).value.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = (rpx(46).value * 1.05f).sp,
-                )
-                if (unit.isNotBlank()) {
-                    Text(
-                        unit,
-                        color = PocketColor.muted,
-                        fontSize = rpx(19).value.sp,
-                        modifier = Modifier.padding(top = rpx(4)),
+        // 左侧圆润状态色条
+        Box(
+            Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .heightIn(min = 38.dp)
+                .clip(CdsRadius.shapePill)
+                .background(barColor),
+        )
+
+        Spacer(Modifier.width(10.dp))
+
+        // 天数 / 状态图标块
+        Column(
+            Modifier.width(48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            when {
+                item.isDone -> {
+                    Icon(
+                        imageVector = CdsIcons.CheckCircle,
+                        contentDescription = "已交",
+                        tint = HwColor.success,
+                        modifier = Modifier.size(21.dp),
                     )
+                    Spacer(Modifier.height(2.dp))
+                    Text("已交", color = HwColor.muted, fontSize = CdsType.caption)
                 }
-            }
-            Spacer(Modifier.width(rpx(16)))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.name,
-                    color = PocketColor.ink,
-                    fontSize = rpx(28).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = (rpx(28).value * 1.4f).sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(rpx(10)))
-                // 小程序卡片这一行是「课程名 · 剩余时间」，右侧单独一个状态文案
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        buildString {
-                            append(item.courseName.ifBlank { "未知课程" })
-                            if (item.leftText.isNotBlank()) {
-                                append(" · ").append(item.leftText)
-                            }
-                        },
-                        color = PocketColor.muted,
-                        fontSize = rpx(20).value.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                item.isClosed -> {
+                    Icon(
+                        imageVector = CdsIcons.EventBusy,
+                        contentDescription = "已截止",
+                        tint = HwColor.danger,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.width(rpx(12)))
+                    Spacer(Modifier.height(2.dp))
+                    Text("已截止", color = HwColor.muted, fontSize = CdsType.caption)
+                }
+                else -> {
+                    val (num, unit, color) = dayNumberBlock(item)
                     Text(
-                        stateLabel(item),
-                        color = stateColor(item),
-                        fontSize = rpx(21).value.sp,
-                        fontWeight = FontWeight.Medium,
+                        num,
+                        color = color,
+                        fontSize = if (num.length > 2) 18.sp else 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 24.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                     )
+                    if (unit.isNotBlank()) {
+                        Text(
+                            unit,
+                            color = HwColor.muted,
+                            fontSize = CdsType.caption,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
                 }
             }
         }
+
+        Spacer(Modifier.width(10.dp))
+
+        // 标题 + 课程胶囊 + 剩余时间 + 右侧状态标签
+        Column(Modifier.weight(1f)) {
+            Text(
+                item.name,
+                color = HwColor.ink,
+                fontSize = CdsType.title,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 20.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HwCourseTag(
+                    text = item.courseName.ifBlank { "未知课程" },
+                    isDone = item.isDone,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (item.leftText.isNotBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        item.leftText,
+                        color = HwColor.muted,
+                        fontSize = CdsType.caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                HwStateBadge(item)
+            }
+        }
     }
+}
+
+@Composable
+private fun HwCourseTag(
+    text: String,
+    isDone: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (isDone) HwColor.fillSubtle else HwColor.brandSoft
+    val fg = if (isDone) HwColor.sub else HwColor.brandOnSoft
+    Box(
+        modifier
+            .heightIn(min = 22.dp)
+            .clip(CdsRadius.shapePill)
+            .background(bg)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = CdsType.caption,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** 左侧天数块：未交给剩余天数，已交给「已交」，过期给「过期」。 */
-private fun dayBlock(item: HomeworkItem): Triple<String, String, Color> = when {
-    item.isDone -> Triple("✓", "已交", PocketColor.success)
-    item.isClosed -> Triple("—", "已截止", PocketColor.danger)
-    item.leftMinutes == Int.MAX_VALUE -> Triple("?", "未知", PocketColor.faint)
-    item.leftMinutes <= 0 -> Triple("0", "已到期", PocketColor.danger)
-    item.leftMinutes < 60 -> Triple(item.leftMinutes.toString(), "分钟", PocketColor.warn)
-    item.leftMinutes < 24 * 60 -> Triple(((item.leftMinutes + 59) / 60).toString(), "小时", PocketColor.warn)
-    else -> Triple(((item.leftMinutes + 1439) / 1440).toString(), "天", PocketColor.ink)
+@Composable
+private fun HwStateBadge(item: HomeworkItem) {
+    val (label, color, dotMode) = when {
+        item.isDone -> Triple("已完成", HwColor.success, null)
+        item.isClosed -> Triple("已截止", HwColor.muted, null)
+        item.leftMinutes <= 24 * 60 -> Triple(
+            item.statusText.ifBlank { "即将截止" },
+            HwColor.danger,
+            CdsDotMode.Pulse,
+        )
+        else -> Triple(
+            item.statusText.ifBlank { "未提交" },
+            HwColor.sub,
+            CdsDotMode.Static,
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (item.isDone) {
+            Icon(
+                imageVector = CdsIcons.Check,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(13.dp),
+            )
+            Spacer(Modifier.width(3.dp))
+        } else if (dotMode != null) {
+            CdsStatusDot(
+                color = if (item.leftMinutes <= 24 * 60) HwColor.danger else HwColor.warning,
+                size = 6.dp,
+                mode = dotMode,
+            )
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            label,
+            color = color,
+            fontSize = CdsType.caption,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
 }
 
-private fun stateLabel(item: HomeworkItem): String = when {
-    item.isDone -> "已完成"
-    item.isClosed -> "已截止"
-    item.statusText.isNotBlank() -> item.statusText
-    else -> "未提交"
+private fun dayNumberBlock(item: HomeworkItem): Triple<String, String, Color> = when {
+    item.leftMinutes == Int.MAX_VALUE -> Triple("?", "未知", HwColor.faint)
+    item.leftMinutes <= 0 -> Triple("0", "已到期", HwColor.danger)
+    item.leftMinutes < 60 -> Triple(item.leftMinutes.toString(), "分钟", HwColor.danger)
+    item.leftMinutes < 24 * 60 -> Triple(((item.leftMinutes + 59) / 60).toString(), "小时", HwColor.warning)
+    else -> Triple(((item.leftMinutes + 1439) / 1440).toString(), "天", HwColor.ink)
 }
 
-private fun stateColor(item: HomeworkItem): Color = when {
-    item.isDone -> PocketColor.successText
-    item.isClosed -> PocketColor.muted
-    item.leftMinutes <= 24 * 60 -> PocketColor.danger
-    else -> PocketColor.muted
+@Composable
+private fun EmptyFilterCard(title: String, subtitle: String) {
+    CdsCard(
+        modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.lg),
+        elevation = CdsElevation.S2,
+        padding = CdsSpace.md,
+    ) {
+        CdsEmptyState(
+            title = title,
+            subtitle = subtitle,
+        )
+    }
 }
 
-/** 9010 验证码区块：虚线框 + 图 + 输入 + 黑色按钮，照 .captcha-* 样式。 */
+/** 9010 验证码区块：CDS 卡片 + 矢量图标。 */
 @Composable
 internal fun CaptchaBlock(
     image: ByteArray?,
@@ -839,53 +1218,70 @@ internal fun CaptchaBlock(
     onReload: () -> Unit,
     onSubmit: () -> Unit,
     onDismiss: () -> Unit = {},
-    /** 提交结果：显示在按钮下面，不用 Toast（Toast 会被输入法挡住）。 */
     hint: String = "",
     hintIsError: Boolean = false,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = rpx(16))
-            .clip(RoundedCornerShape(rpx(16)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
-            .padding(rpx(24)),
+    CdsCard(
+        modifier = Modifier.fillMaxWidth().padding(bottom = CdsSpace.sm),
+        elevation = CdsElevation.S2,
+        padding = CdsLayout.cardPadding,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "超星要求输入验证码",
-                color = PocketColor.ink,
-                fontSize = rpx(26).value.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            // 不想看就直接忽略，列表已经能用了
-            Text(
-                "忽略",
-                color = PocketColor.muted,
-                fontSize = rpx(22).value.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(rpx(10)))
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = rpx(16), vertical = rpx(8)),
-            )
-        }
-        Text(
-            "过掉这一次，后面一小时就不会再被打断",
-            color = PocketColor.muted,
-            fontSize = rpx(21).value.sp,
-            modifier = Modifier.padding(top = rpx(4)),
-        )
-        Spacer(Modifier.height(rpx(16)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier
-                    .size(width = rpx(260), height = rpx(100))
-                    .clip(RoundedCornerShape(rpx(12)))
-                    .background(Color(0xFFF2F4F7))
-                    .border(rpx(2), Color(0xFFC9CFD9), RoundedCornerShape(rpx(12)))
-                    .clickable(onClick = onReload),
+                    .size(28.dp)
+                    .clip(CdsRadius.shapeLg)
+                    .background(HwColor.brandSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CdsIcons.Security,
+                    contentDescription = null,
+                    tint = HwColor.brandInk,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "超星要求输入验证码",
+                color = HwColor.ink,
+                fontSize = CdsType.title,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                Modifier
+                    .clip(CdsRadius.shapePill)
+                    .emilTap(onTap = onDismiss)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = CdsIcons.Close,
+                    contentDescription = "忽略",
+                    tint = HwColor.muted,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(3.dp))
+                Text("忽略", color = HwColor.muted, fontSize = CdsType.bodySm)
+            }
+        }
+        Text(
+            "过掉这一次，后面一小时就不会再被打断",
+            color = HwColor.muted,
+            fontSize = CdsType.bodySm,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Spacer(Modifier.height(CdsSpace.md))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val imgShape = CdsRadius.shapeLg
+            Box(
+                Modifier
+                    .size(width = 124.dp, height = 46.dp)
+                    .clip(imgShape)
+                    .background(HwColor.surfaceSubtle)
+                    .border(0.5.dp, HwColor.borderStrong, imgShape)
+                    .emilTap(onTap = onReload),
                 contentAlignment = Alignment.Center,
             ) {
                 val bitmap = remember(image) {
@@ -898,201 +1294,213 @@ internal fun CaptchaBlock(
                     Image(
                         bitmap = bitmap,
                         contentDescription = "验证码",
-                        modifier = Modifier.fillMaxSize().padding(rpx(6)),
+                        modifier = Modifier.fillMaxSize().padding(3.dp),
                     )
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(3.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = CdsIcons.Refresh,
+                            contentDescription = "换一张",
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
                 } else {
-                    Text(
-                        if (busy) "加载中…" else "点击加载",
-                        color = PocketColor.muted,
-                        fontSize = rpx(22).value.sp,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = CdsIcons.Refresh,
+                            contentDescription = null,
+                            tint = HwColor.muted,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (busy) "加载中…" else "点击加载",
+                            color = HwColor.muted,
+                            fontSize = CdsType.bodySm,
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.width(rpx(16)))
+            Spacer(Modifier.width(CdsSpace.sm))
+            val inputShape = CdsRadius.shapeLg
             Box(
                 Modifier
                     .weight(1f)
-                    .height(rpx(72))
-                    .clip(RoundedCornerShape(rpx(12)))
-                    .background(PocketColor.fill)
-                    .padding(horizontal = rpx(20)),
+                    .height(46.dp)
+                    .clip(inputShape)
+                    .background(HwColor.surfaceSubtle)
+                    .border(0.5.dp, HwColor.borderStrong, inputShape)
+                    .padding(horizontal = CdsSpace.md),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (code.isEmpty()) {
-                    Text("输入验证码", color = PocketColor.muted, fontSize = rpx(22).value.sp)
+                    Text("输入验证码", color = HwColor.faint, fontSize = CdsType.body)
                 }
                 BasicTextField(
                     value = code,
                     onValueChange = onCodeChange,
                     singleLine = true,
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = PocketColor.ink,
-                        fontSize = rpx(26).value.sp,
+                    textStyle = TextStyle(
+                        color = HwColor.ink,
+                        fontSize = CdsType.title,
                     ),
+                    cursorBrush = SolidColor(HwColor.brandInk),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        Spacer(Modifier.height(rpx(16)))
-        // ★ 之前用 height(72rpx) + padding(22rpx) 撑文字，两者相加超过高度，
-        //   结果文字被裁成半截。改成 Box 居中，高度只由外框决定。
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(rpx(88))
-                .clip(RoundedCornerShape(rpx(12)))
-                .background(PocketColor.ink)
-                .clickable(enabled = !busy && code.isNotBlank(), onClick = onSubmit),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (busy) "提交中…" else "提交验证",
-                color = Color.White,
-                fontSize = rpx(26).value.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-            )
-        }
+        Spacer(Modifier.height(CdsSpace.md))
+        CdsButton(
+            text = if (busy) "提交中…" else "提交验证",
+            onClick = onSubmit,
+            enabled = !busy && code.isNotBlank(),
+            loading = busy,
+            icon = CdsIcons.CheckCircle,
+            size = CdsButtonSize.LG,
+            variant = CdsButtonVariant.Primary,
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (hint.isNotBlank()) {
             Text(
                 hint,
-                color = if (hintIsError) PocketColor.danger else PocketColor.successText,
-                fontSize = rpx(21).value.sp,
-                modifier = Modifier.padding(top = rpx(10)),
+                color = if (hintIsError) HwColor.danger else HwColor.success,
+                fontSize = CdsType.bodySm,
+                modifier = Modifier.padding(top = CdsSpace.sm),
             )
         }
     }
 }
 
 @Composable
-private fun WarnCard(text: String, onDismiss: () -> Unit = {}) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = rpx(16))
-            .clip(RoundedCornerShape(rpx(12)))
-            .background(Color(0xFFFDF8F1))
-            .border(rpx(2), Color(0xFFF2E6D4), RoundedCornerShape(rpx(12)))
-            .padding(rpx(20)),
-        verticalAlignment = Alignment.Top,
+private fun EmptyCard(
+    title: String,
+    subtitle: String,
+    onRefresh: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize().padding(CdsLayout.gutter),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            color = Color(0xFFA1610C),
-            fontSize = rpx(22).value.sp,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "×",
-            color = Color(0xFFA1610C),
-            fontSize = rpx(28).value.sp,
-            modifier = Modifier
-                .clickable(onClick = onDismiss)
-                .padding(start = rpx(16), end = rpx(4)),
-        )
-    }
-}
-
-@Composable
-private fun EmptyCard(title: String, subtitle: String) {
-    Column(
-        Modifier.fillMaxSize().padding(rpx(48)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, color = PocketColor.ink, fontSize = rpx(28).value.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            subtitle,
-            color = PocketColor.muted,
-            fontSize = rpx(24).value.sp,
-            modifier = Modifier.padding(top = rpx(12)),
-        )
-    }
-}
-
-@Composable
-private fun ErrorCard(message: String, detail: String, onRetry: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = rpx(24), vertical = rpx(40))
-            .clip(RoundedCornerShape(rpx(24)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(24)))
-            .padding(rpx(48)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("加载失败", color = PocketColor.ink, fontSize = rpx(28).value.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            message,
-            color = PocketColor.sub,
-            fontSize = rpx(24).value.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = rpx(12)),
-        )
-        if (detail.isNotBlank()) {
-            Text(
-                detail,
-                color = PocketColor.muted,
-                fontSize = rpx(20).value.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = rpx(8)),
+        CdsCard(elevation = CdsElevation.S2, padding = CdsSpace.md) {
+            CdsEmptyState(
+                title = title,
+                subtitle = subtitle,
+                action = {
+                    CdsButton(
+                        text = "刷新看看",
+                        onClick = onRefresh,
+                        icon = CdsIcons.Refresh,
+                        variant = CdsButtonVariant.Secondary,
+                    )
+                },
             )
         }
-        Text(
-            "重试",
-            color = Color.White,
-            fontSize = rpx(26).value.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier
-                .padding(top = rpx(28))
-                .clip(RoundedCornerShape(rpx(40)))
-                .background(PocketColor.ink)
-                .clickable(onClick = onRetry)
-                .padding(horizontal = rpx(48), vertical = rpx(16)),
-        )
     }
 }
 
-/** 骨架屏：口袋的 skeleton-shimmer 是一条横向扫光。 */
+@Composable
+private fun ErrorCard(
+    icon: ImageVector,
+    title: String,
+    message: String,
+    detail: String,
+    onRetry: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxSize().padding(CdsLayout.gutter),
+        contentAlignment = Alignment.Center,
+    ) {
+        CdsCard(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CdsElevation.S2,
+            padding = CdsSpace.xl,
+        ) {
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(HwColor.dangerSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = HwColor.danger,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Spacer(Modifier.height(CdsSpace.md))
+                Text(
+                    title,
+                    color = HwColor.ink,
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    message,
+                    color = HwColor.sub,
+                    fontSize = CdsType.body,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = CdsSpace.xs),
+                )
+                if (detail.isNotBlank()) {
+                    Text(
+                        detail,
+                        color = HwColor.muted,
+                        fontSize = CdsType.bodySm,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = CdsSpace.xs),
+                    )
+                }
+                Spacer(Modifier.height(CdsSpace.lg))
+                CdsButton(
+                    text = "重试",
+                    onClick = onRetry,
+                    icon = CdsIcons.Refresh,
+                    size = CdsButtonSize.LG,
+                    variant = CdsButtonVariant.Primary,
+                )
+            }
+        }
+    }
+}
+
+/** 列表骨架屏：贴合四段顶部 + 卡片流高度，避免加载完成时跳动。 */
 @Composable
 private fun LoadingSkeleton() {
-    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer")
-    val shift by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(1100),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
-        ),
-        label = "shimmerShift",
-    )
     Column(
-        Modifier.fillMaxSize().padding(horizontal = rpx(24), vertical = rpx(16)),
-        verticalArrangement = Arrangement.spacedBy(rpx(16)),
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.md),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        repeat(5) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(rpx(140))
-                    .clip(RoundedCornerShape(rpx(16)))
-                    .background(PocketColor.white)
-                    .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
-                    .drawWithContent {
-                        drawContent()
-                        val w = size.width
-                        drawRect(
-                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                0f to Color.Transparent,
-                                0.5f to Color(0x14000000),
-                                1f to Color.Transparent,
-                                startX = w * (shift - 0.3f),
-                                endX = w * (shift + 0.3f),
-                            ),
-                        )
-                    },
-            )
+        HwShimmerBox(Modifier.fillMaxWidth().height(48.dp), shape = CdsRadius.shapeXl)
+        HwShimmerBox(Modifier.width(160.dp).height(18.dp), shape = CdsRadius.shapeMd)
+        HwShimmerBox(Modifier.width(220.dp).height(34.dp), shape = CdsRadius.shapeMd)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            repeat(3) {
+                HwShimmerBox(Modifier.weight(1f).height(68.dp), shape = CdsRadius.shapeXl)
+            }
+        }
+        HwShimmerBox(Modifier.fillMaxWidth().height(144.dp), shape = CdsRadius.shapeXxl)
+        HwShimmerBox(Modifier.fillMaxWidth().height(42.dp), shape = CdsRadius.shapeXl)
+        repeat(3) {
+            HwShimmerBox(Modifier.fillMaxWidth().height(76.dp), shape = CdsRadius.shapeXl)
         }
     }
 }

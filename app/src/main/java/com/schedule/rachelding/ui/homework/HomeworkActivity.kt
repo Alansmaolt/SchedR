@@ -7,14 +7,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,19 +30,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.theme.TimetableTheme
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsShadow
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.orInstant
 
 /**
  * 作业页的原生承载。
  *
  * 页面内部两级：列表 ↔ 作答。
- *   · 列表**常驻**在组合树里，作答页/骨架是盖在上面的不透明层 —— 返回不跳位；
- *   · 验证码是独立弹窗，不占整页，错误直接显示在按钮下面。
+ *   · 列表**常驻**在组合树里，作答页/骨架以滑动+缩放转场盖在上面 —— 返回不跳位；
+ *   · 验证码是独立弹窗，支持暗色模式与系统栏图标联动。
  */
 class HomeworkActivity : ComponentActivity() {
 
@@ -54,13 +68,21 @@ class HomeworkActivity : ComponentActivity() {
 
                 val homeworkListState = rememberLazyListState()
                 val detail = state.detail
+                // 缓存最后一份已加载的详情，退出动画期间不会闪回骨架屏
+                var lastDetail by remember { mutableStateOf<HomeworkDetail?>(null) }
+                if (detail != null) {
+                    lastDetail = detail
+                } else if (state.detailLoading) {
+                    lastDetail = null
+                }
+
                 // 从通知中心「长按直达」进来时栈里只有作答页：
-                // 返回（按键 / 侧滑）应该退出回通知中心，而不是落回作业列表
+                // 返回（按键 / 侧滑）直接退出回通知中心，不再落回作业列表
                 BackHandler(enabled = detail != null || state.detailLoading) {
                     if (autoOpen) finish() else vm.closeDetail()
                 }
 
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(HwColor.bg)) {
                     // ① 列表常驻
                     HomeworkScreen(
                         state = state,
@@ -77,56 +99,86 @@ class HomeworkActivity : ComponentActivity() {
                         onConsumeToast = vm::consumeToast,
                     )
 
-                    // ② 盖在上面的层级：加载骨架 或 作答页
-                    val overlay = detail != null || (detail == null && state.detailLoading)
-                    if (overlay) {
+                    // ② 作答页 / 骨架屏覆盖层（平滑滑动 + 缩放转场）
+                    val overlayVisible = detail != null || state.detailLoading
+                    AnimatedVisibility(
+                        visible = overlayVisible,
+                        enter = slideInHorizontally(
+                            animationSpec = CdsMotion.formSlide<androidx.compose.ui.unit.IntOffset>().orInstant(),
+                            initialOffsetX = { (it * 0.16f).toInt() },
+                        ) + scaleIn(
+                            animationSpec = CdsMotion.formSlide<Float>().orInstant(),
+                            initialScale = 0.97f,
+                        ) + fadeIn(CdsMotion.base<Float>().orInstant()),
+                        exit = slideOutHorizontally(
+                            animationSpec = CdsMotion.snap<androidx.compose.ui.unit.IntOffset>().orInstant(),
+                            targetOffsetX = { (it * 0.14f).toInt() },
+                        ) + scaleOut(
+                            animationSpec = CdsMotion.snap<Float>().orInstant(),
+                            targetScale = 0.98f,
+                        ) + fadeOut(CdsMotion.snap<Float>().orInstant()),
+                    ) {
+                        val activeDetail = detail ?: if (!state.detailLoading) lastDetail else null
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFFF7F8FA))
-                                // 吞掉点击，避免触摸穿透到下面的列表
+                                .background(HwColor.bg)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
                                 ) { },
                         ) {
-                            if (detail == null) {
-                                HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
-                            } else {
-                                HomeworkDetailScreen(
-                                    detail = detail,
-                                    leftText = state.detailLeftText,
-                                    submitting = state.submitting,
-                                    message = state.message,
-                                    messageIsError = state.messageIsError,
-                                    onBack = { if (autoOpen) finish() else vm.closeDetail() },
-                                    onSaveDraft = vm::saveDraft,
-                                    onSubmit = vm::submitNow,
-                                    onConsumeMessage = vm::consumeMessage,
-                                    onUploadImage = vm::uploadImage,
-                                    // 附件多半要登录态，交给内置 WebView
-                                    onOpenAttachment = { url ->
-                                        // 在 Box 作用域里 this 是 BoxScope，要显式指向 Activity
-                                        com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
-                                            .start(this@HomeworkActivity, url)
-                                    },
-                                    attachmentEvent = state.attachmentEvent,
-                                    onConsumeAttachment = vm::consumeAttachment,
-                                    onRedo = vm::redo,
-                                    onUploadFile = vm::uploadFile,
-                                    imageLoader = { url -> vm.loadImage(url) },
-                                )
+                            Crossfade(
+                                targetState = activeDetail,
+                                animationSpec = CdsMotion.base<Float>().orInstant(),
+                                label = "hw-detail-crossfade",
+                            ) { shown ->
+                                if (shown == null) {
+                                    HomeworkDetailSkeleton(onBack = {
+                                        if (autoOpen) finish() else vm.closeDetail()
+                                    })
+                                } else {
+                                    HomeworkDetailScreen(
+                                        detail = shown,
+                                        leftText = state.detailLeftText,
+                                        submitting = state.submitting,
+                                        message = state.message,
+                                        messageIsError = state.messageIsError,
+                                        onBack = { if (autoOpen) finish() else vm.closeDetail() },
+                                        onSaveDraft = vm::saveDraft,
+                                        onSubmit = vm::submitNow,
+                                        onConsumeMessage = vm::consumeMessage,
+                                        onUploadImage = vm::uploadImage,
+                                        onOpenAttachment = { url ->
+                                            com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
+                                                .start(this@HomeworkActivity, url)
+                                        },
+                                        attachmentEvent = state.attachmentEvent,
+                                        onConsumeAttachment = vm::consumeAttachment,
+                                        onRedo = vm::redo,
+                                        onUploadFile = vm::uploadFile,
+                                        imageLoader = { url -> vm.loadImage(url) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // ③ 验证码弹窗
+                // ③ 验证码弹窗（自适应暗色模式与系统栏图标）
                 if (state.captcha != null && !state.captchaDismissed) {
                     var captchaInput by remember { mutableStateOf("") }
                     Dialog(onDismissRequest = { vm.dismissCaptcha() }) {
-                        Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
-                            Box(Modifier.padding(16.dp)) {
+                        SyncSystemBarIcons()
+                        val dialogShape = CdsRadius.shapeXxl
+                        Surface(
+                            shape = dialogShape,
+                            color = HwColor.card,
+                            modifier = Modifier
+                                .then(CdsShadow.popover(dialogShape))
+                                .border(0.5.dp, HwColor.hairline, dialogShape),
+                        ) {
+                            Box(Modifier.padding(CdsSpace.lg)) {
                                 CaptchaBlock(
                                     image = state.captchaImage,
                                     busy = state.captchaBusy,

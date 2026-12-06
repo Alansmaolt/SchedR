@@ -1,28 +1,28 @@
 package com.schedule.rachelding.ui.homework
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,50 +32,72 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkAnswerHtml
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
-import kotlinx.coroutines.launch
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkQuestion
 import com.schedule.rachelding.data.xuexitong.homework.QuestionKind
 import com.schedule.rachelding.data.xuexitong.homework.QuestionOption
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.emilEnter
+import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.common.rememberEmilEnter
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsCard
+import com.schedule.rachelding.ui.theme.cds.CdsDotMode
+import com.schedule.rachelding.ui.theme.cds.CdsElevation
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsShadow
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsStatusDot
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
+import com.schedule.rachelding.ui.theme.cds.orInstant
+import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.LocalDateTime
 
 /**
- * 作答页。
- *
- * 视觉照口袋的 `homework-detail.wxss`：
- *   q-card 白底 2rpx #eaedf2 / 圆角 20rpx / padding 28rpx
- *   option-row 2rpx #e5e8ee / 圆角 10rpx / padding 14rpx 20rpx
- *   option-key 32rpx 圆（多选 7rpx 方）/ 选中黑底白字
- *   submit-btn 黑底 / 圆角 16rpx / 28rpx 字 / padding 24rpx
+ * 作业详情 / 作答页（CDS 视觉规范 + EmilMotion 手感）。
  */
 @Composable
 fun HomeworkDetailScreen(
@@ -142,62 +164,136 @@ fun HomeworkDetailScreen(
         onConsumeAttachment()
     }
 
-    // 全屏看图：(图片列表, 起始索引)
     var viewer by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
-    val questionListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val questionListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var confirmSubmit by remember { mutableStateOf(false) }
+    var sheetExpanded by remember { mutableStateOf(false) }
+    var confirmClearQuestion by remember { mutableStateOf<HomeworkQuestion?>(null) }
     val answered = detail.questions.count { q -> q.answeredBy(answers[q.questionId].orEmpty()) }
+    val activeQuestionIdx by remember {
+        derivedStateOf {
+            (questionListState.firstVisibleItemIndex - 1).coerceIn(0, (detail.questions.size - 1).coerceAtLeast(0))
+        }
+    }
 
-    Column(Modifier.fillMaxSize().background(PocketColor.bg).imePadding()) {
-        DetailNavBar(
+    Column(Modifier.fillMaxSize().background(HwColor.bg).imePadding()) {
+        HwTopBar(
             title = "作业详情",
-            subtitle = "",
             onBack = onBack,
-        )
+        ) {
+            if (detail.questions.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .clip(CdsRadius.shapePill)
+                        .background(if (sheetExpanded) HwColor.brandFill else HwColor.brandSoft)
+                        .emilTap(onTap = { sheetExpanded = !sheetExpanded })
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = CdsIcons.AutoMirroredList,
+                        contentDescription = "答题卡",
+                        tint = if (sheetExpanded) Color.White else HwColor.brandOnSoft,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "$answered/${detail.questions.size}",
+                        color = if (sheetExpanded) Color.White else HwColor.brandOnSoft,
+                        fontSize = CdsType.label,
+                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+        }
 
-        // 顶部状态卡：进行中 / 剩余 / 已答 / 满分（照口袋的作业详情头）
+        // 顶部状态卡
         StatusCard(detail = detail, answered = answered, leftText = leftText)
 
-        if (message != null) {
-            Text(
-                message,
-                color = if (messageIsError) PocketColor.danger else PocketColor.successText,
-                fontSize = rpx(22).value.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = rpx(24), vertical = rpx(12))
-                    .clip(RoundedCornerShape(rpx(12)))
-                    .background(if (messageIsError) Color(0xFFFDECEC) else PocketColor.successSoft)
-                    .clickable(onClick = onConsumeMessage)
-                    .padding(rpx(16)),
+        // 横向可滚动题号条 + 可展开多行答题卡（底部腾出空间，只留单层操作栏）
+        if (detail.questions.isNotEmpty()) {
+            QuestionNavigatorBar(
+                questions = detail.questions,
+                answers = answers,
+                activeIndex = activeQuestionIdx,
+                expanded = sheetExpanded,
+                onToggleExpand = { sheetExpanded = !sheetExpanded },
+                onJump = { idx ->
+                    sheetExpanded = false
+                    scope.launch { questionListState.animateScrollToItem(idx + 1) }
+                },
             )
         }
 
-        // 只读页说明按口袋的做法放到最底部（查看模式栏），顶部不再压黄底
+        AnimatedVisibility(
+            visible = message != null,
+            enter = expandVertically(CdsMotion.base<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                fadeIn(CdsMotion.base<Float>().orInstant()),
+            exit = shrinkVertically(CdsMotion.snap<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                fadeOut(CdsMotion.snap<Float>().orInstant()),
+        ) {
+            if (message != null) {
+                HwMessageBanner(
+                    text = message,
+                    icon = if (messageIsError) CdsIcons.ErrorOutline else CdsIcons.CheckCircle,
+                    fg = if (messageIsError) HwColor.danger else HwColor.success,
+                    bg = if (messageIsError) HwColor.dangerSoft else HwColor.successSoft,
+                    borderColor = (if (messageIsError) HwColor.danger else HwColor.success).copy(alpha = 0.25f),
+                    onClick = onConsumeMessage,
+                    onDismiss = onConsumeMessage,
+                    modifier = Modifier.padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.xs),
+                )
+            }
+        }
 
         if (detail.attachments.isNotEmpty()) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = rpx(24), vertical = rpx(8)),
+                    .padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.xs),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 detail.attachments.forEach { att ->
-                    Text(
-                        att.name,
-                        color = PocketColor.sub,
-                        fontSize = rpx(22).value.sp,
-                        modifier = Modifier
+                    val attShape = CdsRadius.shapeLg
+                    Row(
+                        Modifier
                             .fillMaxWidth()
-                            .padding(bottom = rpx(8))
-                            .clip(RoundedCornerShape(rpx(10)))
-                            .background(PocketColor.white)
-                            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(10)))
-                            .clickable(enabled = att.href.isNotBlank()) {
+                            .then(CdsShadow.sm(attShape))
+                            .clip(attShape)
+                            .background(HwColor.card)
+                            .border(0.5.dp, HwColor.hairline, attShape)
+                            .emilTap(enabled = att.href.isNotBlank()) {
                                 if (att.href.isNotBlank()) onOpenAttachment(att.href)
                             }
-                            .padding(horizontal = rpx(20), vertical = rpx(16)),
-                    )
+                            .padding(horizontal = CdsSpace.md, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = CdsIcons.Description,
+                            contentDescription = null,
+                            tint = HwColor.brandInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(CdsSpace.sm))
+                        Text(
+                            att.name,
+                            color = HwColor.ink,
+                            fontSize = CdsType.bodySm,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(CdsSpace.sm))
+                        Icon(
+                            imageVector = CdsIcons.OpenInBrowser,
+                            contentDescription = "打开附件",
+                            tint = HwColor.muted,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             }
         }
@@ -206,34 +302,43 @@ fun HomeworkDetailScreen(
             state = questionListState,
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(
-                start = rpx(24), end = rpx(24), top = rpx(8), bottom = rpx(32),
+                start = CdsLayout.gutter,
+                end = CdsLayout.gutter,
+                top = CdsSpace.sm,
+                bottom = CdsSpace.xl,
             ),
         ) {
             item(key = "q-head") {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = rpx(16)),
+                    Modifier.fillMaxWidth().padding(bottom = CdsSpace.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "题目",
-                        color = PocketColor.ink,
-                        fontSize = rpx(26).value.sp,
+                        "题目列表",
+                        color = HwColor.ink,
+                        fontSize = CdsType.title,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         "共 ${detail.questions.size} 道",
-                        color = PocketColor.muted,
-                        fontSize = rpx(21).value.sp,
+                        color = HwColor.muted,
+                        fontSize = CdsType.bodySm,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                     )
                 }
             }
-            items(detail.questions, key = { it.questionId.ifBlank { it.index.toString() } }) { q ->
+            itemsIndexed(
+                detail.questions,
+                key = { idx, q -> "q-$idx-${q.questionId}" },
+            ) { idx, q ->
+                val enter = rememberEmilEnter(idx.coerceAtMost(6), detail.workId)
                 QuestionCard(
                     question = q,
                     value = answers[q.questionId].orEmpty(),
                     editable = !detail.readOnly,
                     canUpload = detail.upload.ready,
+                    isAnswered = q.answeredBy(answers[q.questionId].orEmpty()),
                     onChange = { answers[q.questionId] = it },
                     onPickImage = {
                         pickFor = q.questionId
@@ -243,110 +348,110 @@ fun HomeworkDetailScreen(
                         fileFor = q.questionId
                         filePicker.launch("*/*")
                     },
+                    onRequestClear = { confirmClearQuestion = q },
                     showMyAnswer = detail.readOnly,
                     imageLoader = imageLoader,
-                    onOpenImage = { list, idx -> viewer = list to idx },
+                    onOpenImage = { list, imgIdx -> viewer = list to imgIdx },
+                    modifier = Modifier.emilEnter(enter),
                 )
             }
             if (detail.questions.isEmpty() && detail.fallbackText.isNotBlank()) {
                 item {
-                    Text(
-                        detail.fallbackText,
-                        color = PocketColor.sub,
-                        fontSize = rpx(24).value.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(rpx(20)))
-                            .background(PocketColor.white)
-                            .padding(rpx(28)),
-                    )
+                    CdsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevation = CdsElevation.S2,
+                        padding = CdsLayout.cardPaddingLg,
+                    ) {
+                        Text(
+                            detail.fallbackText,
+                            color = HwColor.sub,
+                            fontSize = CdsType.body,
+                            lineHeight = 20.sp,
+                        )
+                    }
                 }
             }
         }
 
-        // 答题卡：题号方块 + 已答/总数，点方块跳到那一题
-        if (detail.questions.isNotEmpty()) {
-            AnswerSheet(
-                questions = detail.questions,
-                answers = answers,
-                onJump = { idx ->
-                    scope.launch { questionListState.animateScrollToItem(idx + 1) }
-                },
-            )
-        }
-
+        // 底部唯一操作栏（只读栏 / 双按钮提交栏）
         if (detail.readOnly) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .background(PocketColor.white)
-                    .padding(horizontal = rpx(24), vertical = rpx(16)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "👁  查看模式",
-                    color = PocketColor.ink,
-                    fontSize = rpx(24).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "  仅可查看，不能在此提交",
-                    color = PocketColor.muted,
-                    fontSize = rpx(21).value.sp,
-                    modifier = Modifier.weight(1f),
-                )
-
+            Column(Modifier.fillMaxWidth().background(HwColor.card).navigationBarsPadding()) {
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CdsLayout.gutter, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(CdsRadius.shapeLg)
+                            .background(HwColor.brandSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = CdsIcons.Visibility,
+                            contentDescription = null,
+                            tint = HwColor.brandInk,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "查看模式",
+                            color = HwColor.ink,
+                            fontSize = CdsType.body,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "仅可查看作答详情，当前不可提交",
+                            color = HwColor.muted,
+                            fontSize = CdsType.caption,
+                        )
+                    }
+                }
             }
-        }
-
-        // 提交栏滑入（口袋 CSS 的 barIn .26s）
-        var barIn by remember { mutableStateOf(false) }
-        LaunchedEffect(detail) { barIn = true }
-        if (!detail.readOnly) {
+        } else {
+            var barIn by remember { mutableStateOf(false) }
+            LaunchedEffect(detail) { barIn = true }
             AnimatedVisibility(
                 visible = barIn,
-                enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it },
+                enter = fadeIn(CdsMotion.base<Float>().orInstant()) +
+                    slideInVertically(CdsMotion.sheet<androidx.compose.ui.unit.IntOffset>().orInstant()) { it },
             ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .background(PocketColor.white)
-                    .padding(horizontal = rpx(24), vertical = rpx(16)),
-                horizontalArrangement = Arrangement.spacedBy(rpx(20)),
-            ) {
-                // 次要：暂存（白底描边）
-                Text(
-                    if (submitting) "处理中…" else "暂存草稿",
-                    color = PocketColor.sub,
-                    fontSize = rpx(26).value.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(rpx(84))
-                        .clip(RoundedCornerShape(rpx(12)))
-                        .background(PocketColor.white)
-                        .border(rpx(4), Color(0xFFD3D8E1), RoundedCornerShape(rpx(12)))
-                        .clickable(enabled = !submitting) { onSaveDraft(answers.toMap()) }
-                        .padding(vertical = rpx(24)),
-                )
-                // 主操作：提交（黑底）
-                Text(
-                    if (submitting) "处理中…" else "提交作业",
-                    color = Color.White,
-                    fontSize = rpx(28).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(rpx(84))
-                        .clip(RoundedCornerShape(rpx(16)))
-                        .background(PocketColor.ink)
-                        .clickable(enabled = !submitting) { confirmSubmit = true }
-                        .padding(vertical = rpx(24)),
-                )
-            }
+                Column(Modifier.fillMaxWidth().background(HwColor.card).navigationBarsPadding()) {
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = CdsLayout.gutter, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CdsButton(
+                            text = if (submitting) "处理中…" else "暂存草稿",
+                            onClick = { onSaveDraft(answers.toMap()) },
+                            enabled = !submitting,
+                            loading = submitting,
+                            icon = CdsIcons.EditNote,
+                            size = CdsButtonSize.LG,
+                            variant = CdsButtonVariant.Outline,
+                            modifier = Modifier.weight(1f),
+                        )
+                        CdsButton(
+                            text = if (submitting) "提交中…" else "提交作业",
+                            onClick = { confirmSubmit = true },
+                            enabled = !submitting,
+                            loading = submitting,
+                            icon = CdsIcons.CloudUpload,
+                            size = CdsButtonSize.LG,
+                            variant = CdsButtonVariant.Primary,
+                            modifier = Modifier.weight(1.15f),
+                        )
+                    }
+                }
             }
         }
     }
@@ -361,379 +466,256 @@ fun HomeworkDetailScreen(
     }
 
     if (confirmSubmit) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { confirmSubmit = false },
-            title = { Text("确认提交作业") },
+            containerColor = HwColor.card,
+            icon = {
+                Icon(
+                    imageVector = CdsIcons.CloudUpload,
+                    contentDescription = null,
+                    tint = HwColor.brandInk,
+                )
+            },
+            title = { Text("确认提交作业", color = HwColor.ink, fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "提交后通常不能撤回。\n已答 $answered/${detail.questions.size} 题。\n建议先「暂存草稿」验证一次。",
+                    "提交后通常不能撤回。\n已答 $answered/${detail.questions.size} 题，建议先「暂存草稿」核对一遍。",
+                    color = HwColor.sub,
+                    fontSize = CdsType.body,
+                    lineHeight = 20.sp,
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmSubmit = false
-                    onSubmit(answers.toMap())
-                }) { Text("确认交卷") }
+                CdsButton(
+                    text = "确认交卷",
+                    onClick = {
+                        confirmSubmit = false
+                        onSubmit(answers.toMap())
+                    },
+                    icon = CdsIcons.CheckCircle,
+                    size = CdsButtonSize.MD,
+                    variant = CdsButtonVariant.Primary,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmSubmit = false }) { Text("再想想") }
+                TextButton(onClick = { confirmSubmit = false }) {
+                    Text("再想想", color = HwColor.sub)
+                }
+            },
+        )
+    }
+
+    confirmClearQuestion?.let { q ->
+        AppAlertDialog(
+            onDismissRequest = { confirmClearQuestion = null },
+            containerColor = HwColor.card,
+            icon = {
+                Icon(
+                    imageVector = CdsIcons.DeleteOutline,
+                    contentDescription = null,
+                    tint = HwColor.danger,
+                )
+            },
+            title = {
+                Text("清空第 ${q.index} 题作答？", color = HwColor.ink, fontWeight = FontWeight.SemiBold)
+            },
+            text = {
+                Text(
+                    "清空将移除当前输入的文字和图片；如需恢复，可点击工具栏「还原」找回上次保存内容。",
+                    color = HwColor.sub,
+                    fontSize = CdsType.body,
+                    lineHeight = 20.sp,
+                )
+            },
+            confirmButton = {
+                CdsButton(
+                    text = "确认清空",
+                    onClick = {
+                        answers[q.questionId] = ""
+                        confirmClearQuestion = null
+                    },
+                    icon = CdsIcons.DeleteOutline,
+                    size = CdsButtonSize.MD,
+                    variant = CdsButtonVariant.Danger,
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearQuestion = null }) {
+                    Text("取消", color = HwColor.sub)
+                }
             },
         )
     }
 }
 
-/** 答案图片：按 URL 拉字节再解码，失败就留占位。 */
-@Composable
-private fun AnswerImage(
-    url: String,
-    loader: suspend (String) -> ByteArray,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(url) {
-        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
-    }
-    val bmp = remember(bytes) {
-        bytes?.takeIf { it.isNotEmpty() }?.let {
-            runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-                .getOrNull()?.asImageBitmap()
-        }
-    }
-    Box(
-        modifier
-            // 缩略图固定小尺寸（约 96dp 宽），统一 3:4，内容裁切填满 —— 比例一致才对得齐
-            .width(rpx(200))
-            .aspectRatio(0.75f)
-            .clip(RoundedCornerShape(rpx(12)))
-            .background(Color(0xFFEFEFEF))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = "答案图片",
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text("图片", color = PocketColor.faint, fontSize = rpx(20).value.sp)
-        }
-    }
-}
-
 /**
- * 简答作答区，照口袋 `homework-detail`：
- *   提示条（上次答案 / 可直接在下方修改）→ 带边框的框
- *   框内：文本输入 → 图片缩略（右上角 × 删）→ 分割线 → 工具条（上传图片 / 上传附件 / 还原 / 清空）
+ * 题号导航条（A4 方案）：
+ * 单行可横向滚动，点击顶部或右侧「展开」可切换多行网格答题卡。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EssayAnswerBlock(
-    hasLastAnswer: Boolean,
-    plainValue: String,
-    images: List<String>,
-    editable: Boolean,
-    canUpload: Boolean,
-    imageLoader: suspend (String) -> ByteArray,
-    onChange: (String) -> Unit,
-    onRemoveImage: (String) -> Unit,
-    onOpenImage: (Int) -> Unit,
-    onPickImage: () -> Unit,
-    onPickFile: () -> Unit,
-    onRestore: () -> Unit,
-    onClear: () -> Unit,
+private fun QuestionNavigatorBar(
+    questions: List<HomeworkQuestion>,
+    answers: Map<String, String>,
+    activeIndex: Int,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onJump: (Int) -> Unit,
 ) {
-    if (hasLastAnswer) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = rpx(12)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "⏱ 上次答案",
-                color = Color(0xFFB07A2A),
-                fontSize = rpx(21).value.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(rpx(8)))
-                    .background(Color(0xFFFDF3E2))
-                    .padding(horizontal = rpx(14), vertical = rpx(6)),
-            )
-            Spacer(Modifier.width(rpx(12)))
-            Text(
-                "可直接在下方修改",
-                color = PocketColor.faint,
-                fontSize = rpx(21).value.sp,
-            )
+    val rowState = rememberLazyListState()
+    LaunchedEffect(activeIndex) {
+        if (!expanded && activeIndex in questions.indices) {
+            runCatching { rowState.animateScrollToItem(activeIndex) }
         }
     }
 
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(rpx(12)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(12))),
+            .padding(horizontal = CdsLayout.gutter, vertical = 4.dp),
     ) {
-        // 文本区：占位照口袋的「上次写的文字已带入，可直接编辑…」
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = rpx(180))
-                .padding(horizontal = rpx(22), vertical = rpx(18)),
-            contentAlignment = Alignment.TopStart,
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (plainValue.isEmpty()) {
-                Text(
-                    if (hasLastAnswer) "上次写的文字已带入，可直接编辑…" else "作答内容",
-                    color = PocketColor.faint,
-                    fontSize = rpx(24).value.sp,
-                )
-            }
-            BasicTextField(
-                value = plainValue,
-                onValueChange = { if (editable) onChange(it) },
-                enabled = editable,
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    color = PocketColor.text,
-                    fontSize = rpx(24).value.sp,
-                    lineHeight = (rpx(24).value * 1.6f).sp,
-                ),
-                cursorBrush = SolidColor(PocketColor.blue),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        // 框内图片缩略：点开看大图，右上角 × 删掉这张
-        if (images.isNotEmpty()) {
-            Row(
-                Modifier.padding(start = rpx(22), end = rpx(22), bottom = rpx(16)),
-                horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+            LazyRow(
+                state = rowState,
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                images.forEachIndexed { i, url ->
-                    AnswerThumb(
-                        url = url,
-                        loader = imageLoader,
-                        onOpen = { onOpenImage(i) },
-                        onRemove = { onRemoveImage(url) },
-                        removable = editable,
+                itemsIndexed(
+                    questions,
+                    key = { idx, q -> "nav-$idx-${q.questionId}" },
+                ) { i, q ->
+                    QuestionNumberChip(
+                        index = q.index,
+                        answered = q.answeredBy(answers[q.questionId].orEmpty()),
+                        active = i == activeIndex,
+                        onClick = { onJump(i) },
+                    )
+                }
+            }
+            if (questions.size > 5) {
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    Modifier
+                        .clip(CdsRadius.shapePill)
+                        .background(HwColor.card)
+                        .border(0.5.dp, HwColor.hairline, CdsRadius.shapePill)
+                        .emilTap(onTap = onToggleExpand)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (expanded) "收起" else "全部",
+                        color = HwColor.sub,
+                        fontSize = CdsType.caption,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Icon(
+                        imageVector = CdsIcons.ExpandMore,
+                        contentDescription = null,
+                        tint = HwColor.sub,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
         }
 
-        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
-        AnswerToolBar(
-            uploadEnabled = editable && canUpload,
-            onPickImage = onPickImage,
-            onPickFile = onPickFile,
-            onRestore = onRestore,
-            onClear = onClear,
-        )
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(CdsMotion.sheet<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                fadeIn(CdsMotion.base<Float>().orInstant()),
+            exit = shrinkVertically(CdsMotion.snap<androidx.compose.ui.unit.IntSize>().orInstant()) +
+                fadeOut(CdsMotion.snap<Float>().orInstant()),
+        ) {
+            CdsCard(
+                modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.sm),
+                elevation = CdsElevation.S3,
+                padding = CdsSpace.md,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = CdsSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = CdsIcons.Apps,
+                        contentDescription = null,
+                        tint = HwColor.brandInk,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "快速跳题",
+                        color = HwColor.ink,
+                        fontSize = CdsType.bodySm,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    questions.forEachIndexed { i, q ->
+                        QuestionNumberChip(
+                            index = q.index,
+                            answered = q.answeredBy(answers[q.questionId].orEmpty()),
+                            active = i == activeIndex,
+                            onClick = { onJump(i) },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
-/** 作答框底部工具条：四格等分，格间细竖线。 */
 @Composable
-private fun AnswerToolBar(
-    uploadEnabled: Boolean,
-    onPickImage: () -> Unit,
-    onPickFile: () -> Unit,
-    onRestore: () -> Unit,
-    onClear: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().height(rpx(88)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ToolCell("📷", "上传图片", PocketColor.blue, uploadEnabled, Modifier.weight(1f), onPickImage)
-        ToolDivider()
-        ToolCell("📎", "上传附件", PocketColor.warn, uploadEnabled, Modifier.weight(1f), onPickFile)
-        ToolDivider()
-        ToolCell("", "还原", PocketColor.muted, true, Modifier.weight(1f), onRestore)
-        ToolDivider()
-        ToolCell("", "清空", PocketColor.muted, true, Modifier.weight(1f), onClear)
-    }
-}
-
-@Composable
-private fun ToolCell(
-    icon: String,
-    label: String,
-    tint: Color,
-    enabled: Boolean,
-    modifier: Modifier,
+private fun QuestionNumberChip(
+    index: Int,
+    answered: Boolean,
+    active: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier
-            .fillMaxHeight()
-            .clickable(enabled = enabled, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (icon.isNotBlank()) {
-            Text(icon, fontSize = rpx(22).value.sp)
-            Spacer(Modifier.width(rpx(6)))
-        }
-        Text(
-            label,
-            color = if (enabled) tint else PocketColor.faint,
-            fontSize = rpx(22).value.sp,
-        )
+    val bg by animateColorAsState(
+        targetValue = when {
+            answered -> HwColor.successSoft
+            active -> HwColor.brandSoft
+            else -> HwColor.card
+        },
+        animationSpec = CdsMotion.snap<Color>().orInstant(),
+        label = "qchip-bg",
+    )
+    val fg = when {
+        answered -> HwColor.success
+        active -> HwColor.brandInk
+        else -> HwColor.sub
     }
-}
-
-@Composable
-private fun ToolDivider() {
-    Box(Modifier.width(rpx(2)).height(rpx(40)).background(PocketColor.lineSoft))
-}
-
-/** 作答框里的缩略图：正方形小图 + 右上角 ×。 */
-@Composable
-private fun AnswerThumb(
-    url: String,
-    loader: suspend (String) -> ByteArray,
-    onOpen: () -> Unit,
-    onRemove: () -> Unit,
-    removable: Boolean,
-) {
-    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(url) {
-        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
+    val borderColor = when {
+        active -> HwColor.brandBorder
+        answered -> HwColor.success.copy(alpha = 0.25f)
+        else -> HwColor.hairline
     }
-    val bmp = remember(bytes) {
-        bytes?.takeIf { it.isNotEmpty() }?.let {
-            runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-                .getOrNull()?.asImageBitmap()
-        }
-    }
+    val shape = CdsRadius.shapeLg
     Box(
         Modifier
-            .size(rpx(170))
-            .clip(RoundedCornerShape(rpx(10)))
-            .background(Color(0xFFEFEFEF))
-            .clickable(onClick = onOpen),
+            .size(32.dp)
+            .clip(shape)
+            .background(bg)
+            .border(if (active) 1.dp else 0.5.dp, borderColor, shape)
+            .emilTap(onTap = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = "答案图片",
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text("图片", color = PocketColor.faint, fontSize = rpx(20).value.sp)
-        }
-        if (removable) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(rpx(6))
-                    .size(rpx(44))
-                    .clip(CircleShape)
-                    .background(Color(0x99000000))
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("×", color = Color.White, fontSize = rpx(26).value.sp)
-            }
-        }
-    }
-}
-
-/**
- * 是否已答：有文字**或**有图片都算。
- *
- * 只提交作业的答案常常只有手写照片、没有文字，
- * 只看文字会全部显示成 0/N，进度条、答题卡、绿框就全灭了。
- */
-private fun HomeworkQuestion.answeredBy(value: String): Boolean =
-    value.isNotBlank() || myAnswerImages.isNotEmpty()
-
-/** 把「2026-12-08 07:48」这类截止文字换算成「xx 小时 xx 分钟」；失败返回空串。 */
-private fun remainText(deadline: String): String {
-    if (deadline.isBlank()) return ""
-    val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2})").find(deadline)
-        ?: return ""
-    return runCatching {
-        val at = java.time.LocalDateTime.of(
-            m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(),
-            m.groupValues[4].toInt(), m.groupValues[5].toInt(),
+        Text(
+            "$index",
+            color = fg,
+            fontSize = CdsType.bodySm,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
         )
-        val minutes = java.time.Duration.between(java.time.LocalDateTime.now(), at).toMinutes()
-        when {
-            minutes <= 0 -> "已过"
-            minutes < 60 -> "$minutes 分钟"
-            minutes < 24 * 60 -> "${minutes / 60} 小时 ${minutes % 60} 分钟"
-            else -> "${minutes / (24 * 60)} 天 ${(minutes % (24 * 60)) / 60} 小时"
-        }
-    }.getOrDefault("")
-}
-
-/** 答题卡：题号方块，已答实心，未答描边。 */
-@Composable
-private fun AnswerSheet(
-    questions: List<HomeworkQuestion>,
-    answers: Map<String, String>,
-    onJump: (Int) -> Unit,
-) {
-    val answered = questions.count { q -> q.answeredBy(answers[q.questionId].orEmpty()) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(PocketColor.white)
-            .padding(horizontal = rpx(24), vertical = rpx(12)),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            questions.forEachIndexed { i, q ->
-                val on = q.answeredBy(answers[q.questionId].orEmpty())
-                Text(
-                    "${q.index}",
-                    color = if (on) PocketColor.successText else PocketColor.keyText,
-                    fontSize = rpx(21).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(end = rpx(10))
-                        .size(width = rpx(56), height = rpx(56))
-                        .clip(RoundedCornerShape(rpx(12)))
-                        .background(if (on) PocketColor.successSoft else PocketColor.white)
-                        .border(
-                            rpx(2),
-                            if (on) PocketColor.successSoft else PocketColor.line,
-                            RoundedCornerShape(rpx(12)),
-                        )
-                        .clickable { onJump(i) },
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(rpx(10)))
-                    .border(rpx(2), PocketColor.ink, RoundedCornerShape(rpx(10)))
-                    .padding(horizontal = rpx(16), vertical = rpx(8)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "答题卡",
-                    color = PocketColor.ink,
-                    fontSize = rpx(21).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.width(rpx(8)))
-                Text(
-                    "$answered/${questions.size}",
-                    color = PocketColor.blue,
-                    fontSize = rpx(21).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
     }
 }
 
-/** 作业详情顶部状态卡。 */
 @Composable
 private fun StatusCard(detail: HomeworkDetail, answered: Int, leftText: String = "") {
     val stateText = when {
@@ -742,87 +724,71 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int, leftText: String =
         detail.canSubmit -> "进行中"
         else -> "只读"
     }
-    Column(
-        Modifier
+    val done = detail.readOnly || detail.submitted
+    val remain = leftText.ifBlank { remainText(detail.deadlineText) }
+
+    CdsCard(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = rpx(24), vertical = rpx(12))
-            .clip(RoundedCornerShape(rpx(20)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.lineCard, RoundedCornerShape(rpx(20)))
-            .padding(rpx(24)),
+            .padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.sm),
+        elevation = CdsElevation.S2,
+        padding = CdsSpace.md,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 detail.title,
-                color = PocketColor.ink,
-                fontSize = rpx(28).value.sp,
+                color = HwColor.ink,
+                fontSize = CdsType.title,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            val done = detail.readOnly || detail.submitted
-            // 右上角：口袋这里放的是剩余时间胶囊（「⏱ 剩余329小时20分钟」），
-            // 只有在拿不到剩余时间时才退回显示「已完成 / 进行中」标签。
-            val remain = leftText.ifBlank { remainText(detail.deadlineText) }
+            Spacer(Modifier.width(CdsSpace.sm))
             if (remain.isNotBlank()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(rpx(8)))
-                        .background(Color(0xFFFEF3E0))
-                        .padding(horizontal = rpx(10), vertical = rpx(4)),
-                ) {
-                    Text("⏱", fontSize = rpx(18).value.sp)
-                    Spacer(Modifier.width(rpx(6)))
-                    Text(
-                        if (done) "已截止" else remain,
-                        color = PocketColor.warn,
-                        fontSize = rpx(20).value.sp,
-                    )
-                }
+                HwIconPill(
+                    text = if (done) "已截止" else remain,
+                    icon = if (done) CdsIcons.CheckCircle else CdsIcons.Schedule,
+                    fg = if (done) HwColor.success else HwColor.warning,
+                    bg = if (done) HwColor.successSoft else HwColor.warningSoft,
+                )
             } else {
-                Text(
-                    if (done) "✓ 已完成" else stateText,
-                    color = if (done) PocketColor.successText else PocketColor.navDoneText,
-                    fontSize = rpx(20).value.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(rpx(8)))
-                        .background(if (done) PocketColor.successSoft else PocketColor.navDoneBg)
-                        .padding(horizontal = rpx(10), vertical = rpx(4)),
+                HwIconPill(
+                    text = if (done) "已完成" else stateText,
+                    icon = if (done) CdsIcons.CheckCircle else CdsIcons.EditNote,
+                    fg = if (done) HwColor.success else HwColor.brandOnSoft,
+                    bg = if (done) HwColor.successSoft else HwColor.brandSoft,
                 )
             }
         }
-        Spacer(Modifier.height(rpx(12)))
-        // 已答进度条
+
+        Spacer(Modifier.height(10.dp))
+
         val total = detail.questions.size.coerceAtLeast(1)
-        // 已提交的作业进度条推满（口袋就是这样）
-        val ratio = if (detail.readOnly || detail.submitted) 1f
-        else (answered.toFloat() / total).coerceIn(0f, 1f)
-        val animRatio by androidx.compose.animation.core.animateFloatAsState(
+        val ratio = if (done) 1f else (answered.toFloat() / total).coerceIn(0f, 1f)
+        val animRatio by animateFloatAsState(
             targetValue = ratio,
-            animationSpec = androidx.compose.animation.core.tween(600),
-            label = "hwProgress",
+            animationSpec = CdsMotion.slow<Float>().orInstant(),
+            label = "hw-detail-progress",
         )
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(rpx(10))
-                .clip(RoundedCornerShape(rpx(10)))
-                .background(Color(0xFFEEF1F6)),
+                .height(6.dp)
+                .clip(CdsRadius.shapePill)
+                .background(HwColor.fillSubtle),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(animRatio)
-                    .height(rpx(10))
-                    .clip(RoundedCornerShape(rpx(10)))
-                    .background(PocketColor.blue),
+                    .height(6.dp)
+                    .clip(CdsRadius.shapePill)
+                    .background(if (done) HwColor.success else HwColor.brandFill),
             )
         }
-        Spacer(Modifier.height(rpx(8)))
-        // 未批阅的作业没有得分 —— 只显示「满分 100」；
-        // 有得分才显示「90 / 100 分」。之前一律显示成「0 / 100 分」。
-        // 得分 > 0 才算「已批阅」。未批阅的作业有时也会解析出 0，
-        // 那种情况要和口袋一样只显示「满分 100」（灰色，不是绿色）。
+
+        Spacer(Modifier.height(8.dp))
+
         val scored = detail.questions.any { (it.score ?: 0.0) > 0.0 }
         val gotScore = detail.questions.sumOf { it.score ?: 0.0 }
         val fullScore = detail.fullScore ?: 0.0
@@ -833,121 +799,110 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int, leftText: String =
                     append(" · 已答 $answered/${detail.questions.size}")
                     if (scored || fullScore > 0) append(" · ")
                 },
-                color = PocketColor.muted,
-                fontSize = rpx(21).value.sp,
+                color = HwColor.muted,
+                fontSize = CdsType.bodySm,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (scored) {
                 Text(
                     "${gotScore.toInt()} / ${fullScore.toInt()} 分",
-                    color = PocketColor.successText,
-                    fontSize = rpx(21).value.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = HwColor.success,
+                    fontSize = CdsType.bodySm,
+                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             } else if (fullScore > 0) {
                 Text(
                     "满分 ${fullScore.toInt()}",
-                    color = PocketColor.muted,
-                    fontSize = rpx(21).value.sp,
+                    color = HwColor.muted,
+                    fontSize = CdsType.bodySm,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         }
     }
 }
 
-@Composable
-private fun DetailNavBar(title: String, subtitle: String, onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(PocketColor.white).statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().height(rpx(96)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹",
-                color = PocketColor.ink,
-                fontSize = 26.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .width(rpx(88))
-                    .height(rpx(88))
-                    .clickable(onClick = onBack),
-            )
-            // 标题居中（左侧返回、右侧留等宽占位，保证视觉中线不偏）
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(
-                    title,
-                    color = PocketColor.ink,
-                    fontSize = rpx(30).value.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.width(rpx(88)))
-        }
-        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
-    }
-}
-
-/** 题目卡：.q-card 白底 2rpx #eaedf2 / 圆角 20rpx / padding 28rpx。 */
 @Composable
 private fun QuestionCard(
     question: HomeworkQuestion,
     value: String,
     editable: Boolean,
     canUpload: Boolean,
+    isAnswered: Boolean,
     onChange: (String) -> Unit,
     onPickImage: () -> Unit,
     onPickFile: () -> Unit,
+    onRequestClear: () -> Unit,
+    modifier: Modifier = Modifier,
     showMyAnswer: Boolean = false,
     imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
     onOpenImage: (List<String>, Int) -> Unit = { _, _ -> },
 ) {
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    AnimatedVisibility(
-        visible = entered,
-        enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 10 },
-    ) {
-    // 草稿答案可能是富文本（`<p><img class="ans-ued-img" src=.../></p>`）：
-    // 界面只显示文本 + 缩略图，图片标签原样留在 value 里，提交时才不会被丢。
     val answerImgs = HomeworkAnswerHtml.imageUrls(value)
     val plainValue = HomeworkAnswerHtml.plainText(value)
+    val shape = CdsRadius.shapeXxl
+
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .padding(bottom = rpx(20))
-            .clip(RoundedCornerShape(rpx(20)))
-            .background(PocketColor.white)
-            .border(rpx(2), PocketColor.lineCard, RoundedCornerShape(rpx(20)))
-            .padding(rpx(28)),
+            .padding(bottom = CdsSpace.md)
+            .then(CdsShadow.sm(shape))
+            .clip(shape)
+            .background(HwColor.card)
+            .cdsTopHighlight()
+            .border(0.5.dp, HwColor.hairline, shape)
+            .padding(CdsLayout.cardPadding),
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (question.groupId.isNotBlank() && question.groupStem.isNotBlank()) {
-                Box(Modifier.width(rpx(4)).height(rpx(40)).background(Color(0xFFD5DAE2)))
-                Spacer(Modifier.width(rpx(12)))
+                Box(
+                    Modifier
+                        .width(3.dp)
+                        .height(18.dp)
+                        .clip(CdsRadius.shapePill)
+                        .background(HwColor.brandInk),
+                )
+                Spacer(Modifier.width(CdsSpace.sm))
             }
-            Text(
-                "第 ${question.index} 题",
-                color = PocketColor.ink,
-                fontSize = rpx(26).value.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.width(rpx(12)))
+            Box(
+                Modifier
+                    .clip(CdsRadius.shapePill)
+                    .background(HwColor.brandSoft)
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    "第 ${question.index} 题",
+                    color = HwColor.brandOnSoft,
+                    fontSize = CdsType.label,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.width(CdsSpace.sm))
             Text(
                 buildString {
                     append(question.typeLabel())
                     question.score?.let { append(" · ${it.toInt()} 分") }
                 },
-                color = PocketColor.muted,
-                fontSize = rpx(22).value.sp,
-                modifier = Modifier.padding(top = rpx(4)),
+                color = HwColor.muted,
+                fontSize = CdsType.bodySm,
+                modifier = Modifier.weight(1f),
+            )
+            CdsStatusDot(
+                color = if (isAnswered) HwColor.success else HwColor.faint,
+                size = 7.dp,
+                mode = CdsDotMode.Static,
             )
         }
 
-        Spacer(Modifier.height(rpx(14)))
+        Spacer(Modifier.height(10.dp))
+
         Text(
-            // 标题行已经写了「1. 简答题」，题干自带的「1.(简答题)」剥掉
             question.stem
                 .replace(Regex("^\\s*\\d+[.、]\\s*"), "")
                 .replace(
@@ -955,56 +910,67 @@ private fun QuestionCard(
                     "",
                 )
                 .ifBlank { "（题干为空）" },
-            color = PocketColor.textStem,
-            fontSize = rpx(25).value.sp,
-            lineHeight = (rpx(25).value * 1.75f).sp,
+            color = HwColor.ink,
+            fontSize = CdsType.prose,
+            lineHeight = CdsType.proseLeading,
         )
-        // 题干配图（老师出的题面图），与口袋一致：紧跟在题干下面
+
         if (question.stemImages.isNotEmpty()) {
             Row(
-                Modifier.padding(top = rpx(16)),
-                horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+                Modifier.padding(top = CdsSpace.md),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
                 question.stemImages.forEachIndexed { i, url ->
                     AnswerImage(
                         url = url,
                         loader = imageLoader,
-                        modifier = Modifier.width(rpx(230)),
+                        modifier = Modifier.width(108.dp),
                         onClick = { onOpenImage(question.stemImages, i) },
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(rpx(20)))
+        Spacer(Modifier.height(CdsSpace.md))
 
-        // 已提交的作业：展示「我的答案」（文字 + 图片），与口袋一致
         if (showMyAnswer && (value.isNotBlank() || question.myAnswerImages.isNotEmpty())) {
+            val ansShape = CdsRadius.shapeXl
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(rpx(16)))
-                    .background(Color(0xFFF7F8FA))
-                    .padding(rpx(20)),
+                    .clip(ansShape)
+                    .background(HwColor.surfaceSubtle)
+                    .border(0.5.dp, HwColor.hairline, ansShape)
+                    .padding(CdsSpace.md),
             ) {
-                Text(
-                    "我的答案",
-                    color = PocketColor.muted,
-                    fontSize = rpx(20).value.sp,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = CdsIcons.CheckCircle,
+                        contentDescription = null,
+                        tint = HwColor.success,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "我的答案",
+                        color = HwColor.muted,
+                        fontSize = CdsType.caption,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
                 if (plainValue.isNotBlank()) {
                     Text(
                         plainValue,
-                        color = PocketColor.text,
-                        fontSize = rpx(24).value.sp,
-                        lineHeight = (rpx(24).value * 1.6f).sp,
-                        modifier = Modifier.padding(top = rpx(8)),
+                        color = HwColor.ink,
+                        fontSize = CdsType.body,
+                        lineHeight = 20.sp,
+                        modifier = Modifier.padding(top = CdsSpace.sm),
                     )
                 }
                 if (question.myAnswerImages.isNotEmpty()) {
                     Row(
-                        Modifier.padding(top = rpx(12)),
-                        horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+                        Modifier.padding(top = CdsSpace.sm),
+                        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                     ) {
                         question.myAnswerImages.forEachIndexed { i, url ->
                             AnswerImage(
@@ -1025,23 +991,25 @@ private fun QuestionCard(
                 QuestionKind.FILL -> Column {
                     FillArea(question, value, editable, onChange)
                     if (editable) {
-                        Box(Modifier.fillMaxWidth().height(rpx(2)).background(PocketColor.lineSoft))
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
                         AnswerToolBar(
                             uploadEnabled = canUpload,
+                            hasContent = value.isNotBlank(),
                             onPickImage = onPickImage,
                             onPickFile = onPickFile,
                             onRestore = { onChange(question.existingAnswer) },
-                            onClear = { onChange("") },
+                            onClear = onRequestClear,
                         )
                     }
                 }
-                // 简答：照口袋的作答区 —— 提示条 + 带边框的框（文本 / 图片 / 工具条）
                 else -> EssayAnswerBlock(
                     hasLastAnswer = question.existingAnswer.isNotBlank(),
                     plainValue = plainValue,
                     images = answerImgs,
                     editable = editable,
                     canUpload = canUpload,
+                    hasContent = value.isNotBlank(),
                     imageLoader = imageLoader,
                     onChange = { onChange(HomeworkAnswerHtml.rebuild(value, it)) },
                     onRemoveImage = { url -> onChange(HomeworkAnswerHtml.removeImage(value, url)) },
@@ -1049,12 +1017,325 @@ private fun QuestionCard(
                     onPickImage = onPickImage,
                     onPickFile = onPickFile,
                     onRestore = { onChange(question.existingAnswer) },
-                    onClear = { onChange("") },
+                    onClear = onRequestClear,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun HwAsyncImageBox(
+    url: String,
+    loader: suspend (String) -> ByteArray,
+    shape: androidx.compose.ui.graphics.Shape,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(url) {
+        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
     }
+    val bmp = remember(bytes) {
+        bytes?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                .getOrNull()?.asImageBitmap()
+        }
+    }
+    Box(
+        modifier
+            .clip(shape)
+            .background(HwColor.fillSubtle)
+            .border(0.5.dp, HwColor.hairline, shape)
+            .emilTap(onTap = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = "答案图片",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            HwShimmerBox(Modifier.fillMaxSize(), shape = shape)
+            Icon(
+                imageVector = CdsIcons.PhotoLibrary,
+                contentDescription = null,
+                tint = HwColor.faint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        overlay()
+    }
+}
+
+@Composable
+private fun AnswerImage(
+    url: String,
+    loader: suspend (String) -> ByteArray,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+) {
+    HwAsyncImageBox(
+        url = url,
+        loader = loader,
+        shape = CdsRadius.shapeLg,
+        modifier = modifier.width(96.dp).aspectRatio(0.75f),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun EssayAnswerBlock(
+    hasLastAnswer: Boolean,
+    plainValue: String,
+    images: List<String>,
+    editable: Boolean,
+    canUpload: Boolean,
+    hasContent: Boolean,
+    imageLoader: suspend (String) -> ByteArray,
+    onChange: (String) -> Unit,
+    onRemoveImage: (String) -> Unit,
+    onOpenImage: (Int) -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onRestore: () -> Unit,
+    onClear: () -> Unit,
+) {
+    if (hasLastAnswer) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = CdsSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HwIconPill(
+                text = "上次答案",
+                icon = CdsIcons.History,
+                fg = HwColor.warning,
+                bg = HwColor.warningSoft,
+            )
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(
+                "已自动带入，可直接编辑",
+                color = HwColor.muted,
+                fontSize = CdsType.caption,
+            )
+        }
+    }
+
+    val boxShape = CdsRadius.shapeXl
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(boxShape)
+            .background(HwColor.surfaceSubtle)
+            .border(0.5.dp, HwColor.hairline, boxShape),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 96.dp)
+                .padding(horizontal = CdsSpace.md, vertical = 12.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            if (plainValue.isEmpty()) {
+                Text(
+                    if (hasLastAnswer) "上次写的文字已带入，可直接编辑…" else "请输入作答内容…",
+                    color = HwColor.faint,
+                    fontSize = CdsType.body,
+                )
+            }
+            BasicTextField(
+                value = plainValue,
+                onValueChange = { if (editable) onChange(it) },
+                enabled = editable,
+                textStyle = TextStyle(
+                    color = HwColor.ink,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                ),
+                cursorBrush = SolidColor(HwColor.brandInk),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (images.isNotEmpty()) {
+            Row(
+                Modifier.padding(start = CdsSpace.md, end = CdsSpace.md, bottom = CdsSpace.md),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+            ) {
+                images.forEachIndexed { i, url ->
+                    AnswerThumb(
+                        url = url,
+                        loader = imageLoader,
+                        onOpen = { onOpenImage(i) },
+                        onRemove = { onRemoveImage(url) },
+                        removable = editable,
+                    )
+                }
+            }
+        }
+
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
+        AnswerToolBar(
+            uploadEnabled = editable && canUpload,
+            hasContent = editable && hasContent,
+            onPickImage = onPickImage,
+            onPickFile = onPickFile,
+            onRestore = onRestore,
+            onClear = onClear,
+        )
+    }
+}
+
+/** 作答框底部四格工具条：全部配置矢量图标（上传图片 / 上传附件 / 还原 / 清空）。 */
+@Composable
+private fun AnswerToolBar(
+    uploadEnabled: Boolean,
+    hasContent: Boolean,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onRestore: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolCell(
+            icon = CdsIcons.AddPhotoAlternate,
+            label = "图片",
+            tint = HwColor.brandInk,
+            enabled = uploadEnabled,
+            modifier = Modifier.weight(1f),
+            onClick = onPickImage,
+        )
+        ToolDivider()
+        ToolCell(
+            icon = CdsIcons.AttachFile,
+            label = "附件",
+            tint = HwColor.info,
+            enabled = uploadEnabled,
+            modifier = Modifier.weight(1f),
+            onClick = onPickFile,
+        )
+        ToolDivider()
+        ToolCell(
+            icon = CdsIcons.Restore,
+            label = "还原",
+            tint = HwColor.sub,
+            enabled = true,
+            modifier = Modifier.weight(1f),
+            onClick = onRestore,
+        )
+        ToolDivider()
+        ToolCell(
+            icon = CdsIcons.DeleteOutline,
+            label = "清空",
+            tint = HwColor.danger,
+            enabled = hasContent,
+            modifier = Modifier.weight(1f),
+            onClick = onClear,
+        )
+    }
+}
+
+@Composable
+private fun ToolCell(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val fg = if (enabled) tint else HwColor.faint
+    Row(
+        modifier
+            .fillMaxHeight()
+            .emilTap(enabled = enabled, onTap = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = fg,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            label,
+            color = fg,
+            fontSize = CdsType.bodySm,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun ToolDivider() {
+    Box(Modifier.width(0.5.dp).height(20.dp).background(HwColor.hairline))
+}
+
+@Composable
+private fun AnswerThumb(
+    url: String,
+    loader: suspend (String) -> ByteArray,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+    removable: Boolean,
+) {
+    HwAsyncImageBox(
+        url = url,
+        loader = loader,
+        shape = CdsRadius.shapeLg,
+        modifier = Modifier.size(84.dp),
+        onClick = onOpen,
+    ) {
+        if (removable) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.58f))
+                    .emilTap(onTap = onRemove),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CdsIcons.Close,
+                    contentDescription = "删除图片",
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun HomeworkQuestion.answeredBy(value: String): Boolean =
+    value.isNotBlank() || myAnswerImages.isNotEmpty()
+
+private fun remainText(deadline: String): String {
+    if (deadline.isBlank()) return ""
+    val m = Regex("(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{2}):(\\d{2})").find(deadline)
+        ?: return ""
+    return runCatching {
+        val at = LocalDateTime.of(
+            m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt(),
+            m.groupValues[4].toInt(), m.groupValues[5].toInt(),
+        )
+        val minutes = Duration.between(LocalDateTime.now(), at).toMinutes()
+        when {
+            minutes <= 0 -> "已过"
+            minutes < 60 -> "$minutes 分钟"
+            minutes < 24 * 60 -> "${minutes / 60} 小时 ${minutes % 60} 分钟"
+            else -> "${minutes / (24 * 60)} 天 ${(minutes % (24 * 60)) / 60} 小时"
+        }
+    }.getOrDefault("")
 }
 
 private fun HomeworkQuestion.typeLabel(): String = when (kind) {
@@ -1067,7 +1348,6 @@ private fun HomeworkQuestion.typeLabel(): String = when (kind) {
     else -> ""
 }
 
-/** 选项：.option-row 2rpx #e5e8ee / 圆角 10rpx；选中 #f7f8fa + #1a1d24。 */
 @Composable
 private fun OptionList(
     question: HomeworkQuestion,
@@ -1081,8 +1361,9 @@ private fun OptionList(
         question.options
     }
     val selected = value.replace(Regex("[,\\s、，]"), "")
+    val rowShape = CdsRadius.shapeLg
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { opt ->
             val checked = if (question.kind == QuestionKind.MULTI) {
                 selected.contains(opt.key)
@@ -1090,25 +1371,36 @@ private fun OptionList(
                 selected == opt.key
             }
             val optionBg by animateColorAsState(
-                targetValue = if (checked) PocketColor.optionSelectedBg else PocketColor.white,
-                animationSpec = tween(180),
-                label = "optBg",
+                targetValue = if (checked) HwColor.brandSoft else HwColor.surfaceSubtle,
+                animationSpec = CdsMotion.snap<Color>().orInstant(),
+                label = "opt-bg",
             )
+            val optionBorder by animateColorAsState(
+                targetValue = if (checked) HwColor.brandBorder else HwColor.hairline,
+                animationSpec = CdsMotion.snap<Color>().orInstant(),
+                label = "opt-bd",
+            )
+            val badgeScale by animateFloatAsState(
+                targetValue = if (checked) 1.05f else 1f,
+                animationSpec = CdsMotion.pop<Float>().orInstant(),
+                label = "opt-pop",
+            )
+            val badgeShape = if (question.kind == QuestionKind.MULTI) {
+                RoundedCornerShape(6.dp)
+            } else {
+                CircleShape
+            }
+
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = rpx(12))
-                    .clip(RoundedCornerShape(rpx(10)))
+                    .clip(rowShape)
                     .background(optionBg)
-                    .border(
-                        rpx(2),
-                        if (checked) PocketColor.ink else PocketColor.line,
-                        RoundedCornerShape(rpx(10)),
-                    )
-                    .clickable(enabled = editable) {
-                        if (!editable) return@clickable
+                    .border(if (checked) 1.dp else 0.5.dp, optionBorder, rowShape)
+                    .emilTap(enabled = editable) {
+                        if (!editable) return@emilTap
                         if (question.kind == QuestionKind.MULTI) {
-                            val letter = opt.key.firstOrNull() ?: return@clickable
+                            val letter = opt.key.firstOrNull() ?: return@emilTap
                             val merged = if (checked) {
                                 selected.filterNot { it == letter }
                             } else {
@@ -1119,44 +1411,52 @@ private fun OptionList(
                             onChange(opt.key)
                         }
                     }
-                    .padding(horizontal = rpx(20), vertical = rpx(14)),
-                verticalAlignment = Alignment.Top,
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     Modifier
-                        .padding(top = rpx(4))
-                        .size(rpx(32))
-                        .clip(
-                            if (question.kind == QuestionKind.MULTI) {
-                                RoundedCornerShape(rpx(7))
-                            } else {
-                                CircleShape
-                            },
-                        )
-                        .background(if (checked) PocketColor.ink else PocketColor.white)
-                        .border(rpx(2), if (checked) PocketColor.ink else PocketColor.keyBorder,
-                            if (question.kind == QuestionKind.MULTI) {
-                                RoundedCornerShape(rpx(7))
-                            } else {
-                                CircleShape
-                            }),
+                        .scale(badgeScale)
+                        .size(22.dp)
+                        .clip(badgeShape)
+                        .background(if (checked) HwColor.brandFill else HwColor.card)
+                        .then(
+                            if (checked) Modifier else Modifier.border(
+                                width = 1.dp,
+                                color = HwColor.borderStrong,
+                                shape = badgeShape,
+                            ),
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         opt.label.take(1),
-                        color = if (checked) Color.White else PocketColor.keyText,
-                        fontSize = rpx(19).value.sp,
+                        color = if (checked) Color.White else HwColor.sub,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Spacer(Modifier.width(rpx(14)))
+                Spacer(Modifier.width(10.dp))
                 Text(
                     opt.text.ifBlank { opt.label },
-                    color = PocketColor.text,
-                    fontSize = rpx(24).value.sp,
-                    lineHeight = (rpx(24).value * 1.55f).sp,
+                    color = if (checked) HwColor.ink else HwColor.sub,
+                    fontSize = 14.sp,
+                    fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
+                    lineHeight = 20.sp,
                     modifier = Modifier.weight(1f),
                 )
+                AnimatedVisibility(
+                    visible = checked,
+                    enter = fadeIn(CdsMotion.snap<Float>().orInstant()),
+                    exit = fadeOut(CdsMotion.snap<Float>().orInstant()),
+                ) {
+                    Icon(
+                        imageVector = CdsIcons.Check,
+                        contentDescription = "已选",
+                        tint = HwColor.brandInk,
+                        modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                    )
+                }
             }
         }
     }
@@ -1171,21 +1471,30 @@ private fun FillArea(
 ) {
     val blanks = question.blanks.coerceAtLeast(1)
     val parts = value.split("|")
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (i in 0 until blanks) {
             Row(
-                Modifier.fillMaxWidth().padding(bottom = rpx(12)),
+                Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "${i + 1}",
-                    color = PocketColor.muted,
-                    fontSize = rpx(20).value.sp,
-                    modifier = Modifier.width(rpx(32)),
-                )
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(HwColor.fillSubtle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "${i + 1}",
+                        color = HwColor.muted,
+                        fontSize = CdsType.caption,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(Modifier.width(CdsSpace.sm))
                 InputBox(
                     value = parts.getOrNull(i).orEmpty(),
-                    placeholder = "填写答案",
+                    placeholder = "填写第 ${i + 1} 空答案",
                     singleLine = true,
                     editable = editable,
                     modifier = Modifier.weight(1f),
@@ -1208,141 +1517,84 @@ private fun InputBox(
     modifier: Modifier = Modifier,
     onChange: (String) -> Unit,
 ) {
+    val shape = CdsRadius.shapeLg
     Box(
         modifier
-            .heightIn(min = if (singleLine) rpx(72) else rpx(220))
-            .clip(RoundedCornerShape(rpx(10)))
-            .background(Color(0xFFFCFCFD))
-            .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(10)))
-            .padding(horizontal = rpx(20), vertical = rpx(16)),
-        contentAlignment = Alignment.TopStart,
+            .heightIn(min = if (singleLine) 40.dp else 112.dp)
+            .clip(shape)
+            .background(HwColor.surfaceSubtle)
+            .border(0.5.dp, HwColor.borderStrong, shape)
+            .padding(horizontal = CdsSpace.md, vertical = 10.dp),
+        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = PocketColor.faint, fontSize = rpx(23).value.sp)
+            Text(placeholder, color = HwColor.faint, fontSize = CdsType.body)
         }
         BasicTextField(
             value = value,
             onValueChange = { if (editable) onChange(it) },
             enabled = editable,
             singleLine = singleLine,
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = PocketColor.text,
-                fontSize = rpx(24).value.sp,
+            textStyle = TextStyle(
+                color = HwColor.ink,
+                fontSize = 14.sp,
             ),
-            cursorBrush = SolidColor(PocketColor.blue),
+            cursorBrush = SolidColor(HwColor.brandInk),
             modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
-/** 扫光效果：与列表骨架同一套。 */
-private fun Modifier.shimmerSweep(shift: Float): Modifier = drawWithContent {
-    drawContent()
-    val w = size.width
-    drawRect(
-        brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-            0f to Color.Transparent,
-            0.5f to Color(0x14000000),
-            1f to Color.Transparent,
-            startX = w * (shift - 0.3f),
-            endX = w * (shift + 0.3f),
-        ),
-    )
-}
-
-/**
- * 作答页加载骨架（带扫光）。
- *
- * 照口袋的加载态：一张状态卡 + 两块题目卡，都是灰条占位，
- * 这样点开作业的瞬间不会白屏，视觉上也不会「跳一下」。
- */
+/** 作答页加载骨架（105° CDS 斜向扫光）。 */
 @Composable
 fun HomeworkDetailSkeleton(onBack: () -> Unit) {
-    val transition = rememberInfiniteTransition(label = "detailSkeleton")
-    val shift by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1100),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "detailShimmer",
-    )
-    // 注意：局部函数里不能调 @Composable 的 rpx()，尺寸由调用处算好传进来，
-    // 圆角用固定 8dp。
-    fun bar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp): Modifier =
-        Modifier
-            .width(width)
-            .height(height)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFEEF0F3))
-            .shimmerSweep(shift)
-
-    Column(Modifier.fillMaxSize().background(PocketColor.bg)) {
-        DetailNavBar(title = "作业详情", subtitle = "", onBack = onBack)
+    Column(Modifier.fillMaxSize().background(HwColor.bg)) {
+        HwTopBar(title = "作业详情", onBack = onBack)
 
         Column(
             Modifier
-                .fillMaxWidth()
-                .padding(horizontal = rpx(24), vertical = rpx(12))
-                .clip(RoundedCornerShape(rpx(20)))
-                .background(PocketColor.white)
-                .padding(rpx(24)),
+                .fillMaxSize()
+                .padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.sm),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(bar(rpx(260), rpx(34)))
-            Spacer(Modifier.height(rpx(16)))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(rpx(10))
-                    .clip(RoundedCornerShape(rpx(10)))
-                    .background(Color(0xFFEEF1F6))
-                    .shimmerSweep(shift),
-            )
-            Spacer(Modifier.height(rpx(12)))
-            Box(bar(rpx(180), rpx(24)))
-        }
+            CdsCard(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CdsElevation.S2,
+                padding = CdsSpace.md,
+            ) {
+                HwShimmerBox(Modifier.fillMaxWidth(0.68f).height(20.dp), shape = CdsRadius.shapeMd)
+                Spacer(Modifier.height(10.dp))
+                HwShimmerBox(Modifier.fillMaxWidth().height(6.dp), shape = CdsRadius.shapePill)
+                Spacer(Modifier.height(8.dp))
+                HwShimmerBox(Modifier.width(160.dp).height(14.dp), shape = CdsRadius.shapeMd)
+            }
 
-        // 只画一块题目卡：多数作业只有 1 道题，画两块反而在加载完时「缩」一下
-        run {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = rpx(24), vertical = rpx(10))
-                    .clip(RoundedCornerShape(rpx(20)))
-                    .background(PocketColor.white)
-                    .padding(rpx(28)),
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(5) {
+                    HwShimmerBox(Modifier.size(32.dp), shape = CdsRadius.shapeLg)
+                }
+            }
+
+            CdsCard(
+                modifier = Modifier.fillMaxWidth(),
+                elevation = CdsElevation.S2,
+                padding = CdsLayout.cardPadding,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(bar(rpx(120), rpx(26)))
-                    Spacer(Modifier.width(rpx(12)))
-                    Box(bar(rpx(160), rpx(22)))
+                    HwShimmerBox(Modifier.width(64.dp).height(22.dp), shape = CdsRadius.shapePill)
+                    Spacer(Modifier.width(8.dp))
+                    HwShimmerBox(Modifier.width(96.dp).height(14.dp), shape = CdsRadius.shapeMd)
                 }
-                Spacer(Modifier.height(rpx(16)))
-                Box(bar(rpx(440), rpx(24)))
-                Spacer(Modifier.height(rpx(10)))
-                Box(bar(rpx(320), rpx(24)))
-                Spacer(Modifier.height(rpx(20)))
+                Spacer(Modifier.height(12.dp))
+                HwShimmerBox(Modifier.fillMaxWidth().height(16.dp), shape = CdsRadius.shapeMd)
+                Spacer(Modifier.height(8.dp))
+                HwShimmerBox(Modifier.fillMaxWidth(0.76f).height(16.dp), shape = CdsRadius.shapeMd)
+                Spacer(Modifier.height(16.dp))
                 repeat(4) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = rpx(12))
-                            .clip(RoundedCornerShape(rpx(10)))
-                            .background(Color(0xFFFCFCFD))
-                            .padding(horizontal = rpx(20), vertical = rpx(18)),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(rpx(32))
-                                .clip(CircleShape)
-                                .background(Color(0xFFEEF0F3))
-                                .shimmerSweep(shift),
-                        )
-                        Spacer(Modifier.width(rpx(14)))
-                        Box(bar(rpx(360), rpx(24)))
-                    }
+                    HwShimmerBox(
+                        Modifier.fillMaxWidth().padding(bottom = 8.dp).height(44.dp),
+                        shape = CdsRadius.shapeLg,
+                    )
                 }
             }
         }
