@@ -279,7 +279,7 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val r = repo.uploadFile(detail.upload, bytes, fileName)
                 if (r.ok) {
-                    val safe = fileName.replace("<", "&lt;").replace(""", "&quot;")
+                    val safe = fileName.replace("<", "&lt;").replace("\"", "&quot;")
                     val html = "<p class=\"attach\"><a href=\"" + r.url + "\" type=\"" +
                         (fileName.substringAfterLast('.', "file")) + "\">" + safe + "</a></p>"
                     _state.update {
