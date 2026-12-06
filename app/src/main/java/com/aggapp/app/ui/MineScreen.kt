@@ -498,24 +498,13 @@ fun MineScreen(vm: MineViewModel = androidx.lifecycle.viewmodel.compose.viewMode
                 }
             }
 
-            // ===== 联系/赞助作者 =====
+            // ===== 作者联系 / 赞助（按钮已按需求移除，弹窗代码保留但不再触发） =====
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 var showWx by remember { mutableStateOf(false) }
                 var showSkm by remember { mutableStateOf(false) }
-                OutlinedButton(
-                    onClick = { showWx = true },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("联系作者") }
-                Button(
-                    onClick = { showSkm = true },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = com.aggapp.app.ui.theme.Brand.Amber),
-                ) { Text("赞助作者") }
 
                 // 居中弹窗：微信二维码
                 if (showWx) {
