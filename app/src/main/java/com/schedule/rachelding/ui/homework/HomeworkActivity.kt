@@ -74,6 +74,8 @@ class HomeworkActivity : ComponentActivity() {
                         onClearCooling = vm::clearCoolingAndRefresh,
                         onLoadCaptcha = vm::loadCaptcha,
                         onSubmitCaptcha = vm::submitCaptcha,
+                        onDismissCaptcha = vm::dismissCaptcha,
+                        onDismissBanner = vm::dismissBanner,
                     )
                 }
             }

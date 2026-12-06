@@ -64,6 +64,8 @@ fun HomeworkScreen(
     onClearCooling: () -> Unit = {},
     onLoadCaptcha: () -> Unit = {},
     onSubmitCaptcha: (String) -> Unit = {},
+    onDismissCaptcha: () -> Unit = {},
+    onDismissBanner: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     var highlightKey by remember { mutableStateOf<String?>(null) }
@@ -100,9 +102,11 @@ fun HomeworkScreen(
 
         // 9010 验证码：不论列表是否加载成功都要能过验证
         // （之前只放在 READY 分支里，首次就失败时根本看不到输入框）
-        state.captcha?.let { challenge ->
+        if (state.captcha != null && !state.captchaDismissed) {
+            val challenge = state.captcha
             Column(Modifier.padding(horizontal = rpx(24), vertical = rpx(16))) {
                 CaptchaBlock(
+                    onDismiss = onDismissCaptcha,
                     image = state.captchaImage,
                     busy = state.captchaBusy,
                     code = codeInput,
@@ -149,8 +153,10 @@ fun HomeworkScreen(
                     item(key = "near") { NearCard(nearest, state.snapshot.summary) }
                 }
 
-                state.message?.let { msg ->
-                    item(key = "msg") { WarnCard(msg) }
+                if (state.message != null && !state.bannerDismissed) {
+                    item(key = "msg") {
+                        WarnCard(state.message, onDismiss = onDismissBanner)
+                    }
                 }
 
                 val visible = state.items.filter { item ->
@@ -470,6 +476,7 @@ private fun CaptchaBlock(
     onCodeChange: (String) -> Unit,
     onReload: () -> Unit,
     onSubmit: () -> Unit,
+    onDismiss: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -480,12 +487,25 @@ private fun CaptchaBlock(
             .border(rpx(2), PocketColor.line, RoundedCornerShape(rpx(16)))
             .padding(rpx(24)),
     ) {
-        Text(
-            "超星要求输入验证码",
-            color = PocketColor.ink,
-            fontSize = rpx(26).value.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "超星要求输入验证码",
+                color = PocketColor.ink,
+                fontSize = rpx(26).value.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            // 不想看就直接忽略，列表已经能用了
+            Text(
+                "忽略",
+                color = PocketColor.muted,
+                fontSize = rpx(22).value.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(rpx(10)))
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = rpx(16), vertical = rpx(8)),
+            )
+        }
         Text(
             "过掉这一次，后面一小时就不会再被打断",
             color = PocketColor.muted,
@@ -572,19 +592,32 @@ private fun CaptchaBlock(
 }
 
 @Composable
-private fun WarnCard(text: String) {
-    Text(
-        text,
-        color = Color(0xFFA1610C),
-        fontSize = rpx(22).value.sp,
-        modifier = Modifier
+private fun WarnCard(text: String, onDismiss: () -> Unit = {}) {
+    Row(
+        Modifier
             .fillMaxWidth()
             .padding(top = rpx(16))
             .clip(RoundedCornerShape(rpx(12)))
             .background(Color(0xFFFDF8F1))
             .border(rpx(2), Color(0xFFF2E6D4), RoundedCornerShape(rpx(12)))
             .padding(rpx(20)),
-    )
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text,
+            color = Color(0xFFA1610C),
+            fontSize = rpx(22).value.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "×",
+            color = Color(0xFFA1610C),
+            fontSize = rpx(28).value.sp,
+            modifier = Modifier
+                .clickable(onClick = onDismiss)
+                .padding(start = rpx(16), end = rpx(4)),
+        )
+    }
 }
 
 @Composable

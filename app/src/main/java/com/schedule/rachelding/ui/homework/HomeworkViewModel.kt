@@ -42,6 +42,10 @@ data class HomeworkUiState(
     /** 已下载的验证码图片。 */
     val captchaImage: ByteArray? = null,
     val captchaBusy: Boolean = false,
+    /** 用户点了「忽略」：本次会话不再显示验证码区块。 */
+    val captchaDismissed: Boolean = false,
+    /** 用户关掉了顶部那条黄色提示。 */
+    val bannerDismissed: Boolean = false,
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -105,6 +109,8 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         refreshing = false,
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
+                        // 新的刷新结果重新出现时，把「忽略」状态重置的主动权交给用户
+                        bannerDismissed = false,
                         phase = phase,
                         // 刚过完验证码却又被挡：说明是网络被标记，不是验证码错，
                         // 这种时候再弹一次输入框只会让人重复输。
@@ -303,6 +309,12 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun consumeAttachment() = _state.update { it.copy(attachmentEvent = null) }
+
+    /** 忽略验证码区块（不想要就一直别弹）。 */
+    fun dismissCaptcha() = _state.update { it.copy(captchaDismissed = true) }
+
+    /** 关掉顶部黄色提示。 */
+    fun dismissBanner() = _state.update { it.copy(bannerDismissed = true) }
 
     /**
      * 清掉风控冷却并立刻重试。
