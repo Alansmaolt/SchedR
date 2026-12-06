@@ -1053,7 +1053,8 @@ fun HomeworkDetailSkeleton(onBack: () -> Unit) {
             Box(bar(rpx(180), rpx(24)))
         }
 
-        repeat(2) {
+        // 只画一块题目卡：多数作业只有 1 道题，画两块反而在加载完时「缩」一下
+        run {
             Column(
                 Modifier
                     .fillMaxWidth()

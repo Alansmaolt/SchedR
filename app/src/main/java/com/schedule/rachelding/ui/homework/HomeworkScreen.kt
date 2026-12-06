@@ -81,9 +81,10 @@ fun HomeworkScreen(
     var highlightKey by remember { mutableStateOf<String?>(null) }
     var codeInput by remember { mutableStateOf("") }
     // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）
-    var filter by remember { mutableStateOf(0) }
-    // 已交的那一组默认折叠，点一下展开
-    var showDone by remember { mutableStateOf(false) }
+    // ★ 用 rememberSaveable：进详情再返回时这两个不能重置，
+    //   否则「已交」组会折叠回去，列表内容一变，滚动位置就对不上了。
+    var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+    var showDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.focusKey, state.items.size) {
         val key = state.focusKey ?: return@LaunchedEffect
