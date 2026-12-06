@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -82,7 +83,11 @@ fun HomeworkImageViewer(
                 userScrollEnabled = !zoomed,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                ZoomablePage(url = images[page], loader = loader) { z -> zoomed = z }
+                ZoomablePage(
+                    url = images[page],
+                    loader = loader,
+                    onClose = onClose,
+                ) { z -> zoomed = z }
             }
 
             // 顶部页码
@@ -110,6 +115,7 @@ fun HomeworkImageViewer(
 private fun ZoomablePage(
     url: String,
     loader: suspend (String) -> ByteArray,
+    onClose: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
 ) {
     var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
@@ -142,20 +148,45 @@ private fun ZoomablePage(
             .transformable(state = transformState, canPan = { scale > 1.02f }),
         contentAlignment = Alignment.Center,
     ) {
+        // 黑色留白：点一下退出
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectTapGestures { onClose() }
+                },
+        )
+
         if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = "作业图片",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(
-                        scaleX = scale,
-                        scaleY = scale,
-                        translationX = offset.x,
-                        translationY = offset.y,
-                    ),
-            )
+            // ★ 图片只占自身显示区域，不铺满整屏 —— 否则上下/左右的黑边会被它盖住，
+            //   点黑边退出就失效了。这里按图片比例算实际尺寸后居中。
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val imgRatio = bmp.width.toFloat() / bmp.height.toFloat()
+                val boxRatio = maxWidth.value / maxHeight.value
+                val w = if (imgRatio >= boxRatio) maxWidth else maxHeight * imgRatio
+                val h = if (imgRatio >= boxRatio) maxWidth / imgRatio else maxHeight
+                Image(
+                    bitmap = bmp,
+                    contentDescription = "作业图片",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(w, h)
+                        .onSizeChanged { imgW = it.width.toFloat(); imgH = it.height.toFloat() }
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offset.x,
+                            translationY = offset.y,
+                        )
+                        // 图片上吞掉点击，避免点图也退出
+                        .pointerInput(Unit) {
+                            androidx.compose.foundation.gestures.detectTapGestures { }
+                        },
+                )
+            }
         } else {
             Text("加载中…", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
         }
