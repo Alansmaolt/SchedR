@@ -106,8 +106,9 @@ class HomeworkActivity : ComponentActivity() {
                                     onUploadImage = vm::uploadImage,
                                     // 附件多半要登录态，交给内置 WebView（它自己带 cookie）
                                     onOpenAttachment = { url ->
+                                        // 在 Box 作用域里 this 是 BoxScope，要显式指向 Activity
                                         com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
-                                            .start(this, url)
+                                            .start(this@HomeworkActivity, url)
                                     },
                                     attachmentEvent = state.attachmentEvent,
                                     onConsumeAttachment = vm::consumeAttachment,
