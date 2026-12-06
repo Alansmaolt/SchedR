@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schedule.rachelding.ui.theme.TimetableTheme
@@ -87,10 +89,15 @@ class HomeworkActivity : ComponentActivity() {
                     )
 
                     // ② 盖在上面的层级：加载骨架 或 作答页
+                    val needCaptcha = state.captcha != null && !state.captchaDismissed
                     val overlay = when {
+                        needCaptcha -> true
                         detail == null && state.detailLoading -> true
                         detail != null -> true
                         else -> false
+                    }
+                    var captchaInput by androidx.compose.runtime.remember {
+                        androidx.compose.runtime.mutableStateOf("")
                     }
                     if (overlay) {
                         Box(
@@ -103,7 +110,37 @@ class HomeworkActivity : ComponentActivity() {
                                     indication = null,
                                 ) { },
                         ) {
-                            if (detail == null) {
+                            if (needCaptcha) {
+                                // 需要过验证码：原地显示，不用退回列表找
+                                androidx.compose.foundation.layout.Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(androidx.compose.foundation.layout.PaddingValues(16.dp)),
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        "超星要求输入验证码",
+                                        color = androidx.compose.ui.graphics.Color(0xFF1A1D24),
+                                        fontSize = 16.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                    CaptchaBlock(
+                                        image = state.captchaImage,
+                                        busy = state.captchaBusy,
+                                        code = captchaInput,
+                                        onCodeChange = { captchaInput = it },
+                                        onReload = vm::loadCaptcha,
+                                        onSubmit = { vm.submitCaptcha(captchaInput) },
+                                        onDismiss = vm::dismissCaptcha,
+                                    )
+                                    androidx.compose.material3.Text(
+                                        "过掉这一次，重新点作业就能进了",
+                                        color = androidx.compose.ui.graphics.Color(0xFF868F9E),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(top = 12.dp),
+                                    )
+                                }
+                            } else if (detail == null) {
                                 HomeworkDetailSkeleton(onBack = { vm.closeDetail() })
                             } else {
                                 HomeworkDetailScreen(

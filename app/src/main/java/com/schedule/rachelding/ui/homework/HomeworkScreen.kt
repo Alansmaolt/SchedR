@@ -638,7 +638,7 @@ private fun stateColor(item: HomeworkItem): Color = when {
 
 /** 9010 验证码区块：虚线框 + 图 + 输入 + 黑色按钮，照 .captcha-* 样式。 */
 @Composable
-private fun CaptchaBlock(
+internal fun CaptchaBlock(
     image: ByteArray?,
     busy: Boolean,
     code: String,

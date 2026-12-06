@@ -249,6 +249,16 @@ class HomeworkApi(private val session: HomeworkSession) {
         val blockedHint = Regex("【\\s*9010\\s*】|操作异常|请输入图片中的验证码")
             .containsMatchIn(raw.body) && !detail.hasStructure
         if (blockedHint) {
+            val challenge = parseCaptcha(raw.body, url)
+            if (challenge != null) {
+                // 能在 App 里过验证 → 交回 UI，不要只报错
+                throw HomeworkException(
+                    "超星要求输入验证码，过掉这一次就能继续看作业。",
+                    HomeworkError.CAPTCHA,
+                    detail = "len=${raw.body.length}",
+                    captcha = challenge,
+                )
+            }
             throw HomeworkException(
                 "超星把这次请求挡下来了（9010 操作异常），等几分钟再试。",
                 HomeworkError.FORBIDDEN,
@@ -350,11 +360,30 @@ class HomeworkApi(private val session: HomeworkSession) {
     fun parseCaptcha(html: String, pageUrl: String): CaptchaChallenge? {
         if (html.isBlank()) return null
 
-        val imgSrc = Regex("(?is)<img\\b([^>]*)>").findAll(html).mapNotNull { m ->
+        var imgSrc = Regex("(?is)<img\\b([^>]*)>").findAll(html).mapNotNull { m ->
             Regex("\\bsrc=[\"']?([^\"'\\s>]+)").find(m.groupValues[1])
                 ?.groupValues?.get(1)
         }.firstOrNull { Regex("code|captcha|verify|valid|yzm|imgcode|check", RegexOption.IGNORE_CASE)
-            .containsMatchIn(it) } ?: return null
+            .containsMatchIn(it) } ?: ""
+
+        // ★ 超星的 IP 解锁验证码：图片是 JS 动态设的
+        //   <img id="ccc" onclick="this.src='/processVerifyPng.ac?t=...'">，
+        //   静态 HTML 里 src 是空的，按 src 找永远找不到。
+        //   这里直接按特征构造图片地址。
+        val dynamicVerify = Regex("processVerifyPng|id=[\"']ccc[\"']|name=[\"']ucode[\"']")
+            .containsMatchIn(html)
+        if (imgSrc.isBlank() && dynamicVerify) {
+            val base = when {
+                pageUrl.startsWith("http") -> pageUrl.substringBefore("/").let {
+                    val m = Regex("^(https?://[^/]+)").find(pageUrl)
+                    m?.groupValues?.get(1).orEmpty()
+                }
+                else -> "https://mooc1.chaoxing.com"
+            }
+            imgSrc = (base.ifBlank { "https://mooc1.chaoxing.com" }) +
+                "/processVerifyPng.ac?t=" + System.currentTimeMillis()
+        }
+        if (imgSrc.isBlank()) return null
 
         val formMatch = Regex("(?is)<form\\b([^>]*)>").find(html)
         val formAttrs = formMatch?.groupValues?.get(1).orEmpty()
@@ -369,7 +398,8 @@ class HomeworkApi(private val session: HomeworkSession) {
         val formBody = html.substring(formStart.coerceAtMost(html.length), formEnd.coerceAtMost(html.length))
         val fields = HomeworkParser.parseHiddenPairs(formBody)
 
-        val codeName = Regex("(?is)<input\\b([^>]*)>").findAll(formBody).mapNotNull { m ->
+        val ucodeName = Regex("name=[\"'](ucode)[\"']").find(html)?.groupValues?.get(1)
+        val codeName = ucodeName ?: Regex("(?is)<input\\b([^>]*)>").findAll(formBody).mapNotNull { m ->
             val attrs = m.groupValues[1]
             val name = Regex("\\bname=\"([^\"]*)\"").find(attrs)?.groupValues?.get(1).orEmpty()
             if (name.isNotBlank() &&
