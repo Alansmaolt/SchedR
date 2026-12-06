@@ -22,6 +22,12 @@ object HomeworkRepositoryFactory {
                 File(context.filesDir, "blocked_last.html").writeText(html)
             }
         }
+        // 列表页原件：解析口径对不上时，直接拿这份 HTML 复核
+        HomeworkApi.listPageWriter = { tag, html ->
+            runCatching {
+                File(context.filesDir, "${tag}_last.html").writeText(html)
+            }
+        }
         val store = HomeworkStore(context)
         return HomeworkRepository(api, store).also { repo ->
             repo.attachSession { session }

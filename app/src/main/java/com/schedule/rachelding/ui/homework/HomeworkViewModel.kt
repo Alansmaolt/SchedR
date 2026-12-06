@@ -49,6 +49,10 @@ data class HomeworkUiState(
     /** 顶部账号行：学习通手机号 + 学校名（与口袋的头部一致）。 */
     val accountPhone: String = "",
     val accountSchool: String = "",
+    /** 学习通里的学生姓名（聚合页顶栏），取不到就是空，UI 不显示这一行。 */
+    val accountName: String = "",
+    /** 列表里的剩余时间文案（「剩余329小时20分钟」），详情页顶部胶囊要用。 */
+    val detailLeftText: String = "",
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -125,6 +129,7 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         refreshing = false,
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
+                        accountName = snapshot.studentName.ifBlank { s.accountName },
                         // 新的刷新结果重新出现时，把「忽略」状态重置的主动权交给用户
                         bannerDismissed = false,
                         phase = phase,
@@ -172,7 +177,9 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     /** 打开作答页。 */
     fun openDetail(item: HomeworkItem) {
         if (_state.value.detailLoading) return
-        _state.update { it.copy(detailLoading = true, message = null) }
+        _state.update {
+            it.copy(detailLoading = true, message = null, detailLeftText = item.leftText)
+        }
         viewModelScope.launch {
             try {
                 val detail = repo.detail(item)

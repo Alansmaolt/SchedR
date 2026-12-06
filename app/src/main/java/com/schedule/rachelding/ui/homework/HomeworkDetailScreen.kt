@@ -80,6 +80,8 @@ import com.schedule.rachelding.data.xuexitong.homework.QuestionOption
 @Composable
 fun HomeworkDetailScreen(
     detail: HomeworkDetail,
+    /** 列表里的剩余时间文案（「剩余329小时20分钟」），没有就空。 */
+    leftText: String = "",
     submitting: Boolean,
     message: String?,
     messageIsError: Boolean,
@@ -155,7 +157,7 @@ fun HomeworkDetailScreen(
         )
 
         // 顶部状态卡：进行中 / 剩余 / 已答 / 满分（照口袋的作业详情头）
-        StatusCard(detail = detail, answered = answered)
+        StatusCard(detail = detail, answered = answered, leftText = leftText)
 
         if (message != null) {
             Text(
@@ -607,7 +609,7 @@ private fun AnswerThumb(
     }
     Box(
         Modifier
-            .size(rpx(120))
+            .size(rpx(170))
             .clip(RoundedCornerShape(rpx(10)))
             .background(Color(0xFFEFEFEF))
             .clickable(onClick = onOpen),
@@ -627,13 +629,14 @@ private fun AnswerThumb(
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .size(rpx(38))
+                    .padding(rpx(6))
+                    .size(rpx(44))
                     .clip(CircleShape)
                     .background(Color(0x99000000))
                     .clickable(onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("×", color = Color.White, fontSize = rpx(24).value.sp)
+                Text("×", color = Color.White, fontSize = rpx(26).value.sp)
             }
         }
     }
@@ -732,7 +735,7 @@ private fun AnswerSheet(
 
 /** 作业详情顶部状态卡。 */
 @Composable
-private fun StatusCard(detail: HomeworkDetail, answered: Int) {
+private fun StatusCard(detail: HomeworkDetail, answered: Int, leftText: String = "") {
     val stateText = when {
         detail.readOnly -> "已提交"
         detail.submitted -> "已提交"
@@ -758,29 +761,36 @@ private fun StatusCard(detail: HomeworkDetail, answered: Int) {
                 modifier = Modifier.weight(1f),
             )
             val done = detail.readOnly || detail.submitted
-            Text(
-                if (done) "✓ 已完成" else stateText,
-                color = if (done) PocketColor.successText else PocketColor.navDoneText,
-                fontSize = rpx(20).value.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(rpx(8)))
-                    .background(if (done) PocketColor.successSoft else PocketColor.navDoneBg)
-                    .padding(horizontal = rpx(10), vertical = rpx(4)),
-            )
-        }
-        // 剩余时间胶囊（照口袋的橙色 pill）；解析不出就退回显示原文
-        val remain = remainText(detail.deadlineText)
-        if (remain.isNotBlank() || detail.deadlineText.isNotBlank()) {
-            Text(
-                if (remain.isNotBlank()) "剩余 $remain" else detail.deadlineText,
-                color = PocketColor.warn,
-                fontSize = rpx(20).value.sp,
-                modifier = Modifier
-                    .padding(top = rpx(8))
-                    .clip(RoundedCornerShape(rpx(8)))
-                    .background(Color(0xFFFEF3E0))
-                    .padding(horizontal = rpx(10), vertical = rpx(4)),
-            )
+            // 右上角：口袋这里放的是剩余时间胶囊（「⏱ 剩余329小时20分钟」），
+            // 只有在拿不到剩余时间时才退回显示「已完成 / 进行中」标签。
+            val remain = leftText.ifBlank { remainText(detail.deadlineText) }
+            if (remain.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(rpx(8)))
+                        .background(Color(0xFFFEF3E0))
+                        .padding(horizontal = rpx(10), vertical = rpx(4)),
+                ) {
+                    Text("⏱", fontSize = rpx(18).value.sp)
+                    Spacer(Modifier.width(rpx(6)))
+                    Text(
+                        if (done) "已截止" else remain,
+                        color = PocketColor.warn,
+                        fontSize = rpx(20).value.sp,
+                    )
+                }
+            } else {
+                Text(
+                    if (done) "✓ 已完成" else stateText,
+                    color = if (done) PocketColor.successText else PocketColor.navDoneText,
+                    fontSize = rpx(20).value.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(rpx(8)))
+                        .background(if (done) PocketColor.successSoft else PocketColor.navDoneBg)
+                        .padding(horizontal = rpx(10), vertical = rpx(4)),
+                )
+            }
         }
         Spacer(Modifier.height(rpx(12)))
         // 已答进度条

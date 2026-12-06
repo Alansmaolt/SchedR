@@ -20,6 +20,7 @@ class HomeworkStore(context: Context) {
     fun saveSnapshot(snapshot: HomeworkSnapshot) {
         val root = JSONObject()
         root.put("fetchedAt", snapshot.fetchedAt)
+        if (snapshot.studentName.isNotBlank()) root.put("studentName", snapshot.studentName)
         val summary = JSONObject()
             .put("courseCount", snapshot.summary.courseCount)
             .put("todoCount", snapshot.summary.todoCount)
@@ -99,6 +100,7 @@ class HomeworkStore(context: Context) {
             summary = summary,
             fetchedAt = at,
             fromCache = true,
+            studentName = root.optString("studentName"),
         )
     }
 
@@ -128,6 +130,8 @@ data class HomeworkSnapshot(
     val detail: String = "",
     val fetchedAt: Long = 0L,
     val fromCache: Boolean = false,
+    /** 聚合页里带出来的学生姓名（页面顶栏），取不到就是空。 */
+    val studentName: String = "",
 ) {
     val hasItems: Boolean get() = items.isNotEmpty()
 }

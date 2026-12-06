@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,7 @@ import com.schedule.rachelding.data.xuexitong.homework.HomeworkError
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkItem
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkSummary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 作业列表页。
@@ -85,6 +88,17 @@ fun HomeworkScreen(
     //   否则「已交」组会折叠回去，列表内容一变，滚动位置就对不上了。
     var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     var showDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // 切 tab 时的淡出淡入（口袋 tabFading 150ms）
+    var tabFading by remember { mutableStateOf(false) }
+    val tabAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (tabFading) 0.25f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(150),
+        label = "hwTabFade",
+    )
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    // 口袋：切到「已完成」这一页时这组是默认展开的，不用再手动点一次
+    LaunchedEffect(filter) { if (filter == 2) showDone = true }
 
     LaunchedEffect(state.focusKey, state.items.size) {
         val key = state.focusKey ?: return@LaunchedEffect
@@ -153,13 +167,17 @@ fun HomeworkScreen(
             )
             HomeworkUiState.Phase.READY -> LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().alpha(tabAlpha),
                 contentPadding = PaddingValues(
                     start = rpx(24), end = rpx(24), top = rpx(16), bottom = rpx(48),
                 ),
             ) {
                 item(key = "account") {
-                    AccountLine(phone = state.accountPhone, school = state.accountSchool)
+                    AccountLine(
+                        name = state.accountName,
+                        phone = state.accountPhone,
+                        school = state.accountSchool,
+                    )
                 }
                 item(key = "headline") {
                     HeadlineBlock(
@@ -170,11 +188,27 @@ fun HomeworkScreen(
                     )
                 }
                 item(key = "stats") { StatRow(state.snapshot.summary) }
-                item(key = "tabs") { FilterRow(filter) { filter = it } }
+                item(key = "tabs") {
+                    FilterRow(filter) { target ->
+                        if (target != filter) {
+                            scope.launch {
+                                tabFading = true
+                                delay(150)
+                                filter = target
+                                tabFading = false
+                            }
+                        }
+                    }
+                }
 
-                val nearest = state.snapshot.summary.nearestText()
-                if (nearest.isNotBlank()) {
-                    item(key = "near") { NearCard(nearest, state.snapshot.summary) }
+                // 最近截止：黑卡显示的就是具体这一条，点「去完成」直接进作答页
+                val nearestItem = state.items
+                    .filter { !it.isDone && !it.isClosed && it.leftMinutes > 0 }
+                    .minByOrNull { it.leftMinutes }
+                if (nearestItem != null) {
+                    item(key = "near") {
+                        NearCard(nearestItem, state.snapshot.summary) { onOpenItem(nearestItem) }
+                    }
                 }
 
                 if (state.message != null && !state.bannerDismissed) {
@@ -185,33 +219,42 @@ fun HomeworkScreen(
 
                 val visible = state.items.filter { item ->
                     when (filter) {
-                        1 -> !item.isDone && !item.isClosed &&
-                            item.leftMinutes in 0..(24 * 60)
+                        1 -> !item.isDone && !item.isClosed && item.leftMinutes in 1..(24 * 60)
                         2 -> item.isDone
-                        3 -> item.isClosed && !item.isDone
+                        3 -> !item.isDone && (it.isClosed || item.leftMinutes == 0)
                         else -> true
                     }
                 }
+
+                fun byLeft(rows: List<HomeworkItem>) = rows.sortedWith(
+                    compareBy({ it.leftMinutes }, { it.name }),
+                )
+
+                // 分组口径照口袋：本周内（今天 + 7 天内）／更晚／已截止／已交
+                val weekGroup = byLeft(visible.filter {
+                    !it.isDone && !it.isClosed && it.leftMinutes in 1..(7 * 24 * 60)
+                })
+                val laterGroup = byLeft(visible.filter {
+                    !it.isDone && !it.isClosed && it.leftMinutes > 7 * 24 * 60
+                })
+                val expiredGroup = byLeft(visible.filter {
+                    !it.isDone && (it.isClosed || it.leftMinutes == 0)
+                })
+                val doneGroup = visible.filter { it.isDone }
+
                 if (visible.isEmpty()) {
                     item(key = "empty-filter") {
-                        Text(
-                            "这个筛选下没有作业",
-                            color = PocketColor.muted,
-                            fontSize = rpx(22).value.sp,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = rpx(40)),
-                            textAlign = TextAlign.Center,
+                        EmptyFilterCard(
+                            title = when (filter) {
+                                1 -> "今天没有截止的作业"
+                                2 -> "还没有已完成的作业"
+                                3 -> "没有已截止的作业"
+                                else -> "暂无作业"
+                            },
+                            subtitle = "换个筛选条件看看，或下拉刷新",
                         )
                     }
                 }
-                // 按状态分组，与口袋一致：更晚 / 今天 / 已截止 / 已交（折叠）
-                val todayGroup = visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes <= 24 * 60
-                }
-                val laterGroup = visible.filter {
-                    !it.isDone && !it.isClosed && it.leftMinutes > 24 * 60
-                }
-                val expiredGroup = visible.filter { it.isClosed && !it.isDone }
-                val doneGroup = visible.filter { it.isDone }
 
                 fun section(rows: List<HomeworkItem>, title: String) {
                     if (rows.isEmpty()) return
@@ -224,26 +267,35 @@ fun HomeworkScreen(
                         )
                     }
                 }
-                section(todayGroup, "今天")
-                section(laterGroup, "更晚")
-                section(expiredGroup, "已截止")
-                if (doneGroup.isNotEmpty()) {
-                    item(key = "head-done") {
-                        DoneToggleRow(
-                            count = doneGroup.size,
-                            expanded = showDone,
-                            onClick = { showDone = !showDone },
-                        )
-                    }
-                    if (showDone) {
-                        items(doneGroup, key = { it.key }) { item ->
-                            HwCard(
-                                item = item,
-                                highlighted = highlightKey == item.key,
-                                onClick = { onOpenItem(item) },
-                            )
+
+                when (filter) {
+                    1 -> section(weekGroup, "今天截止")
+                    2 -> section(doneGroup, "已完成")
+                    3 -> section(expiredGroup, "已截止")
+                    else -> {
+                        section(weekGroup, "本周内")
+                        section(laterGroup, "更晚")
+                        section(expiredGroup, "已截止")
+                        if (doneGroup.isNotEmpty()) {
+                            item(key = "head-done") {
+                                DoneToggleRow(
+                                    count = doneGroup.size,
+                                    expanded = showDone,
+                                    onClick = { showDone = !showDone },
+                                )
+                            }
+                            if (showDone) {
+                                items(doneGroup, key = { it.key }) { item ->
+                                    HwCard(
+                                        item = item,
+                                        highlighted = highlightKey == item.key,
+                                        onClick = { onOpenItem(item) },
+                                    )
+                                }
+                            }
                         }
                     }
+                }
                 }
             }
         }
@@ -304,8 +356,6 @@ private fun StatRow(summary: HomeworkSummary) {
         StatCell("今天", summary.todayCount, PocketColor.warn, Modifier.weight(1f))
         Spacer(Modifier.width(rpx(16)))
         StatCell("已交", summary.doneCount, PocketColor.success, Modifier.weight(1f))
-        Spacer(Modifier.width(rpx(16)))
-        StatCell("已截止", summary.expiredCount, PocketColor.faint, Modifier.weight(1f))
     }
 }
 
@@ -330,85 +380,159 @@ private fun StatCell(label: String, value: Int, color: Color, modifier: Modifier
 
 /** 最近截止：.near-card 黑卡 16rpx 圆角。 */
 @Composable
-private fun NearCard(text: String, summary: HomeworkSummary) {
+private fun NearCard(item: HomeworkItem, summary: HomeworkSummary, onClick: () -> Unit) {
+    val (num, unit) = when {
+        item.leftMinutes >= Int.MAX_VALUE / 2 -> "—" to "未限期"
+        item.leftMinutes >= 24 * 60 -> ((item.leftMinutes + 1439) / 1440).toString() to "天后"
+        else -> ((item.leftMinutes + 59) / 60).coerceAtLeast(1).toString() to "小时后"
+    }
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = rpx(16))
             .clip(RoundedCornerShape(rpx(16)))
             .background(PocketColor.ink)
-            .padding(rpx(24)),
+            .clickable(onClick = onClick)
+            .padding(horizontal = rpx(24), vertical = rpx(22)),
     ) {
         Text(
             "最近截止",
             color = Color.White.copy(alpha = 0.55f),
-            fontSize = rpx(20).value.sp,
+            fontSize = rpx(21).value.sp,
             letterSpacing = rpx(1).value.sp,
         )
-        Spacer(Modifier.height(rpx(8)))
+        Spacer(Modifier.height(rpx(6)))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                num,
+                color = Color.White,
+                fontSize = rpx(64).value.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = rpx(64).value.sp,
+            )
+            Spacer(Modifier.width(rpx(8)))
+            Text(
+                unit,
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = rpx(28).value.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        Spacer(Modifier.height(rpx(10)))
         Text(
-            text,
+            item.name,
             color = Color.White,
             fontSize = rpx(34).value.sp,
             fontWeight = FontWeight.Bold,
+            lineHeight = (rpx(34).value * 1.35f).sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(rpx(4)))
+        Spacer(Modifier.height(rpx(14)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${summary.todoCount} 项未交 · ${summary.courseCount} 门课程",
+                item.courseName.ifBlank { "${summary.courseCount} 门课程" },
                 color = Color.White.copy(alpha = 0.62f),
-                fontSize = rpx(21).value.sp,
+                fontSize = rpx(23).value.sp,
                 modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (summary.todoCount > 0) {
-                Text(
-                    "去完成 →",
-                    color = Color.White,
-                    fontSize = rpx(21).value.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+            Text(
+                "去完成 →",
+                color = Color.White,
+                fontSize = rpx(23).value.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }
 
-/** 顶部账号行：手机号 · 学校。 */
 @Composable
-private fun AccountLine(phone: String, school: String) {
-    val text = listOfNotNull(
+private fun AccountLine(name: String, phone: String, school: String) {
+    if (name.isBlank() && phone.isBlank() && school.isBlank()) return
+    val sub = listOfNotNull(
         phone.takeIf { it.isNotBlank() },
         school.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-    if (text.isBlank()) return
-    Text(
-        text,
-        color = PocketColor.muted,
-        fontSize = rpx(21).value.sp,
-        modifier = Modifier.fillMaxWidth().padding(bottom = rpx(8)),
-    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = rpx(16))
+            .clip(RoundedCornerShape(rpx(16)))
+            .background(PocketColor.white)
+            .padding(horizontal = rpx(20), vertical = rpx(16)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 头像位：学习通头像要从个人资料接口取，先给个占位圆
+        Box(
+            Modifier.size(rpx(84)).clip(CircleShape).background(Color(0xFFE8EAEE)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("👤", fontSize = rpx(36).value.sp)
+        }
+        Spacer(Modifier.width(rpx(16)))
+        Column(Modifier.weight(1f)) {
+            if (name.isNotBlank()) {
+                Text(
+                    name,
+                    color = PocketColor.ink,
+                    fontSize = rpx(30).value.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (sub.isNotBlank()) {
+                Text(
+                    sub,
+                    color = PocketColor.muted,
+                    fontSize = rpx(23).value.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text("⌄", color = PocketColor.faint, fontSize = rpx(26).value.sp)
+    }
 }
 
-/** 大标题：还有 N 个作业没交 + 同步时间。 */
 @Composable
 private fun HeadlineBlock(todo: Int, done: Int, fetchedAt: Long, courses: Int) {
-    Column(Modifier.fillMaxWidth().padding(bottom = rpx(4))) {
+    val cal = java.util.Calendar.getInstance()
+    val week = listOf("星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六")
+    val dateText = "${cal.get(java.util.Calendar.MONTH) + 1}月" +
+        "${cal.get(java.util.Calendar.DAY_OF_MONTH)}日 " +
+        week[(cal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+
+    Column(Modifier.fillMaxWidth()) {
+        // 日期行：口袋把这行做得比正文大一号，是页面入口的视觉锚点
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(rpx(10)).clip(CircleShape).background(PocketColor.faint))
+            Spacer(Modifier.width(rpx(10)))
+            Text(dateText, color = PocketColor.sub, fontSize = rpx(26).value.sp)
+        }
+        Spacer(Modifier.height(rpx(12)))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                "还有 ",
+                "还有",
                 color = PocketColor.ink,
-                fontSize = rpx(38).value.sp,
+                fontSize = rpx(40).value.sp,
                 fontWeight = FontWeight.Bold,
             )
+            Spacer(Modifier.width(rpx(10)))
             Text(
                 todo.toString(),
-                color = PocketColor.blue,
-                fontSize = rpx(44).value.sp,
+                color = Color(0xFFE39A1A),
+                fontSize = rpx(56).value.sp,
                 fontWeight = FontWeight.Bold,
+                lineHeight = rpx(56).value.sp,
             )
+            Spacer(Modifier.width(rpx(10)))
             Text(
-                " 个作业没交",
+                "个作业没交",
                 color = PocketColor.ink,
-                fontSize = rpx(38).value.sp,
+                fontSize = rpx(40).value.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -416,29 +540,46 @@ private fun HeadlineBlock(todo: Int, done: Int, fetchedAt: Long, courses: Int) {
             java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
                 .format(java.util.Date(fetchedAt))
         } else ""
-        val sub = buildString {
-            if (time.isNotBlank()) append("上次同步 ").append(time)
-            if (courses > 0) {
-                if (isNotEmpty()) append(" · ")
-                append("$courses 门课程")
-            }
-            if (done > 0) {
-                if (isNotEmpty()) append(" · ")
-                append("已完成 $done")
-            }
-        }
-        if (sub.isNotBlank()) {
-            Text(
-                sub,
-                color = PocketColor.muted,
-                fontSize = rpx(20).value.sp,
-                modifier = Modifier.padding(top = rpx(6)),
-            )
-        }
+        Text(
+            buildString {
+                if (time.isNotBlank()) append("上次同步 ").append(time)
+                if (courses > 0) {
+                    if (isNotEmpty()) append(" · ")
+                    append(courses).append(" 门课程")
+                }
+            },
+            color = PocketColor.muted,
+            fontSize = rpx(26).value.sp,
+            modifier = Modifier.padding(top = rpx(10)),
+        )
     }
 }
 
-/** 已交分组行：可折叠。 */
+/** 空状态卡：白底圆角 + 灰信封 + 一行说明，照小程序的「今天没有截止的作业」。 */
+@Composable
+private fun EmptyFilterCard(title: String, subtitle: String) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = rpx(24))
+            .clip(RoundedCornerShape(rpx(20)))
+            .background(PocketColor.white)
+            .padding(horizontal = rpx(24), vertical = rpx(44)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("✉", color = PocketColor.faint, fontSize = rpx(64).value.sp)
+        Spacer(Modifier.height(rpx(14)))
+        Text(
+            title,
+            color = PocketColor.ink,
+            fontSize = rpx(28).value.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(rpx(10)))
+        Text(subtitle, color = PocketColor.muted, fontSize = rpx(23).value.sp)
+    }
+}
+
 @Composable
 private fun DoneToggleRow(count: Int, expanded: Boolean, onClick: () -> Unit) {
     Row(
@@ -471,29 +612,67 @@ private fun DoneToggleRow(count: Int, expanded: Boolean, onClick: () -> Unit) {
 /** 筛选 pill 行：全部 / 今天 / 已完成 / 已截止。 */
 @Composable
 private fun FilterRow(selected: Int, onSelect: (Int) -> Unit) {
+    // 四个分类各带图标：全部=宫格、今天=太阳、已完成=勾、已截止=叉
     val labels = listOf("全部", "今天", "已完成", "已截止")
+    val icons = listOf("▦", "☀", "✓", "✕")
+    val iconColors = listOf(PocketColor.sub, PocketColor.warn, PocketColor.success, PocketColor.danger)
     Row(
         Modifier.fillMaxWidth().padding(top = rpx(16)),
         horizontalArrangement = Arrangement.spacedBy(rpx(12)),
     ) {
         labels.forEachIndexed { i, label ->
             val on = selected == i
-            Text(
-                label,
-                color = if (on) Color.White else PocketColor.sub,
-                fontSize = rpx(23).value.sp,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier
+            Row(
+                Modifier
                     .clip(RoundedCornerShape(rpx(12)))
-                    .background(if (on) PocketColor.ink else PocketColor.fill)
+                    .background(if (on) PocketColor.ink else PocketColor.white)
+                    .border(
+                        rpx(2),
+                        if (on) PocketColor.ink else PocketColor.line,
+                        RoundedCornerShape(rpx(12)),
+                    )
                     .clickable { onSelect(i) }
-                    .padding(horizontal = rpx(24), vertical = rpx(12)),
-            )
+                    .padding(horizontal = rpx(20), vertical = rpx(12)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (i >= 2) {
+                    // 「已完成 / 已截止」的图标带一圈描边，和小程序一致
+                    Box(
+                        Modifier
+                            .size(rpx(30))
+                            .clip(CircleShape)
+                            .border(
+                                rpx(2),
+                                if (on) Color.White else iconColors[i],
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            icons[i],
+                            color = if (on) Color.White else iconColors[i],
+                            fontSize = rpx(18).value.sp,
+                        )
+                    }
+                } else {
+                    Text(
+                        icons[i],
+                        color = if (on) Color.White else iconColors[i],
+                        fontSize = rpx(24).value.sp,
+                    )
+                }
+                Spacer(Modifier.width(rpx(8)))
+                Text(
+                    label,
+                    color = if (on) Color.White else PocketColor.sub,
+                    fontSize = rpx(24).value.sp,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
         }
     }
 }
 
-/** 分组头：.group-head margin 32rpx 4rpx 12rpx。 */
 @Composable
 private fun GroupHead(course: String, count: Int) {
     Row(
@@ -513,9 +692,10 @@ private fun GroupHead(course: String, count: Int) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            "$count 项",
+            "$count",
             color = PocketColor.faint,
-            fontSize = rpx(22).value.sp,
+            fontSize = rpx(23).value.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = rpx(12)),
         )
     }

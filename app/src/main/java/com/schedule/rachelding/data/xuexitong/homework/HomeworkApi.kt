@@ -196,6 +196,63 @@ class HomeworkApi(private val session: HomeworkSession) {
         return items
     }
 
+    /**
+     * 学生「全部作业」聚合页 —— 和小程序同一个数据源。
+     *
+     * 地址 `mooc1-api.chaoxing.com/mooc-ans/work/stu-work`，Referer 是手机版学习通。
+     * 它只列**进行中课程**的作业：已结课的课程（比如已经结课的高数）根本不会出现；
+     * 而按课程拉 `mooc2/work/list` 会把结课课程的历史作业也翻出来，
+     * 于是列表里多出一堆永远不显示在小程序里的条目。
+     */
+    fun listAll(): HomeworkListResult {
+        HomeworkGuard.ensure()
+        val raw = session.get(STU_WORK, referer = "https://mobilelearn.chaoxing.com/")
+        listPageWriter?.invoke("stuwork", raw.body)
+        val looksLikeList = raw.body.contains("goTask") || raw.body.contains("enc_task")
+        val err = HomeworkGuard.classify(raw.code, raw.body, looksLikeList)
+        if (err != HomeworkError.NONE) {
+            if (err == HomeworkError.CAPTCHA) {
+                parseCaptcha(raw.body, STU_WORK)?.let { challenge ->
+                    HomeworkGuard.onFailure(HomeworkError.CAPTCHA)
+                    throw HomeworkException(
+                        messageFor(HomeworkError.CAPTCHA),
+                        HomeworkError.CAPTCHA,
+                        detail = "stu-work len=${raw.body.length}",
+                        captcha = challenge,
+                    )
+                }
+            }
+            saveBlockedPage(raw.body)
+            HomeworkGuard.onFailure(err)
+            throw HomeworkException(
+                messageFor(err), err,
+                detail = "stu-work code=${raw.code} len=${raw.body.length} goTask=$looksLikeList",
+            )
+        }
+        if (!looksLikeList &&
+            Regex("passport\\d*\\.chaoxing\\.com|请先登录|请重新登录").containsMatchIn(raw.body)
+        ) {
+            throw HomeworkException(
+                "学习通登录已失效（聚合页跳到了登录页），请重新登录。",
+                HomeworkError.NEED_LOGIN,
+                detail = "stu-work len=${raw.body.length}",
+            )
+        }
+        val items = HomeworkParser.parseList(raw.body)
+        if (items.isEmpty() && !looksLikeList) {
+            throw HomeworkException(
+                "拿到的不是作业聚合页，可能页面结构变了。",
+                HomeworkError.STRUCTURE,
+                detail = "stu-work len=${raw.body.length} digest=${digest(raw.body)}",
+            )
+        }
+        HomeworkGuard.onSuccess()
+        return HomeworkListResult(items, HomeworkParser.parseStudentName(raw.body))
+    }
+
+    /** 聚合页的解析结果：作业条目 + 页面顶栏里的学生姓名（可能为空）。 */
+    data class HomeworkListResult(val items: List<HomeworkItem>, val studentName: String = "")
+
     /** 打开作答页。`encTask` 为空时会退化成只读详情页，这里提前拦住。 */
     fun detail(item: HomeworkItem, cpiFallback: String = ""): HomeworkDetail {
         HomeworkGuard.ensure()
@@ -837,12 +894,17 @@ class HomeworkApi(private val session: HomeworkSession) {
          */
         var blockedPageWriter: ((String) -> Unit)? = null
 
+        /** 作业列表页原件的落盘钩子（tag → html），用来核对解析口径，不影响功能。 */
+        var listPageWriter: ((String, String) -> Unit)? = null
+
         private val FACE_RE = Regex(
             "knowledge/startface|人脸信息采集|请使用手机\\s*APP\\s*采集人脸",
             RegexOption.IGNORE_CASE,
         )
 
         const val BASE = "https://mooc1.chaoxing.com"
+        /** 学生全部作业聚合页（小程序用的就是它，只含进行中课程）。 */
+        const val STU_WORK = "https://mooc1-api.chaoxing.com/mooc-ans/work/stu-work"
         const val MOOC2ANS = "https://mooc2-ans.chaoxing.com/mooc2-ans"
         const val INTERACTION = "$MOOC2ANS/visit/interaction"
     }

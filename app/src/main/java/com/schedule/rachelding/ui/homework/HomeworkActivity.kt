@@ -90,6 +90,7 @@ class HomeworkActivity : ComponentActivity() {
                             } else {
                                 HomeworkDetailScreen(
                                     detail = detail,
+                                    leftText = state.detailLeftText,
                                     submitting = state.submitting,
                                     message = state.message,
                                     messageIsError = state.messageIsError,

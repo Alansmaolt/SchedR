@@ -110,6 +110,47 @@ class HomeworkRepository(
         var firstCaptcha: CaptchaChallenge? = null
         val collected = ArrayList<HomeworkItem>()
 
+        // ① 先走「全部作业」聚合页：和小程序同一个数据源，只含**进行中课程**的作业，
+        //    已结课课程（高数这种）不会混进来。
+        var aggregateOk = false
+        var studentName = ""
+        try {
+            val result = api.listAll()
+            aggregateOk = true
+            studentName = result.studentName
+            if (result.items.isNotEmpty()) collected += result.items
+        } catch (e: HomeworkException) {
+            if (firstError == HomeworkError.NONE) {
+                firstError = e.kind
+                firstMessage = e.message.orEmpty()
+                firstDetail = e.detail
+                firstCaptcha = e.captcha
+            }
+        } catch (e: Exception) {
+            if (firstError == HomeworkError.NONE) {
+                firstError = HomeworkError.OFFLINE
+                firstMessage = e.message.orEmpty()
+            }
+        }
+
+        // ② 聚合页没拿到（被挡 / 结构变了）才退回按课程翻页
+        if (aggregateOk || firstError == HomeworkError.NEED_LOGIN) {
+            val snapshot = HomeworkSnapshot(
+                items = collected.sortedWith(
+                    compareBy({ it.isDone || it.isClosed }, { it.leftMinutes }, { it.name }),
+                ),
+                summary = summarize(collected),
+                error = firstError,
+                message = firstMessage,
+                detail = firstDetail,
+                captcha = firstCaptcha,
+                fetchedAt = System.currentTimeMillis(),
+                studentName = studentName,
+            )
+            if (collected.isNotEmpty()) store.saveSnapshot(snapshot)
+            return@withContext snapshot
+        }
+
         val courseList = try {
             courses()
         } catch (e: HomeworkException) {
@@ -267,16 +308,26 @@ class HomeworkRepository(
 
     private fun session(): HomeworkSession = sessionRef.invoke()
 
+    /**
+     * 顶部汇总，口径对齐小程序：
+     *   todo    = 未交且**未截止**（已截止的不算没交，只是过期了）
+     *   today   = 未交且 24 小时内到期
+     *   done    = 已交
+     *   expired = 未交但已截止
+     */
     private fun summarize(items: List<HomeworkItem>): HomeworkSummary {
-        val actionable = items.filter { it.actionable }
-        val today = actionable.filter { it.leftMinutes in 1..(24 * 60) }
-        val nearest = actionable.minOfOrNull { it.leftMinutes } ?: Int.MAX_VALUE
+        val expired = items.filter { !it.isDone && (it.isClosed || it.leftMinutes == 0) }
+        val todo = items.filter {
+            !it.isDone && !it.isClosed && it.leftMinutes > 0
+        }
+        val today = todo.filter { it.leftMinutes in 1..(24 * 60) }
+        val nearest = todo.minOfOrNull { it.leftMinutes } ?: Int.MAX_VALUE
         return HomeworkSummary(
             courseCount = items.map { it.courseName }.filter { it.isNotBlank() }.distinct().size,
-            todoCount = actionable.size,
+            todoCount = todo.size,
             todayCount = today.size,
             doneCount = items.count { it.isDone },
-            expiredCount = items.count { it.isClosed && !it.isDone },
+            expiredCount = expired.size,
             nearestMinutes = nearest,
         )
     }

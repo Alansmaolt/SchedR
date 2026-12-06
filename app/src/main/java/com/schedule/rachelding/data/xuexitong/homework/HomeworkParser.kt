@@ -142,7 +142,18 @@ object HomeworkParser {
             val itemClassId = param(dataUrl, "clazzId", "classId").ifBlank { classId }
 
             val done = isDoneStatus(status)
-            val closed = isClosedStatus(status) || (!done && left == "已截止")
+            // 口袋的判定：未交 + 没有剩余时间文案 + 状态图标是灰色 → 已经截止。
+            // 「P104 4.支架」这类没有截止文案的实训任务，小程序就是靠这条判成已截止的，
+            // 否则会被算进「未交」，数字永远下不来。
+            val grayIcon = Regex(
+                "(?i)<img[^>]*\\bsrc=[\"']?[^\"'\\s>]*-gray\\.[a-z]+",
+            ).containsMatchIn(inner)
+            var leftMinutes = leftMinutesOf(left)
+            var closed = isClosedStatus(status) || (!done && left == "已截止")
+            if (!done && leftMinutes == Int.MAX_VALUE && grayIcon) {
+                leftMinutes = 0
+                closed = true
+            }
 
             val key = workId.ifBlank { "act_" + (param(dataUrl, "activeId") ?: "") }
             if (key.isBlank()) continue
@@ -161,7 +172,7 @@ object HomeworkParser {
                 leftText = left,
                 isDone = done,
                 isClosed = closed,
-                leftMinutes = leftMinutesOf(left),
+                leftMinutes = leftMinutes,
                 kind = if (dataUrl.contains("exam", true)) HomeworkKind.EXAM else HomeworkKind.HOMEWORK,
                 href = dataUrl,
             )
@@ -175,6 +186,29 @@ object HomeworkParser {
             }
         }
         return out.values.toList()
+    }
+
+    /**
+     * 聚合页顶栏的学生姓名。
+     *
+     * 写得保守一点：只认名字里明显是「用户/学生 + name」的类名，长度限死在 2–12 字，
+     * 命中不了就返回空，界面就不显示姓名，绝不拿课程名或作业名凑数。
+     */
+    fun parseStudentName(html: String): String {
+        if (html.isBlank()) return ""
+        val patterns = listOf(
+            "(?is)<[^>]+(?:class|id)=\"[^\"]*(?:user-?name|stu-?name|student-?name|nick-?name)[^\"]*\"[^>]*>(.*?)</",
+            "(?is)<div[^>]*class=\"[^\"]*\bname\b[^\"]*\"[^>]*>([^<]{2,12})</div>",
+        )
+        for (pat in patterns) {
+            val raw = Regex(pat).find(html)?.groupValues?.get(1) ?: continue
+            val t = htmlToText(raw).trim()
+            if (t.length in 2..12 &&
+                !t.contains("作业") && !t.contains("课程") &&
+                !t.contains("登录") && !t.contains("设置")
+            ) return t
+        }
+        return ""
     }
 
     private fun findStatus(plain: String): String {
