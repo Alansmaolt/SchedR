@@ -62,6 +62,9 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     /** 标记「定位到之后直接进作答页」，用于通知卡长按直达。 */
     private var autoOpenKey: String? = null
 
+    /** 刚刚通过过一次验证码；若刷新后又被挡，说明网络仍被标记。 */
+    private var justVerified = false
+
     /**
      * 首次进入：先给缓存立刻有内容，再后台刷新。
      *
@@ -102,11 +105,16 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         refreshing = false,
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
+                        message = if (snapshot.captcha != null && justVerified) {
+                            "验证码通过了，但超星仍然拦着这个网络。建议切到手机流量再试，" +
+                                "或者过十几分钟再刷新。"
+                        } else s.message,
                         phase = phase,
                         message = snapshot.message.takeIf { it.isNotBlank() },
                         messageIsError = snapshot.error != HomeworkError.NONE,
                     )
                 }
+                justVerified = false
                 // 通知卡长按进来：列表一到就直接开那一份的作答页
                 val want = autoOpenKey
                 if (want != null && _state.value.detail == null) {
@@ -297,6 +305,7 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val ok = repo.submitCaptcha(challenge, code.trim())
                 if (ok) {
+                    justVerified = true
                     HomeworkGuard.reset()
                     _state.update {
                         it.copy(
@@ -307,6 +316,8 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                             messageIsError = false,
                         )
                     }
+                    // 稍微等一下再刷新：超星下发的新 cookie 需要一点时间生效
+                    kotlinx.coroutines.delay(1200)
                     refresh(force = true)
                 } else {
                     _state.update {

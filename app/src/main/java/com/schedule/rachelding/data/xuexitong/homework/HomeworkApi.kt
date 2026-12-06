@@ -385,6 +385,8 @@ class HomeworkApi(private val session: HomeworkSession) {
             session.postForm(challenge.formAction, fields, referer = challenge.pageUrl)
         }
 
+        // 存一份响应，便于确认是「验证码错」还是「过了但仍被拦」
+        saveBlockedPage("<!-- captcha submit -->\n" + raw.body)
         val stillBlocked = Regex("9010|验证码|操作异常").containsMatchIn(raw.body)
         if (!stillBlocked) HomeworkGuard.reset()
         return !stillBlocked

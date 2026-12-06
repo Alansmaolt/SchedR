@@ -501,20 +501,25 @@ private fun CaptchaBlock(
             }
         }
         Spacer(Modifier.height(rpx(16)))
-        Text(
-            if (busy) "提交中…" else "提交验证",
-            color = Color.White,
-            fontSize = rpx(26).value.sp,
-            fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
+        // ★ 之前用 height(72rpx) + padding(22rpx) 撑文字，两者相加超过高度，
+        //   结果文字被裁成半截。改成 Box 居中，高度只由外框决定。
+        Box(
+            Modifier
                 .fillMaxWidth()
-                .height(rpx(72))
+                .height(rpx(88))
                 .clip(RoundedCornerShape(rpx(12)))
                 .background(PocketColor.ink)
-                .clickable(enabled = !busy && code.isNotBlank(), onClick = onSubmit)
-                .padding(vertical = rpx(22)),
-        )
+                .clickable(enabled = !busy && code.isNotBlank(), onClick = onSubmit),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (busy) "提交中…" else "提交验证",
+                color = Color.White,
+                fontSize = rpx(26).value.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

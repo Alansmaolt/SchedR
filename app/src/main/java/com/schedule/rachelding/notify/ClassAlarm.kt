@@ -630,11 +630,15 @@ object ClassAlarm {
         // 但只有「今天/明天」这种最近一条能靠它（它不认日期）；
         // 其余用 root 直插，保证日期准确。
         var anyOk = false
+        var okCount = 0
+        val built = ArrayList<LocalDateTime>()
         for ((at, name) in targets) {
             val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val exists = existing.any { kotlin.math.abs(it.alarmtime - ms) < 60_000L }
             if (exists) {
                 anyOk = true
+                okCount++
+                built += at
                 continue
             }
             val isNearest = targets.first().first == at
@@ -643,20 +647,34 @@ object ClassAlarm {
             } else {
                 insertViaRootContent(context, at, name)
             }
-            if (ok) anyOk = true
+            if (ok) {
+                anyOk = true
+                okCount++
+                built += at
+            }
         }
 
         // 最后清理多余条目（不在目标日期里的旧闹钟）
         if (stale.isNotEmpty()) deleteClockRows(stale.map { it.id })
 
         // 记一条说明，设置页能看到这次铺了什么
+        // ★ 只报「真正写进时钟」的条数。
+        //   这台 ROM 的时钟 provider 不接受插入（连 root 都 NPE），
+        //   能落地的只有最近那一条，剩下的写「未成功」比骗人强。
         val note = if (targets.isEmpty()) {
             "未来 ${days} 天前两大节都没课，不设闹钟"
+        } else if (okCount == 0) {
+            "这次一条都没写进时钟（系统闹钟权限被拒），请到设置里检查权限"
         } else {
-            "已排 ${targets.size} 条：" + targets.joinToString("、") { (at, name) ->
-                "${at.monthValue}/${at.dayOfMonth} ${"%02d".format(at.hour)}:" +
-                    "%02d".format(at.minute) + " " + name
-            }
+            val head = "已写入 $okCount/${targets.size} 条：" +
+                built.joinToString("、") { at ->
+                    "${at.monthValue}/${at.dayOfMonth} " +
+                        "%02d".format(at.hour) + ":" + "%02d".format(at.minute)
+                }
+            if (okCount < targets.size) {
+                head + "（其余 ${targets.size - okCount} 条被系统拒绝：这台手机的时钟只接受" +
+                    "「下一次」的闹钟，不接受指定日期。建议开启「每日重排」保证不漏。）"
+            } else head
         }
         context.getSharedPreferences("class_alarm_state", Context.MODE_PRIVATE)
             .edit().putString("pending_note", note).apply()
@@ -1426,21 +1444,11 @@ object ClassAlarm {
             skippedDates = alarmState.skipped,
             skippedDows = alarmState.skippedDows,
         )
-        // ★ 铺满未来一周：逐日按周次算，不再只设最近那一条。
-        //   只设一条的话，响完到下一次 reschedule 之间是空窗期，
-        //   手机重启 / App 被杀 / 某天没重排都会漏响。
-        val rangeOk = applyRange(
-            context = ctx,
-            settings = settings,
-            courses = effective,
-            week = week,
-            periods = settings.periodTimes(),
-            skippedDates = alarmState.skipped,
-            skippedDows = alarmState.skippedDows,
-            days = 7,
-        )
-        // 一条都没铺上时，退回原来「只设最近一条」的路径，至少保证明天能响
-        if (!rangeOk) apply(ctx, settings, plan)
+        // ★ 按天排：只设「最近一个有课的早上」那一条，响过之后重排下一天。
+        //   试过「一次铺满一周」：这台机器的时钟 provider 不接受插入（连 root 都 NPE），
+        //   只有最近一条能落地，剩下的会失败，反而让人以为排了多天。
+        //   回到最朴素的路径：一次一条，靠每次重排续上。
+        apply(ctx, settings, plan)
         // 记录待建闹钟，供用户打开设置页（前台）时补建
         plan.triggerAt?.let { rememberPending(ctx, it, "上课提醒") }
         // 写入失败时把原因也显示出来，便于排查
