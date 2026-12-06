@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.data.xuexitong.homework.HomeworkAnswerHtml
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
 import kotlinx.coroutines.launch
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkQuestion
@@ -693,6 +694,10 @@ private fun QuestionCard(
         visible = entered,
         enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 10 },
     ) {
+    // 草稿答案可能是富文本（`<p><img class="ans-ued-img" src=.../></p>`）：
+    // 界面只显示文本 + 缩略图，图片标签原样留在 value 里，提交时才不会被丢。
+    val answerImgs = HomeworkAnswerHtml.imageUrls(value)
+    val plainValue = HomeworkAnswerHtml.plainText(value)
     Column(
         Modifier
             .fillMaxWidth()
@@ -772,9 +777,9 @@ private fun QuestionCard(
                     color = PocketColor.muted,
                     fontSize = rpx(20).value.sp,
                 )
-                if (value.isNotBlank()) {
+                if (plainValue.isNotBlank()) {
                     Text(
-                        value,
+                        plainValue,
                         color = PocketColor.text,
                         fontSize = rpx(24).value.sp,
                         lineHeight = (rpx(24).value * 1.6f).sp,
@@ -799,11 +804,31 @@ private fun QuestionCard(
         }
 
         if (!showMyAnswer) {
+            // 草稿里已有的答案图片：单独一行缩略图展示，不塞进输入框
+            if (answerImgs.isNotEmpty()) {
+                Row(
+                    Modifier.padding(bottom = rpx(16)),
+                    horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+                ) {
+                    answerImgs.forEachIndexed { i, url ->
+                        AnswerImage(
+                            url = url,
+                            loader = imageLoader,
+                            onClick = { onOpenImage(answerImgs, i) },
+                        )
+                    }
+                }
+            }
             when (question.kind) {
                 QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
                     OptionList(question, value, editable, onChange)
                 QuestionKind.FILL -> FillArea(question, value, editable, onChange)
-                else -> EssayArea(value, editable, onChange)
+                // 简答：只编辑文本，图片标签在 rebuild 里原样拼回，提交内容不丢
+                else -> EssayArea(
+                    value = plainValue,
+                    editable = editable,
+                    onChange = { onChange(HomeworkAnswerHtml.rebuild(value, it)) },
+                )
             }
         }
 

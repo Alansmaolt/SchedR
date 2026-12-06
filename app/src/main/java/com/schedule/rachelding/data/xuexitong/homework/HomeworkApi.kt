@@ -567,11 +567,14 @@ class HomeworkApi(private val session: HomeworkSession) {
         val samples = ArrayList<String>()
 
         detail.questions.forEach { q ->
-            val want = (answers[q.questionId] ?: q.existingAnswer).trim()
-            if (want.isBlank()) return@forEach
+            val rawWant = (answers[q.questionId] ?: q.existingAnswer).trim()
+            if (rawWant.isBlank()) return@forEach
+            // 草稿是富文本时按纯文本比对，否则 HTML 形式差异会被当成「没存上」
+            val want = HomeworkAnswerHtml.plainText(rawWant).ifBlank { rawWant }
             val got = fresh.questions.firstOrNull { it.questionId == q.questionId }
             checked++
-            val gotText = got?.existingAnswer.orEmpty().trim()
+            val rawGot = got?.existingAnswer.orEmpty().trim()
+            val gotText = HomeworkAnswerHtml.plainText(rawGot).ifBlank { rawGot }
             val hit = gotText.isNotEmpty() && (
                 gotText.contains(want) || want.contains(gotText) ||
                     normalize(q, gotText, detail.randomOptions) ==
@@ -719,18 +722,36 @@ class HomeworkApi(private val session: HomeworkSession) {
             return
         }
 
-        // 单空填空 / 简答：包一层 HTML，网页端也是这么发的
+        // 单空填空 / 简答：网页端发的是富文本。
+        // 草稿本身就是 HTML（含 <img>）时原样发；纯文本才套 <p> 并转义，
+        // 否则图片标签会被转成 &lt;img&gt; 一段字，答案里的图就丢了。
         val payload = when (q.kind) {
             QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
                 normalize(q, value, randomOptions)
-            QuestionKind.ESSAY, QuestionKind.FILL ->
-                "<p>" + value.replace("&", "&amp;").replace("<", "&lt;") + "</p>"
+            QuestionKind.ESSAY, QuestionKind.FILL -> richAnswerPayload(value)
             else -> value
         }
         out += "answer${q.questionId}" to payload
     }
 
     /** 客观题规范化：去分隔符、多选排序、判断转 true/false。 */
+    /**
+     * 简答 / 填空的提交体。
+     *
+     * 页面草稿、上传插图都是 UEditor 富文本，直接发 HTML；纯文本才转义后套 `<p>`。
+     * 「文本在前、标签在后」这种（上传图片后追加形成的 `abc<p><img/></p>`）把文本段
+     * 单独包起来，避免服务端把文字和图片混成一段。
+     */
+    private fun richAnswerPayload(value: String): String {
+        val text = value.trim()
+        if (!HomeworkAnswerHtml.looksLikeHtml(text)) {
+            return "<p>" + text.replace("&", "&amp;").replace("<", "&lt;") + "</p>"
+        }
+        val head = text.substringBefore("<").trim()
+        val tail = text.substring(head.length.coerceAtMost(text.length))
+        return if (head.isBlank()) tail else "<p>" + head.replace("&", "&amp;") + "</p>" + tail
+    }
+
     private fun normalize(q: HomeworkQuestion, value: String, randomOptions: Boolean): String {
         val compact = value.replace(Regex("[,\\s、，]"), "")
         return when (q.kind) {
