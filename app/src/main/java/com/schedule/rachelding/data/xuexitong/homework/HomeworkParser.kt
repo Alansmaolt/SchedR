@@ -405,6 +405,29 @@ object HomeworkParser {
                 .joinToString("") { "" }  // 选项已勾选由 checked 决定，见下
         val checked = parseChecked(block)
 
+        // ★ 已提交作业是只读页：答案不在 input/textarea 里，而在
+        //   `stuAnswerContent` / `mark_answer` / `reading_answer` 这些展示块里。
+        //   不解析它，已交的作业点进去就是「已答 0/N + 空白框」。
+        val myAnswerHtml = listOf(
+            "(?is)<div[^>]*class=\"[^\"]*stuAnswerContent[^\"]*\"[^>]*>(.*?)</div>",
+            "(?is)<div[^>]*class=\"[^\"]*mark_answer[^\"]*\"[^>]*>(.*?)</div>",
+            "(?is)<div[^>]*class=\"[^\"]*reading_answer[^\"]*\"[^>]*>(.*?)</div>",
+        ).firstNotNullOfOrNull { p ->
+            Regex(p).find(block)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
+        }.orEmpty()
+
+        val myAnswerText = htmlToText(myAnswerHtml)
+            .replace("我的答案", "").replace("：", "").trim()
+
+        val myAnswerImages = Regex("<img[^>]+src=[\"']([^\"']+)", RegexOption.IGNORE_CASE)
+            .findAll(myAnswerHtml.take(6000))
+            .mapNotNull { m ->
+                val u = m.groupValues[1].trim()
+                if (u.isBlank()) null else absolutize(u)
+            }
+            .distinct()
+            .toList()
+
         // 编辑器字段名：简答/填空在富文本模式下是 answerEditor{qid} 或 answerEditor{qid}1
         val editorFields = Regex(
             "(?is)<(?:textarea|input)[^>]*\\b(?:id|name)=\"(answerEditor$qid\\d*|answer$qid\\d*)\"",
@@ -426,10 +449,12 @@ object HomeworkParser {
             typeValue = typeValue,
             stem = stem,
             options = options,
-            existingAnswer = checked.ifBlank { existing },
+            // 只读页把答案放在展示块里 → 用解析出来的文本兜底
+            existingAnswer = checked.ifBlank { existing }.ifBlank { myAnswerText },
             blanks = blanks,
             editorFields = editorFields,
             groupId = groupId,
+            myAnswerImages = myAnswerImages,
             hasAnswerField = editorFields.isNotEmpty() ||
                 Regex("answer$qid").containsMatchIn(block),
         )

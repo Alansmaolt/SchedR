@@ -213,6 +213,12 @@ class HomeworkRepository(
         api.uploadFile(ticket, bytes, fileName, contentType)
     }
 
+    /** 取一张作业图片（答案图/题干图），带会话与 Referer。 */
+    suspend fun image(url: String): ByteArray = withContext(Dispatchers.IO) {
+        runCatching { session().getBytes(url, referer = "$BASE/mooc2/work/list") }
+            .getOrDefault(ByteArray(0))
+    }
+
     /** 下载验证码图片。 */
     suspend fun captchaImage(challenge: CaptchaChallenge): ByteArray =
         withContext(Dispatchers.IO) { api.loadCaptchaImage(challenge) }

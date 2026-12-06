@@ -342,11 +342,22 @@ private fun NearCard(text: String, summary: HomeworkSummary) {
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(rpx(4)))
-        Text(
-            "${summary.todoCount} 项未交 · ${summary.courseCount} 门课程",
-            color = Color.White.copy(alpha = 0.62f),
-            fontSize = rpx(21).value.sp,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${summary.todoCount} 项未交 · ${summary.courseCount} 门课程",
+                color = Color.White.copy(alpha = 0.62f),
+                fontSize = rpx(21).value.sp,
+                modifier = Modifier.weight(1f),
+            )
+            if (summary.todoCount > 0) {
+                Text(
+                    "去完成 →",
+                    color = Color.White,
+                    fontSize = rpx(21).value.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
     }
 }
 
@@ -564,15 +575,7 @@ private fun HwCard(item: HomeworkItem, highlighted: Boolean, onClick: () -> Unit
                         fontSize = rpx(21).value.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Spacer(Modifier.weight(1f))
-                    if (item.actionable) {
-                        Text(
-                            "去完成 →",
-                            color = PocketColor.blue,
-                            fontSize = rpx(21).value.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
+                    // 「去完成」只出现在顶部黑卡上，列表卡片保持干净
                     if (item.leftText.isNotBlank()) {
                         Spacer(Modifier.width(rpx(12)))
                         Text(

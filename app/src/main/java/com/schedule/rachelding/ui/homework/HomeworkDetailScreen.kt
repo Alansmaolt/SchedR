@@ -2,6 +2,7 @@ package com.schedule.rachelding.ui.homework
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +78,8 @@ fun HomeworkDetailScreen(
     onConsumeAttachment: () -> Unit = {},
     onRedo: () -> Unit = {},
     onUploadFile: (String, ByteArray, String) -> Unit = { _, _, _ -> },
+    /** 加载作业图片（答案图），带会话。 */
+    imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
 ) {
     val ctx = LocalContext.current
     var pickFor by remember { mutableStateOf<String?>(null) }
@@ -247,6 +251,8 @@ fun HomeworkDetailScreen(
                         fileFor = q.questionId
                         filePicker.launch("*/*")
                     },
+                    showMyAnswer = detail.readOnly,
+                    imageLoader = imageLoader,
                 )
             }
             if (detail.questions.isEmpty() && detail.fallbackText.isNotBlank()) {
@@ -338,6 +344,39 @@ fun HomeworkDetailScreen(
                 TextButton(onClick = { confirmSubmit = false }) { Text("再想想") }
             },
         )
+    }
+}
+
+/** 答案图片：按 URL 拉字节再解码，失败就留占位。 */
+@Composable
+private fun AnswerImage(url: String, loader: suspend (String) -> ByteArray) {
+    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
+    LaunchedEffect(url) {
+        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
+    }
+    val bmp = remember(bytes) {
+        bytes?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                .getOrNull()?.asImageBitmap()
+        }
+    }
+    Box(
+        Modifier
+            .size(width = rpx(220), height = rpx(170))
+            .clip(RoundedCornerShape(rpx(12)))
+            .background(Color(0xFFEFEFEF)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = "答案图片",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text("图片", color = PocketColor.faint, fontSize = rpx(20).value.sp)
+        }
     }
 }
 
@@ -550,6 +589,8 @@ private fun QuestionCard(
     onChange: (String) -> Unit,
     onPickImage: () -> Unit,
     onPickFile: () -> Unit,
+    showMyAnswer: Boolean = false,
+    imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
 ) {
     Column(
         Modifier
@@ -593,11 +634,49 @@ private fun QuestionCard(
         )
         Spacer(Modifier.height(rpx(20)))
 
-        when (question.kind) {
-            QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
-                OptionList(question, value, editable, onChange)
-            QuestionKind.FILL -> FillArea(question, value, editable, onChange)
-            else -> EssayArea(value, editable, onChange)
+        // 已提交的作业：展示「我的答案」（文字 + 图片），与口袋一致
+        if (showMyAnswer && (value.isNotBlank() || question.myAnswerImages.isNotEmpty())) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(rpx(16)))
+                    .background(Color(0xFFF7F8FA))
+                    .padding(rpx(20)),
+            ) {
+                Text(
+                    "我的答案",
+                    color = PocketColor.muted,
+                    fontSize = rpx(20).value.sp,
+                )
+                if (value.isNotBlank()) {
+                    Text(
+                        value,
+                        color = PocketColor.text,
+                        fontSize = rpx(24).value.sp,
+                        lineHeight = (rpx(24).value * 1.6f).sp,
+                        modifier = Modifier.padding(top = rpx(8)),
+                    )
+                }
+                if (question.myAnswerImages.isNotEmpty()) {
+                    Row(
+                        Modifier.padding(top = rpx(12)),
+                        horizontalArrangement = Arrangement.spacedBy(rpx(12)),
+                    ) {
+                        question.myAnswerImages.forEach { url ->
+                            AnswerImage(url, imageLoader)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!showMyAnswer) {
+            when (question.kind) {
+                QuestionKind.SINGLE, QuestionKind.MULTI, QuestionKind.JUDGE ->
+                    OptionList(question, value, editable, onChange)
+                QuestionKind.FILL -> FillArea(question, value, editable, onChange)
+                else -> EssayArea(value, editable, onChange)
+            }
         }
 
         if (editable && canUpload &&

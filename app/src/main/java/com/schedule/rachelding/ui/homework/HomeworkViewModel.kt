@@ -326,6 +326,9 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeAttachment() = _state.update { it.copy(attachmentEvent = null) }
 
+    /** 取作业图片（答案图），供只读页展示。 */
+    suspend fun loadImage(url: String): ByteArray = repo.image(url)
+
     /** 忽略验证码区块（不想要就一直别弹）。 */
     fun dismissCaptcha() = _state.update { it.copy(captchaDismissed = true) }
 

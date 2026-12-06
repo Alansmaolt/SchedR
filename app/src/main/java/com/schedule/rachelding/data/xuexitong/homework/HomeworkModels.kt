@@ -90,6 +90,8 @@ data class HomeworkQuestion(
     val groupId: String = "",
     val groupStem: String = "",
     val hasAnswerField: Boolean = true,
+    /** 已提交作业里「我的答案」配的图（只读页才有）。 */
+    val myAnswerImages: List<String> = emptyList(),
 )
 
 /** 作答页解析结果，提交时需要的全部信息都在这里。 */

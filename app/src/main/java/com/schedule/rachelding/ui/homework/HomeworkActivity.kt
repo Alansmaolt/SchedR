@@ -63,6 +63,7 @@ class HomeworkActivity : ComponentActivity() {
                         onConsumeAttachment = vm::consumeAttachment,
                         onRedo = vm::redo,
                         onUploadFile = vm::uploadFile,
+                        imageLoader = { url -> vm.loadImage(url) },
                     )
                 } else {
                     HomeworkScreen(
