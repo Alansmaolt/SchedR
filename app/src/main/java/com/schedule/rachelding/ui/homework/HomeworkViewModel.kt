@@ -51,8 +51,12 @@ data class HomeworkUiState(
     val accountSchool: String = "",
     /** 学习通里的学生姓名（聚合页顶栏），取不到就是空，UI 不显示这一行。 */
     val accountName: String = "",
+    /** 学生头像地址（取不到就空，UI 用占位圆）。 */
+    val accountAvatar: String = "",
     /** 列表里的剩余时间文案（「剩余329小时20分钟」），详情页顶部胶囊要用。 */
     val detailLeftText: String = "",
+    /** 一次性浮层提示（照小程序 wx.showToast），2 秒后自动消失。 */
+    val toast: String? = null,
 ) {
     /** 上传成功的一小段 HTML，直接追加到该题答案后面。 */
     data class AttachmentEvent(val questionId: String, val html: String)
@@ -130,6 +134,12 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
                         snapshot = snapshot,
                         captcha = snapshot.captcha,
                         accountName = snapshot.studentName.ifBlank { s.accountName },
+                        accountAvatar = snapshot.studentAvatar.ifBlank { s.accountAvatar },
+                        toast = when {
+                            snapshot.fromCache -> "拉取被挡，显示的是缓存"
+                            snapshot.error == HomeworkError.NONE -> "已刷新"
+                            else -> null
+                        },
                         // 新的刷新结果重新出现时，把「忽略」状态重置的主动权交给用户
                         bannerDismissed = false,
                         phase = phase,
@@ -336,6 +346,8 @@ class HomeworkViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun consumeAttachment() = _state.update { it.copy(attachmentEvent = null) }
+
+    fun consumeToast() = _state.update { it.copy(toast = null) }
 
     /** 取作业图片（答案图），供只读页展示。 */
     suspend fun loadImage(url: String): ByteArray = repo.image(url)

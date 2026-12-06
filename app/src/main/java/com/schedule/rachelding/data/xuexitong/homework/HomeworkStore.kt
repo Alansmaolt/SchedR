@@ -21,6 +21,7 @@ class HomeworkStore(context: Context) {
         val root = JSONObject()
         root.put("fetchedAt", snapshot.fetchedAt)
         if (snapshot.studentName.isNotBlank()) root.put("studentName", snapshot.studentName)
+        if (snapshot.studentAvatar.isNotBlank()) root.put("studentAvatar", snapshot.studentAvatar)
         val summary = JSONObject()
             .put("courseCount", snapshot.summary.courseCount)
             .put("todoCount", snapshot.summary.todoCount)
@@ -101,6 +102,7 @@ class HomeworkStore(context: Context) {
             fetchedAt = at,
             fromCache = true,
             studentName = root.optString("studentName"),
+            studentAvatar = root.optString("studentAvatar"),
         )
     }
 
@@ -132,6 +134,8 @@ data class HomeworkSnapshot(
     val fromCache: Boolean = false,
     /** 聚合页里带出来的学生姓名（页面顶栏），取不到就是空。 */
     val studentName: String = "",
+    /** 学生头像地址（资料页），取不到就是空。 */
+    val studentAvatar: String = "",
 ) {
     val hasItems: Boolean get() = items.isNotEmpty()
 }

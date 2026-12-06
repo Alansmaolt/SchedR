@@ -211,6 +211,26 @@ object HomeworkParser {
         return ""
     }
 
+    /** 资料页头像地址：优先 class/id 里带 avatar/head 的 img。 */
+    fun parseAvatar(html: String): String {
+        if (html.isBlank()) return ""
+        val m = Regex(
+            "(?is)<img[^>]+(?:class|id)=\"[^\"]*(?:avatar|head-?img|user-?avatar)[^\"]*\"[^>]*>",
+        ).find(html) ?: Regex("(?is)<img[^>]+(?:src)=\"[^\"]*\"[^>]*>").find(html) ?: return ""
+        val tag = m.value
+        val src = Regex("(?is)\\bsrc\\s*=\\s*[\"']?([^\"'\\s>]+)").find(tag)
+            ?.groupValues?.get(1)?.trim().orEmpty()
+        if (src.isBlank()) return ""
+        return when {
+            src.startsWith("http") -> src
+            src.startsWith("//") -> "https:" + src
+            src.startsWith("/") -> BASE_FOR_IMG + src
+            else -> src
+        }
+    }
+
+    private const val BASE_FOR_IMG = "https://mooc1.chaoxing.com"
+
     private fun findStatus(plain: String): String {
         val m = Regex(
             "(未提交|未交|待提交|未完成|未开始|已完成|已提交|已批阅|已批复|已通过|已评分|已打分|已交|待批阅|待评分)",

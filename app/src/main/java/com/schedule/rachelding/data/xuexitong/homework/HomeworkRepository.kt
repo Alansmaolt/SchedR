@@ -133,6 +133,15 @@ class HomeworkRepository(
             }
         }
 
+        // ①' 姓名/头像：聚合页没有这两样，另拉一次资料页（失败不影响列表）
+        var studentAvatar = ""
+        if (aggregateOk && studentName.isBlank()) {
+            runCatching { api.profile() }.getOrNull()?.let { profile ->
+                studentName = profile.name
+                studentAvatar = profile.avatar
+            }
+        }
+
         // ② 聚合页没拿到（被挡 / 结构变了）才退回按课程翻页
         if (aggregateOk || firstError == HomeworkError.NEED_LOGIN) {
             val snapshot = HomeworkSnapshot(
@@ -146,6 +155,7 @@ class HomeworkRepository(
                 captcha = firstCaptcha,
                 fetchedAt = System.currentTimeMillis(),
                 studentName = studentName,
+                studentAvatar = studentAvatar,
             )
             if (collected.isNotEmpty()) store.saveSnapshot(snapshot)
             return@withContext snapshot

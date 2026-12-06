@@ -250,8 +250,28 @@ class HomeworkApi(private val session: HomeworkSession) {
         return HomeworkListResult(items, HomeworkParser.parseStudentName(raw.body))
     }
 
+    /**
+     * 学生资料：姓名 + 头像。
+     *
+     * 聚合页里只有作业，没有这两样；小程序是从登录资料里取的。
+     * 这里退一步拉一次「我的课程」页（PC/手机端都带顶栏），解析不到就留空。
+     */
+    fun profile(): HomeworkProfile {
+        val raw = runCatching {
+            session.get("$MOOC2ANS/mycourse/studentcourse", referer = "$BASE/")
+        }.getOrNull() ?: return HomeworkProfile()
+        listPageWriter?.invoke("studentcourse", raw.body)
+        return HomeworkProfile(
+            name = HomeworkParser.parseStudentName(raw.body),
+            avatar = HomeworkParser.parseAvatar(raw.body),
+        )
+    }
+
     /** 聚合页的解析结果：作业条目 + 页面顶栏里的学生姓名（可能为空）。 */
     data class HomeworkListResult(val items: List<HomeworkItem>, val studentName: String = "")
+
+    /** 学生资料（姓名 / 头像地址）。 */
+    data class HomeworkProfile(val name: String = "", val avatar: String = "")
 
     /** 打开作答页。`encTask` 为空时会退化成只读详情页，这里提前拦住。 */
     fun detail(item: HomeworkItem, cpiFallback: String = ""): HomeworkDetail {

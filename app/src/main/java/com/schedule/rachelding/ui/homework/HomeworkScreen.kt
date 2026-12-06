@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
  *   左侧 6rpx 状态条、天数块、28rpx 标题、chip、20rpx 截止、21rpx 状态
  * 尺寸统一走 [rpx]，换算规则 750rpx = 屏宽，与它一致。
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HomeworkScreen(
     state: HomeworkUiState,
@@ -78,9 +79,13 @@ fun HomeworkScreen(
     onSubmitCaptcha: (String) -> Unit = {},
     onDismissCaptcha: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
+    onConsumeToast: () -> Unit = {},
+    /** 头像下载（带会话）。 */
+    avatarLoader: suspend (String) -> ByteArray = { ByteArray(0) },
     /** 列表滚动状态由调用方持有：从详情返回时不会跳回首页。 */
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
 ) {
+    val toast = state.toast
     var highlightKey by remember { mutableStateOf<String?>(null) }
     var codeInput by remember { mutableStateOf("") }
     // 0=全部 1=今天 2=已完成 3=已截止（与口袋的四个 pill 一致）
@@ -91,7 +96,7 @@ fun HomeworkScreen(
     // 切 tab 时的淡出淡入（口袋 tabFading 150ms）
     var tabFading by remember { mutableStateOf(false) }
     val tabAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (tabFading) 0.25f else 1f,
+        targetValue = if (tabFading) 0f else 1f,
         animationSpec = androidx.compose.animation.core.tween(150),
         label = "hwTabFade",
     )
@@ -118,6 +123,7 @@ fun HomeworkScreen(
         if (state.captcha != null && state.captchaImage == null) onLoadCaptcha()
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(PocketColor.bg)) {
         PocketNavBar(
             title = "作业",
@@ -165,7 +171,12 @@ fun HomeworkScreen(
                 detail = "检查连接后重试",
                 onRetry = onRefresh,
             )
-            HomeworkUiState.Phase.READY -> LazyColumn(
+            HomeworkUiState.Phase.READY -> androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+            LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().alpha(tabAlpha),
                 contentPadding = PaddingValues(
@@ -177,6 +188,8 @@ fun HomeworkScreen(
                         name = state.accountName,
                         phone = state.accountPhone,
                         school = state.accountSchool,
+                        avatarUrl = state.accountAvatar,
+                        loader = avatarLoader,
                     )
                 }
                 item(key = "headline") {
@@ -211,7 +224,9 @@ fun HomeworkScreen(
                     }
                 }
 
-                if (state.message != null && !state.bannerDismissed) {
+                if (state.message != null && !state.bannerDismissed &&
+                    state.snapshot.error != HomeworkError.NONE
+                ) {
                     item(key = "msg") {
                         WarnCard(state.message, onDismiss = onDismissBanner)
                     }
@@ -297,6 +312,25 @@ fun HomeworkScreen(
                     }
                 }
             }
+            }
+        }
+    }
+        if (toast != null) {
+            LaunchedEffect(toast) {
+                delay(2000)
+                onConsumeToast()
+            }
+            Text(
+                toast,
+                color = Color.White,
+                fontSize = rpx(23).value.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = rpx(150))
+                    .clip(RoundedCornerShape(rpx(24)))
+                    .background(Color(0xDD1A1D24))
+                    .padding(horizontal = rpx(30), vertical = rpx(16)),
+            )
         }
     }
 }
@@ -448,7 +482,13 @@ private fun NearCard(item: HomeworkItem, summary: HomeworkSummary, onClick: () -
 }
 
 @Composable
-private fun AccountLine(name: String, phone: String, school: String) {
+private fun AccountLine(
+    name: String,
+    phone: String,
+    school: String,
+    avatarUrl: String = "",
+    loader: suspend (String) -> ByteArray = { ByteArray(0) },
+) {
     if (name.isBlank() && phone.isBlank() && school.isBlank()) return
     val sub = listOfNotNull(
         phone.takeIf { it.isNotBlank() },
@@ -463,12 +503,33 @@ private fun AccountLine(name: String, phone: String, school: String) {
             .padding(horizontal = rpx(20), vertical = rpx(16)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 头像位：学习通头像要从个人资料接口取，先给个占位圆
+        // 头像：资料页拿到的图直接圆裁显示，拿不到才落到占位圆
+        var avatarBytes by remember(avatarUrl) { mutableStateOf<ByteArray?>(null) }
+        LaunchedEffect(avatarUrl) {
+            if (avatarUrl.isNotBlank()) {
+                avatarBytes = runCatching { loader(avatarUrl) }.getOrNull()
+            }
+        }
+        val avatarBmp = remember(avatarBytes) {
+            avatarBytes?.takeIf { it.isNotEmpty() }?.let {
+                runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    .getOrNull()?.asImageBitmap()
+            }
+        }
         Box(
             Modifier.size(rpx(84)).clip(CircleShape).background(Color(0xFFE8EAEE)),
             contentAlignment = Alignment.Center,
         ) {
-            Text("👤", fontSize = rpx(36).value.sp)
+            if (avatarBmp != null) {
+                Image(
+                    bitmap = avatarBmp,
+                    contentDescription = "头像",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text("👤", fontSize = rpx(36).value.sp)
+            }
         }
         Spacer(Modifier.width(rpx(16)))
         Column(Modifier.weight(1f)) {
@@ -797,8 +858,8 @@ private fun dayBlock(item: HomeworkItem): Triple<String, String, Color> = when {
     item.leftMinutes == Int.MAX_VALUE -> Triple("?", "未知", PocketColor.faint)
     item.leftMinutes <= 0 -> Triple("0", "已到期", PocketColor.danger)
     item.leftMinutes < 60 -> Triple(item.leftMinutes.toString(), "分钟", PocketColor.warn)
-    item.leftMinutes < 24 * 60 -> Triple((item.leftMinutes / 60).toString(), "小时", PocketColor.warn)
-    else -> Triple((item.leftMinutes / (24 * 60)).toString(), "天", PocketColor.ink)
+    item.leftMinutes < 24 * 60 -> Triple(((item.leftMinutes + 59) / 60).toString(), "小时", PocketColor.warn)
+    else -> Triple(((item.leftMinutes + 1439) / 1440).toString(), "天", PocketColor.ink)
 }
 
 private fun stateLabel(item: HomeworkItem): String = when {

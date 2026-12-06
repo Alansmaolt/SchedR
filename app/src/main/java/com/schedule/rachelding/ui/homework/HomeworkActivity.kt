@@ -70,6 +70,8 @@ class HomeworkActivity : ComponentActivity() {
                         onSubmitCaptcha = vm::submitCaptcha,
                         onDismissCaptcha = vm::dismissCaptcha,
                         onDismissBanner = vm::dismissBanner,
+                        onConsumeToast = vm::consumeToast,
+                        avatarLoader = { url -> vm.loadImage(url) },
                     )
 
                     // ② 盖在上面的层级：加载骨架 或 作答页
