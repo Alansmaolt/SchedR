@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 小组件「强制浅色」专用：颜色固化，绕开 values-night -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#F2F7FE" />
+    <corners android:radius="12dp" />
+</shape>

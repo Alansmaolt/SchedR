@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Timetable" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/window_background</item>
+
+        <!--
+          Android 12+ 启动画面（SplashScreen）配置。
+
+          之前闪白屏的原因：系统在 App 首帧之前会画一个「启动窗口」，
+          底色取 android:windowBackground，图标取 launcher icon。
+          本主题继承的是 Light 变体且 windowBackground 是浅色 #F2F5EB，
+          所以深色模式下启动瞬间会闪一大块白。
+
+          这里显式指定启动背景与图标背景，跟随主题色。
+        -->
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <!--
+              用专用启动图标而非 @mipmap/ic_launcher：
+              系统会把它按 240dp 图标区域直接拉伸，而可见安全区只有约 160dp。
+              直接给 mipmap 会显得「又大又没圆角」——
+              因为 adaptive-icon 的圆角是 launcher 蒙版加的，SplashScreen 不加。
+              splash_icon 内容只占 62% 并自带圆角，拉伸后大小正常。
+            -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    </style>
+    <!--
+      启动画面双主题，供 activity-alias 按 App 内主题挑选。
+
+      ★ 关键：这两个 style 在 values/ 和 values-night/ 里**定义完全相同**。
+        如果只写一处，Night 资源会继承 night 版本，等于又回到「跟随系统」。
+        显式写两遍之后，alias 引用哪个，splash 就是哪个色，与系统无关。
+    -->
+    <style name="Theme.Timetable.SplashLight" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_light</item>
+    </style>
+    <style name="Theme.Timetable.SplashDark" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_dark</item>
+    </style>
+
+    <!--
+      扫码页：黑底、无标题栏、系统栏全透明。
+      不继承 Theme.Timetable 的浅色 windowBackground —— 否则相机首帧之前会闪一块白。
+    -->
+    <style name="Theme.Timetable.Scanner" parent="Theme.Timetable">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+    </style>
+    <!--
+      静默 WebView 实例专用（XuexitongSilentActivity）：整扇窗透明、不压暗背景。
+      以前静默实例用的是正常浏览主题（windowBackground=@color/window_background，
+      深色下 #0B0B0B），深色模式扫码签到会看到一整屏点不动的黑。
+      只给静默实例用；正常浏览的 XuexitongWebActivity 仍是 Theme.Timetable。
+    -->
+    <style name="Theme.Timetable.Silent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

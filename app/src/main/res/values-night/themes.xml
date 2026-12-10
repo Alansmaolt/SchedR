@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色模式主题。
+
+  ★ 这个文件之前不存在 —— 这是「深色模式下启动闪白屏」的根因：
+    没有 values-night/themes.xml 时，系统在夜间模式仍使用 values/themes.xml，
+    而它的父主题是 Light 变体、windowBackground 是浅色 #F2F5EB，
+    于是 App 首帧之前那一瞬间会画出一大块白色。
+
+  现在夜间模式独立一套：
+    · 父主题换成 Material.NoActionBar（非 Light）
+    · windowBackground 用深色 #0B0B0B
+    · 状态栏/导航栏图标改为浅色（windowLightStatusBar=false）
+    · Splash 背景跟随深色
+-->
+<resources>
+    <style name="Theme.Timetable" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- 深色底要配浅色图标，否则状态栏图标看不见 -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/window_background</item>
+
+        <!-- Splash：深色底，不再刺眼 -->
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <!--
+              用专用启动图标而非 @mipmap/ic_launcher：
+              系统会把它按 240dp 图标区域直接拉伸，而可见安全区只有约 160dp。
+              直接给 mipmap 会显得「又大又没圆角」——
+              因为 adaptive-icon 的圆角是 launcher 蒙版加的，SplashScreen 不加。
+              splash_icon 内容只占 62% 并自带圆角，拉伸后大小正常。
+            -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    </style>
+    <!--
+      启动画面双主题，供 activity-alias 按 App 内主题挑选。
+
+      ★ 关键：这两个 style 在 values/ 和 values-night/ 里**定义完全相同**。
+        如果只写一处，Night 资源会继承 night 版本，等于又回到「跟随系统」。
+        显式写两遍之后，alias 引用哪个，splash 就是哪个色，与系统无关。
+    -->
+    <style name="Theme.Timetable.SplashLight" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_light</item>
+    </style>
+    <style name="Theme.Timetable.SplashDark" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_dark</item>
+    </style>
+</resources>
