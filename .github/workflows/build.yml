@@ -136,7 +136,6 @@ jobs:
         # 发版后 App 里把「更新源」填成
         #   https://api.github.com/repos/<owner>/<repo>/releases/latest
         # 就能直接检测更新（私有仓库匿名读不到，所以现在只能手动填别的清单地址）。
-        # ★ priv 变体永远不走这条：私人版不进 Releases，否则公开用户会看到它。
         if: inputs.make_release == true && env.SIGNED == 'yes'
         uses: softprops/action-gh-release@v2
         with:
@@ -150,7 +149,6 @@ jobs:
       - name: 同步到 Gitee Release
         # 只在手动 Run workflow 时推，和上面那条 Release 同一个开关。
         # push 构建只留 artifact，不会在 Gitee 上堆版本。
-        # ★ priv 变体永远不走这条：私人版不上传到任何公开渠道。
         if: github.event_name == 'workflow_dispatch' && env.SIGNED == 'yes'
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}

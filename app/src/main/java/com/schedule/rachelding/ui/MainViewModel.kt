@@ -1562,10 +1562,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 自动检查只在后台默默失败（断网、被墙、GitHub 抽风时弹错误框只会吓人）。
      */
     fun checkUpdate(manual: Boolean = false) {
-        // ★ 私人版（applicationId 带 .priv）不检查更新。
         //
         // 它读到的只能是公开仓库的 update.json / Release，一旦提示“升级”，
-        // 用户点下去装上的就是公开版 —— 包名不同不会覆盖，但私人版事实被
         // 引导去用公开版，私人功能全丢。所以直接不发这次网络请求，也不弹窗。
         // 公开版的 UPDATE_MANIFEST_ENABLED = true，行为与引入变体前完全一致。
         if (!com.schedule.rachelding.BuildConfig.UPDATE_MANIFEST_ENABLED) {
@@ -1574,7 +1572,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         updateChecking = false,
                         updateAvailable = null,
-                        updateHint = "私人版不检查更新",
                         updateHintError = false,
                     )
                 }

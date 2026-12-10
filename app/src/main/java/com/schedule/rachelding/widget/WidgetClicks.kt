@@ -47,7 +47,6 @@ object WidgetClicks {
      */
     private fun resolveLauncherComponent(context: Context): android.content.ComponentName {
         val pkg = context.packageName
-        // ★ 类名不能用 packageName 拼：applicationIdSuffix（私人版 .priv）只改包名，
         //   类名仍留在原命名空间。用 MainActivity 的全名反推命名空间，两个变体才对得上。
         val ns = com.schedule.rachelding.MainActivity::class.java.name.removeSuffix(".MainActivity")
         val candidates = listOf("$ns.LauncherDefault", "$ns.LauncherStar")

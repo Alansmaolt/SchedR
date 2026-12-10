@@ -238,7 +238,6 @@ androidComponents {
         variant.outputs.forEach { output ->
             val impl = output as? com.android.build.api.variant.impl.VariantOutputImpl
             val version = baseVersion ?: output.versionName.get() ?: "0"
-            // 只有私人版加后缀；将来再加渠道也只在这里加一条
             val suffix = if (variant.flavorName == "priv") "-priv" else ""
             impl?.outputFileName?.set(
                 "SchedR-$version-${variant.buildType}$suffix.apk"
