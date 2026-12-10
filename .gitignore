@@ -27,5 +27,5 @@ __pycache__/
 
 .verify-build/
 
-# 本地备份，不入库
-backup/
+# 本地备份，不入库（只匹配根目录，别误伤 app/src/.../data/backup/）
+/backup/
