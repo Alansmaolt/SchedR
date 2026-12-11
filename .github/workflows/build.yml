@@ -150,7 +150,7 @@ jobs:
         with:
           tag_name: v${{ env.APP_VERSION }}
           name: SchedR v${{ env.APP_VERSION }}
-          body: 自动构建自 ${{ github.sha }}
+          body_path: /tmp/rel_body.md
           files: app/build/outputs/apk/${{ env.BUILD_TYPE }}/*.apk
           make_latest: true
           fail_on_unmatched_files: false
@@ -172,7 +172,7 @@ jobs:
             -d "access_token=$GITEE_TOKEN" \
             -d "tag_name=$TAG" \
             -d "name=SchedR $APP_VERSION" \
-            -d "body=自动构建自 $GITHUB_SHA" \
+            -d "body=$(cat /tmp/rel_body.md)" \
             -d "target_commitish=main" | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)
 
           if [ -z "${RID:-}" ]; then
