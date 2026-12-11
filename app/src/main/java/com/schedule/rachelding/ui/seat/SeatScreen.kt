@@ -511,6 +511,7 @@ fun SeatScreen(onBack: () -> Unit) {
                         .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
+
                 // 刷新是有过程的：loading 期间图标一直转，点下去立刻有反馈，
                 // 不是点了跟没点一样
                 val spin = rememberInfiniteTransition(label = "roomsRefresh")

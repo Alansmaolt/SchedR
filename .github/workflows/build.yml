@@ -9,6 +9,14 @@ on:
         description: "同时发布 Release（默认 false）"
         type: boolean
         default: false
+      variant:
+        type: choice
+        options:
+          - public
+          - priv
+        #   choice 类型不传值时 GitHub 会自动套用 default，
+        #   之前 default=public 导致 dispatch 不带 variant 也编出公开版（踩过）。
+        default: priv
   push:
     branches: [ main, master ]
 
@@ -136,7 +144,8 @@ jobs:
         # 发版后 App 里把「更新源」填成
         #   https://api.github.com/repos/<owner>/<repo>/releases/latest
         # 就能直接检测更新（私有仓库匿名读不到，所以现在只能手动填别的清单地址）。
-        if: inputs.make_release == true && env.SIGNED == 'yes'
+        # 顺带绕开 Actions artifact 的 0.5GB 配额。
+        if: (inputs.make_release == true || github.event_name == 'push') && env.SIGNED == 'yes'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
@@ -191,6 +200,9 @@ jobs:
             -F "file=@$APK" -w "\nattach HTTP %{http_code}\n"
 
       - name: 上传 APK
+        # 配额（免费 0.5GB）随时可能打满：产物已通过 Release 交付，
+        # 这里失败不该把整个构建判成红叉。
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           # 产物名 SchedR-release / SchedR-debug，与历史下载习惯一致。
