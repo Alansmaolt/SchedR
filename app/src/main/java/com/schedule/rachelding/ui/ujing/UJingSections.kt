@@ -1,5 +1,6 @@
 package com.schedule.rachelding.ui.ujing
 
+import android.os.Build
 import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -516,6 +517,26 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     s: UJingUiState,
     model: UJingViewModel,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Android 12+ 的 BLUETOOTH_SCAN / CONNECT 是运行时权限，Manifest 声明了还得申请，
+    // 不然一点扫描就抛 "Need android.permission.BLUETOOTH_SCAN permission"
+    val blePerms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    } else {
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+    fun hasBlePerm(): Boolean = blePerms.all {
+        ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
+    }
+    val blePermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.all { it }) {
+            model.probeDryerLocal(ctx)
+        } else {
+            android.widget.Toast.makeText(ctx, "没给蓝牙权限，探测做不了", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     if (!s.loggedIn) {
         UJingNeedLogin(model::openLogin)
         return
@@ -852,6 +873,22 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                     "不代表真有人在用。可以直接点它尝试启动；" +
                     "若提示「运行中」，给机柜断电重启或稍后再试。"
             )
+            Spacer(Modifier.height(CdsSpace.xs))
+            // 刷新只是把服务端的旧记录再读一遍；这里直接问机柜自己
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(CdsRadius.panel))
+                    .clickable(enabled = !s.dryerBusy) {
+                        if (hasBlePerm()) model.probeDryerLocal(ctx) else blePermLauncher.launch(blePerms)
+                    }
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+            ) {
+                Text(
+                    if (s.dryerBusy) "探测中…" else "蓝牙探测机柜（看它到底活没活）",
+                    fontSize = CdsType.caption,
+                    color = UJingInk,
+                )
+            }
         }
     }
 

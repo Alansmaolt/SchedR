@@ -512,6 +512,10 @@ fun SeatScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
 
+                // 校园卡认证码入口（两版共用），夹在「我的预约」和「刷新」中间
+                com.schedule.rachelding.cardcode.CardCodeButton()
+                Spacer(Modifier.width(CdsSpace.xs))
+
                 // 刷新是有过程的：loading 期间图标一直转，点下去立刻有反馈，
                 // 不是点了跟没点一样
                 val spin = rememberInfiniteTransition(label = "roomsRefresh")

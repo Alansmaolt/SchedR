@@ -122,7 +122,10 @@ fun PowerScreen(onBack: () -> Unit) {
     suspend fun token(): String {
         val cfg = PowerStore.load(context)
         if (cfg.token.isNotBlank()) return cfg.token
-        val pwd = Crypto.decrypt(cfg.passwordEnc)
+        // 换包/换 UID 后 Keystore 密钥变了，旧密文解不开会抛 AEADBadTagException。
+        // 这里降级成「需要重新输入一次密码」，别让整页炸出来。
+        val pwd = Crypto.decryptOrNull(cfg.passwordEnc)
+            ?: throw IllegalStateException("电费密码已失效（换包后系统密钥变了），请重新输入一次")
         val session = PowerApi.login(cfg.account, pwd)
         val next = cfg.copy(token = session.token, tokenAt = System.currentTimeMillis())
         PowerStore.save(context, next)
@@ -158,7 +161,7 @@ fun PowerScreen(onBack: () -> Unit) {
                         } catch (e: PowerApi.AuthExpired) {
                             // 被网页登录顶掉了（单点），用存的密码静默重登一次
                             if (!allowRelogin) throw e
-                            val pwd = Crypto.decrypt(cfg.passwordEnc)
+                            val pwd = Crypto.decryptOrNull(cfg.passwordEnc).orEmpty()
                             if (pwd.isBlank()) throw e
                             val fresh = PowerApi.login(cfg.account, pwd)
                             PowerStore.save(

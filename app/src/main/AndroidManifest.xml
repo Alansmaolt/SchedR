@@ -285,6 +285,12 @@
             android:windowSoftInputMode="stateAlwaysHidden" />
 
 
+        <!-- 校园卡认证码（两版共用；码等同实体卡，禁截图在本页代码里做） -->
+        <activity
+            android:name=".cardcode.CardCodeProbeActivity"
+            android:exported="false"
+            android:label="校园卡认证码" />
+
         <!-- Widget 真机预览 + 一键添加（仅本地数据渲染，无敏感操作） -->
         <activity
             android:name=".widget.WidgetPreviewActivity"

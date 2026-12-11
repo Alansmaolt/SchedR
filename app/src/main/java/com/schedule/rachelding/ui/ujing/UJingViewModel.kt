@@ -1364,6 +1364,39 @@ class UJingViewModel(
      *   15 秒一轮太重；状态只需要逐台打 /status。
      * ★ 加 in-flight 守卫：轮询和用户手动刷新可能撞在一起。
      */
+    /**
+     * 本地探测机柜（不进服务端那套 startup 流程）。
+     *
+     * 用途：界面显示「状态待确认」时，光刷新服务端没用 —— 那只是把服务端的旧记录再读一遍。
+     * 这里直接蓝牙连机柜问一句，用机柜自己的回答来判断它到底活没活。
+     */
+    fun probeDryerLocal(ctx: android.content.Context) {
+        val st = _state.value
+        if (st.dryerBusy) return
+        val mac = st.dryerMac.ifBlank { "ECC57F0F1315" }
+        val unit = st.dryers.firstOrNull { it.idle || it.stuckBusy } ?: st.dryers.firstOrNull()
+        val idx = unit?.index ?: 1
+
+        val appCtx = ctx.applicationContext
+        _state.update {
+            it.copy(dryerBusy = true, dryerLaunchLog = "", message = "正在蓝牙探测机柜…")
+        }
+        viewModelScope.launch {
+            val launcher = DryerLauncher(appCtx, api, token)
+            launcher.onProgress = { line ->
+                _state.update {
+                    it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000))
+                }
+            }
+            val (ok, text) = runCatching { launcher.probe(mac, idx) }
+                .getOrElse { false to "探测异常：${it.message}" }
+            _state.update {
+                it.copy(message = if (ok) "✅ $text" else "❌ $text", dryerBusy = false)
+            }
+            loadDryers()
+        }
+    }
+
     fun refreshDryerStatuses() {
         if (token.isBlank()) return
         if (dryerStatusJob?.isActive == true) return

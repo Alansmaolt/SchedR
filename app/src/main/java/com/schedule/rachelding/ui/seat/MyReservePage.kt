@@ -66,7 +66,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
  *
  * 数据来自 seatengine/reservelist，按钮按状态给：
  *   0/9 待履约 → 扫码签到 / 取消
- *   1   使用中 → 签退 / 退座
+ *   1   使用中 → 暂离 / 退座
  *   3/5 暂离/被监督 → 扫回座位 / 退座
  * 其它（已完成、已取消、违约）只读。
  */
@@ -254,8 +254,9 @@ private fun ReserveCard(
                 "取消" to { onAction("cancel") },
             )
             1 -> listOf(
+                // 本馆（appType=0）没有「签退」这个动作：结束使用就是退座。
+                // signlongback 是长时座位/研讨间那套才有的，不要放到界面上。
                 "暂离" to { onAction("leave") },
-                "签退" to { onAction("signlongback") },
                 "退座" to { onAction("signlongout") },
             )
             3, 5 -> listOf(

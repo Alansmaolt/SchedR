@@ -189,6 +189,67 @@ class DryerLauncher(
     }
 
     /**
+     * 本地探测：只连机柜查状态，不下发启动、不需要订单。
+     *
+     * 用来分辨「服务端说占用」到底是哪种情况：
+     *   · 机柜有回包 → 机柜活着，回包里的内容就是它自己的真实状态
+     *   · 机柜无回包 → 机柜离线/故障，服务端那个「占用」是它掉线前留下的
+     *
+     * 顺带把收到的包上报服务端（和启动流程一致），有机会让它自己复位。
+     */
+    suspend fun probe(mac: String, deviceIndex: Int): Pair<Boolean, String> {
+        val log = { msg: String -> onProgress?.invoke(msg) }
+
+        val ble = UJingBleClient(ctx).also { client = it }
+        ble.onRawLog = { line -> log("  $line") }
+        ble.onPackets = { pkgs -> log("  ↳ 收到 ${pkgs.size} 包") }
+        ble.onPacketsBeforeAck = { pkgs ->
+            runCatching {
+                val reportData = org.json.JSONArray()
+                pkgs.forEach { p ->
+                    reportData.put(
+                        org.json.JSONObject()
+                            .put("packagePayload", p.payloadHex)
+                            .put("packagePayloadLen", p.len)
+                            .put("packageSerialNum", p.seq)
+                    )
+                }
+                val list = (0 until reportData.length()).map { reportData.getJSONObject(it) }
+                val r = kotlinx.coroutines.runBlocking {
+                    withContext(Dispatchers.IO) { api.dryerDataReport(token, mac, list) }
+                }
+                log("  上报 ${pkgs.size} 包 → ${if (r.ok) "成功" else "失败(${r.code})"}")
+            }.onFailure {
+                log("  上报失败：${it.javaClass.simpleName}")
+            }
+        }
+
+        val found = ble.scanFor(mac, 10_000)
+            ?: return false to "扫不到机柜 $mac —— 离太远、机柜没通电，或被别人连着"
+        log("已扫到 RSSI=${found.rssi}dBm")
+
+        if (!ble.connectAndHandshake(mac)) {
+            ble.close()
+            return false to "蓝牙握手失败（机柜在广播但连不上，可能已被别的手机占用）"
+        }
+        log("握手完成，开始查状态…")
+
+        val orderOk = syncByType(ble, mac, deviceIndex, "queryOrderStatus")
+        log(if (orderOk) "订单状态：有应答" else "订单状态：无应答")
+        val devOk = syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
+        log(if (devOk) "设备状态：有应答" else "设备状态：无应答")
+
+        delay(1500)
+        ble.close()
+
+        return if (devOk || orderOk) {
+            true to "机柜有应答（订单=$orderOk 设备=$devOk）——机柜是活的，回包内容见日志"
+        } else {
+            false to "机柜无应答 —— 大概率离线或卡死，断电重启最快"
+        }
+    }
+
+    /**
      * 发一条状态查询指令并等设备 ACK。
      *
      * 对应官方 q(type)：POST commandInfoByType 拿帧 → 逐帧写入 APP_DEVICE_DATA。
