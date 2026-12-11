@@ -12,16 +12,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
 
 /**
  * 京东滑块/点选验证码弹窗（jd.md §2.2.6②⑤）：
@@ -51,24 +57,33 @@ fun JdCaptchaDialog(
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .background(
-                    MaterialTheme.colorScheme.surface,
-                    androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-                ),
+                .padding(horizontal = CdsSpace.md)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(CdsRadius.xxl))
+                .background(CdsSurface.s2),
         ) {
-            Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = CdsSpace.lg)) {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    Modifier.fillMaxWidth().padding(top = CdsSpace.md),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("安全验证", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    Text(
+                        "安全验证",
+                        fontSize = CdsType.titleLg,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CdsText.primary,
+                    )
+                    CdsButton(
+                        text = "关闭",
+                        onClick = onDismiss,
+                        size = CdsButtonSize.SM,
+                        variant = CdsButtonVariant.Ghost,
+                    )
                 }
                 Text(
                     "完成验证后将自动向该手机号发送短信验证码",
-                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = CdsType.bodySm,
+                    color = CdsText.secondary,
                 )
                 CaptchaWebView(captchaUrl, onCaptcha)
             }

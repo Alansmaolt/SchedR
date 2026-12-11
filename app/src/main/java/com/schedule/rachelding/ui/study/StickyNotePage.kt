@@ -112,6 +112,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 六级 / 考研页：便签墙。
@@ -827,8 +830,8 @@ private fun NoteScreen(
 /**
  * 退出确认弹窗。
  *
- * 三按钮布局（取消 / 退出 / 保存并退出），「保存并退出」用品牌色强调，
- * 「退出」用次要色 —— 默认引导用户保存，但不强迫。
+ * 三按钮布局（继续编辑 / 退出 / 保存并退出），「保存并退出」用品牌色强调，
+ * 「退出」用危险色 —— 默认引导用户保存，但不强迫。
  */
 @Composable
 private fun ExitConfirmDialog(
@@ -836,84 +839,29 @@ private fun ExitConfirmDialog(
     onExit: () -> Unit,
     onSaveAndExit: () -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp),
-        ) {
-            Text(
-                "要保存这次修改吗？",
-                fontSize = CdsType.titleLg,
-                fontWeight = FontWeight.Bold,
-                color = InkDark,
-            )
-            Spacer(Modifier.height(CdsSpace.xs))
+    AppAlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("要保存这次修改吗？") },
+        text = {
             Text(
                 "直接退出会丢掉刚才的改动。",
                 fontSize = CdsType.bodySm,
                 lineHeight = 19.sp,
                 color = InkGray,
             )
-
-            Spacer(Modifier.height(CdsSpace.lg))
-
-            // 保存并退出（主操作）
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(BrandGreen)
-                    .clickable { onSaveAndExit() }
-                    .padding(vertical = CdsSpace.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "保存并退出",
-                    fontSize = CdsType.body,
-                    fontWeight = FontWeight.Medium,
-                    color = Color.White,
+        },
+        dismissButton = { CdsDialogButton("继续编辑", onClick = onCancel) },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                CdsDialogButton("退出", variant = CdsButtonVariant.Danger, onClick = onExit)
+                CdsDialogButton(
+                    text = "保存并退出",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = onSaveAndExit,
                 )
             }
-
-            Spacer(Modifier.height(CdsSpace.sm))
-
-            // 退出（不保存）
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(CdsPalette.studyErrorBannerBgRed.copy(alpha = 0.08f))
-                    .clickable { onExit() }
-                    .padding(vertical = CdsSpace.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "退出",
-                    fontSize = CdsType.body,
-                    fontWeight = FontWeight.Medium,
-                    color = CdsPalette.studyCatalogCardFgRed,
-                )
-            }
-
-            Spacer(Modifier.height(CdsSpace.sm))
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .clickable { onCancel() }
-                    .padding(vertical = CdsSpace.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("继续编辑", fontSize = CdsType.body, color = InkMid)
-            }
-        }
-    }
+        },
+    )
 }
 
 /** 去掉尾部连续的空文字块，保留中间的空行（那可能是用户故意留的间距） */

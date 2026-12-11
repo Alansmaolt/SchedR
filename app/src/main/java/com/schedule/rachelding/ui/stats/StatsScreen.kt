@@ -7,6 +7,8 @@ import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.common.CdsSheetHandle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -69,6 +70,8 @@ import com.schedule.rachelding.data.model.CourseMeta
 import com.schedule.rachelding.data.model.CourseType
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 // ============================================================ 设计 Token（发现页 · 统计模块，深浅双套）
 
@@ -1442,11 +1445,10 @@ private fun BusyBlockDialog(
             }
         },
         confirmButton = {
-            Text(
-                "添加",
-                fontWeight = FontWeight.Bold,
-                color = INDIGO,
-                modifier = Modifier.clickable {
+            CdsDialogButton(
+                text = "添加",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
                     val s = toMin(startText)
                     val e = toMin(endText)
                     when {
@@ -1458,12 +1460,10 @@ private fun BusyBlockDialog(
                             onDismiss()
                         }
                     }
-                }.padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+                },
             )
         },
-        dismissButton = {
-            Text("取消", color = TEXT_WEAK, modifier = Modifier.clickable(onClick = onDismiss).padding(CdsSpace.sm))
-        },
+        dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
 }
 
@@ -1477,7 +1477,12 @@ private fun MetaSheet(
     onDismiss: () -> Unit,
 ) {
     val distinct = courses.distinctBy { it.name }.sortedBy { it.name }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = CdsSurface.s2,
+        shape = RoundedCornerShape(topStart = CdsRadius.xxl, topEnd = CdsRadius.xxl),
+        dragHandle = { CdsSheetHandle() },
+    ) {
         SyncSystemBarIcons()
         Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 20.dp)) {
             Text("调整课程类型标签", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = TEXT_MAIN)

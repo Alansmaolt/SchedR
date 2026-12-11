@@ -77,6 +77,9 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 成绩轮询设置页（整页，不再是弹窗）。
@@ -961,103 +964,73 @@ private fun TimePickerSheet(
     var hour by remember { mutableStateOf(initH.coerceIn(0, 24)) }
     var minute by remember { mutableStateOf(initM.coerceIn(0, 59)) }
 
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
-    ) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 40.dp)
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp),
-        ) {
-            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                if (allowMidnightEnd) "选 24:00 表示到当天结束" else "轮询从这一刻开始",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
-
-            Spacer(Modifier.height(CdsSpace.lg))
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("时", fontSize = CdsType.caption, color = InkGray)
-                    Spacer(Modifier.height(CdsSpace.xs))
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 150.dp)
-                            .clip(RoundedCornerShape(CdsRadius.xl))
-                            .background(InkDark.copy(alpha = 0.04f))
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        val maxH = if (allowMidnightEnd) 24 else 23
-                        (0..maxH).forEach { h ->
-                            PickerCell("%02d".format(h), h == hour) { hour = h }
-                        }
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("分", fontSize = CdsType.caption, color = InkGray)
-                    Spacer(Modifier.height(CdsSpace.xs))
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 150.dp)
-                            .clip(RoundedCornerShape(CdsRadius.xl))
-                            .background(InkDark.copy(alpha = 0.04f))
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        (0..11).forEach { i ->
-                            val m = i * 5
-                            PickerCell("%02d".format(m), m == minute) { minute = m }
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(CdsSpace.lg))
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        title = { Text(title) },
+        text = {
+            Column {
                 Text(
-                    "取消",
-                    fontSize = CdsType.body,
-                    color = InkMid,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .clickable { onDismiss() }
-                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+                    if (allowMidnightEnd) "选 24:00 表示到当天结束" else "轮询从这一刻开始",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
                 )
-                Spacer(Modifier.width(CdsSpace.sm))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(BrandGreen)
-                        .clickable {
-                            val h = hour.coerceIn(0, 24)
-                            val m = if (h == 24) 0 else minute
-                            onConfirm("%02d:%02d".format(h, m))
-                        }
-                        .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm),
+
+                Spacer(Modifier.height(CdsSpace.lg))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 ) {
-                    Text("确定", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = Color.White)
+                    Column(Modifier.weight(1f)) {
+                        Text("时", fontSize = CdsType.caption, color = InkGray)
+                        Spacer(Modifier.height(CdsSpace.xs))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 150.dp)
+                                .clip(RoundedCornerShape(CdsRadius.xl))
+                                .background(InkDark.copy(alpha = 0.04f))
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            val maxH = if (allowMidnightEnd) 24 else 23
+                            (0..maxH).forEach { h ->
+                                PickerCell("%02d".format(h), h == hour) { hour = h }
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("分", fontSize = CdsType.caption, color = InkGray)
+                        Spacer(Modifier.height(CdsSpace.xs))
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 150.dp)
+                                .clip(RoundedCornerShape(CdsRadius.xl))
+                                .background(InkDark.copy(alpha = 0.04f))
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            (0..11).forEach { i ->
+                                val m = i * 5
+                                PickerCell("%02d".format(m), m == minute) { minute = m }
+                            }
+                        }
+                    }
                 }
             }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "确定",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    val h = hour.coerceIn(0, 24)
+                    val m = if (h == 24) 0 else minute
+                    onConfirm("%02d:%02d".format(h, m))
+                },
+            )
+        },
+    )
 }
 
 @Composable

@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 
 /**
  * 「回家」日历。
@@ -363,65 +365,41 @@ private fun DayOverrideDialog(
     onDismiss: () -> Unit,
     onPick: (PickOverride?) -> Unit,
 ) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp),
-        ) {
-            Text(
-                "${date.monthValue} 月 ${date.dayOfMonth} 日",
-                fontSize = CdsType.titleLg,
-                fontWeight = FontWeight.Bold,
-                color = InkDark,
-            )
-            Spacer(Modifier.height(CdsSpace.hairline))
-            Text(
-                "自动排班是「${ShiftCycle.kindOf(date).label}」，" +
-                    if (autoCanPick) "可接送" else "不能接送",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
-
-            Spacer(Modifier.height(CdsSpace.lg))
-
-            OptionRow(
-                label = "可以接送",
-                selected = current == PickOverride.ForcePick,
-                onClick = { onPick(PickOverride.ForcePick) },
-            )
-            Spacer(Modifier.height(CdsSpace.sm))
-            OptionRow(
-                label = "不能接送",
-                selected = current == PickOverride.ForceNoPick,
-                onClick = { onPick(PickOverride.ForceNoPick) },
-            )
-            Spacer(Modifier.height(CdsSpace.sm))
-            OptionRow(
-                label = "恢复自动",
-                selected = current == null,
-                onClick = { onPick(null) },
-            )
-
-            Spacer(Modifier.height(CdsSpace.lg))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${date.monthValue} 月 ${date.dayOfMonth} 日") },
+        text = {
+            Column {
                 Text(
-                    "关闭",
-                    fontSize = CdsType.body,
-                    color = InkMid,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .clickable { onDismiss() }
-                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+                    "自动排班是「${ShiftCycle.kindOf(date).label}」，" +
+                        if (autoCanPick) "可接送" else "不能接送",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
+
+                Spacer(Modifier.height(CdsSpace.lg))
+
+                OptionRow(
+                    label = "可以接送",
+                    selected = current == PickOverride.ForcePick,
+                    onClick = { onPick(PickOverride.ForcePick) },
+                )
+                Spacer(Modifier.height(CdsSpace.sm))
+                OptionRow(
+                    label = "不能接送",
+                    selected = current == PickOverride.ForceNoPick,
+                    onClick = { onPick(PickOverride.ForceNoPick) },
+                )
+                Spacer(Modifier.height(CdsSpace.sm))
+                OptionRow(
+                    label = "恢复自动",
+                    selected = current == null,
+                    onClick = { onPick(null) },
                 )
             }
-        }
-    }
+        },
+        confirmButton = { CdsDialogButton("关闭", onClick = onDismiss) },
+    )
 }
 
 @Composable

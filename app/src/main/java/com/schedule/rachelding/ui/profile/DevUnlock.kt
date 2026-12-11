@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.local.DevFlagsState
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 开发者模式口令框。
@@ -62,17 +63,19 @@ internal fun DevUnlockDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (DevFlagsState.unlock(pwd)) {
-                    android.widget.Toast.makeText(ctx, "开发者模式已开启", android.widget.Toast.LENGTH_SHORT).show()
-                    onDismiss()
-                } else {
-                    error = true
-                }
-            }) { Text("确定") }
+            CdsDialogButton(
+                text = "确定",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    if (DevFlagsState.unlock(pwd)) {
+                        android.widget.Toast.makeText(ctx, "开发者模式已开启", android.widget.Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    } else {
+                        error = true
+                    }
+                },
+            )
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
+        dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
 }

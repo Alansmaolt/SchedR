@@ -5,6 +5,7 @@ import com.aggapp.app.di.AppGraph
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,17 +35,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,8 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +68,22 @@ import com.aggapp.core.model.ExpressDetail
 import com.aggapp.core.model.ExpressItem
 import com.aggapp.core.model.ExpressStatus
 import com.aggapp.core.model.TrackPoint
+import com.schedule.rachelding.ui.common.CdsSheetHandle
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsCard
+import com.schedule.rachelding.ui.theme.cds.CdsEmptyState
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSegmented
+import com.schedule.rachelding.ui.theme.cds.CdsSkeleton
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsTag
+import com.schedule.rachelding.ui.theme.cds.CdsTagTone
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
+import com.schedule.rachelding.ui.theme.cds.alpha1
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -154,142 +168,131 @@ fun ExpressScreen(
             Spacer(Modifier.height(16.dp))
 
             // ============ 运单号查询卡 ============
-            Card(
-                Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = waybillInput,
-                            onValueChange = { waybillInput = it },
-                            modifier = Modifier.weight(1f),
-                            label = { Text("运单号") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Button(
-                            onClick = {
-                                viewModel.lookupByTrackingNo(waybillInput)
-                                waybillInput = "" // 查询后清空输入框（结果已在下方展示/加入跟踪）
-                            },
-                            enabled = waybillInput.isNotBlank() && !ui.searching,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Indigo),
-                        ) {
-                            if (ui.searching) {
-                                CircularProgressIndicator(
-                                    Modifier.size(18.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
-                                )
-                            } else {
-                                Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            Text("查询")
+            CdsCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ExpressField(
+                        value = waybillInput,
+                        onValueChange = { waybillInput = it },
+                        placeholder = "运单号",
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Button(
+                        onClick = {
+                            viewModel.lookupByTrackingNo(waybillInput)
+                            waybillInput = "" // 查询后清空输入框（结果已在下方展示/加入跟踪）
+                        },
+                        enabled = waybillInput.isNotBlank() && !ui.searching,
+                    ) {
+                        if (ui.searching) {
+                            CircularProgressIndicator(
+                                Modifier.size(18.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
                         }
+                        Spacer(Modifier.width(4.dp))
+                        Text("查询")
                     }
+                }
 
-                    ui.searchResult?.let { code ->
-                        val copy = rememberCopy()
-                        Spacer(Modifier.height(12.dp))
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFF1F0F8), RoundedCornerShape(12.dp))
-                                .clickable { copy(code.code) }
-                                .padding(12.dp),
-                        ) {
-                            Column {
-                                Text(
-                                    "取件码（${code.expressId}）· 点击复制",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    code.code,
-                                    fontSize = 30.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = Brand.Indigo,
-                                )
-                            }
+                ui.searchResult?.let { code ->
+                    val copy = rememberCopy()
+                    Spacer(Modifier.height(CdsSpace.md))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(CdsRadius.lg))
+                            .background(alpha1)
+                            .clickable { copy(code.code) }
+                            .padding(CdsSpace.md),
+                    ) {
+                        Column {
+                            Text(
+                                "取件码（${code.expressId}）· 点击复制",
+                                fontSize = CdsType.caption,
+                                color = CdsText.secondary,
+                            )
+                            Text(
+                                code.code,
+                                fontSize = CdsType.numLg,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = CdsBrand.fill,
+                            )
                         }
                     }
-                    ui.searchDetail?.let { d ->
-                        Spacer(Modifier.height(8.dp))
-                        RyllDetailCard(d)
-                    }
-                    ui.searchNotice?.let { notice ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            notice,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                }
+                ui.searchDetail?.let { d ->
+                    Spacer(Modifier.height(CdsSpace.sm))
+                    RyllDetailCard(d)
+                }
+                ui.searchNotice?.let { notice ->
+                    Spacer(Modifier.height(CdsSpace.md))
+                    Text(notice, fontSize = CdsType.bodySm, color = CdsText.secondary)
                 }
             }
 
             // 手机后4位验证（单号不在列表/详情无码时；可点关闭或空白处收回）
             ui.needSuffixFor?.let { no ->
-                Spacer(Modifier.height(10.dp))
-                Card(
-                    Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-                ) {
-                    Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "验证收件手机后 4 位查询 $no",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.weight(1f),
+                Spacer(Modifier.height(CdsSpace.sm))
+                CdsCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "验证收件手机后 4 位查询 $no",
+                            fontSize = CdsType.body,
+                            color = CdsText.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = viewModel::dismissSuffix) {
+                            Icon(
+                                Icons.Filled.Close,
+                                "收回",
+                                Modifier.size(18.dp),
+                                tint = CdsText.secondary,
                             )
-                            IconButton(onClick = viewModel::dismissSuffix) {
-                                Icon(Icons.Filled.Close, "收回", Modifier.size(18.dp))
-                            }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = suffixInput,
-                                onValueChange = { if (it.length <= 4 && it.all { c -> c.isDigit() }) suffixInput = it },
-                                modifier = Modifier.weight(1f),
-                                label = { Text("手机后4位") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Button(
-                                onClick = { viewModel.lookupWithSuffix(suffixInput) },
-                                enabled = suffixInput.length == 4 && !ui.searching,
-                                shape = RoundedCornerShape(12.dp),
-                            ) { Text("验证查询") }
-                        }
+                    }
+                    Spacer(Modifier.height(CdsSpace.sm))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ExpressField(
+                            value = suffixInput,
+                            onValueChange = {
+                                if (it.length <= 4 && it.all { c -> c.isDigit() }) suffixInput = it
+                            },
+                            placeholder = "手机后 4 位",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(CdsSpace.sm))
+                        Button(
+                            onClick = { viewModel.lookupWithSuffix(suffixInput) },
+                            enabled = suffixInput.length == 4 && !ui.searching,
+                        ) { Text("验证查询") }
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(CdsSpace.sm))
 
-            // ============ 三分段控件（与身份码页同风格：浅灰轨道 + 选中白底浮起 + 数量角标）============
-            SegmentTabs(
-                current = ui.tab,
-                counts = mapOf(
-                    ExpressTab.WAIT to ui.stations.sumOf { it.items.size } + ui.smsPickups.count { it.id !in ui.smsPickedIds },
-                    ExpressTab.TRANSIT to ui.inTransit.sumOf { it.items.size },
-                    ExpressTab.PICKED to ui.picked.sumOf { it.items.size },
-                ),
-                onSelect = viewModel::setTab,
+            // ============ 三分段控件（CDS 弹簧滑块；数量并进标题里）============
+            CdsSegmented(
+                items = ExpressTab.entries.map { tab ->
+                    val n = when (tab) {
+                        ExpressTab.WAIT ->
+                            ui.stations.sumOf { it.items.size } +
+                                ui.smsPickups.count { it.id !in ui.smsPickedIds }
+                        ExpressTab.TRANSIT -> ui.inTransit.sumOf { it.items.size }
+                        ExpressTab.PICKED -> ui.picked.sumOf { it.items.size }
+                    }
+                    if (n > 0) "${tab.label} $n" else tab.label
+                },
+                selectedIndex = ExpressTab.entries.indexOf(ui.tab),
+                onSelect = { viewModel.setTab(ExpressTab.entries[it]) },
             )
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
 
             // ============ 分段包裹列表（按驿站分组；待取件分区首组前并入短信识别的取件码） ============
             val smsWaiting = if (ui.tab == ExpressTab.WAIT) {
@@ -303,53 +306,31 @@ fun ExpressScreen(
                 ExpressTab.PICKED -> ui.picked
             }
             when {
-                ui.loading && groups.isEmpty() && smsWaiting.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Brand.Indigo)
-                }
+                ui.loading && groups.isEmpty() && smsWaiting.isEmpty() -> ExpressListSkeleton()
 
-                ui.error != null && groups.isEmpty() && smsWaiting.isEmpty() -> Column(
-                    Modifier.fillMaxWidth().padding(top = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(ui.error ?: "未知错误", color = MaterialTheme.colorScheme.error)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { viewModel.refresh(force = true) }, shape = RoundedCornerShape(12.dp)) { Text("重试") }
-                }
+                ui.error != null && groups.isEmpty() && smsWaiting.isEmpty() -> CdsEmptyState(
+                    title = ui.error ?: "未知错误",
+                    action = {
+                        Button(onClick = { viewModel.refresh(force = true) }) { Text("重试") }
+                    },
+                )
 
-                groups.isEmpty() && smsWaiting.isEmpty() -> Text(
-                    when (ui.tab) {
+                groups.isEmpty() && smsWaiting.isEmpty() -> CdsEmptyState(
+                    title = when (ui.tab) {
                         ExpressTab.WAIT -> "暂无待取件包裹"
                         ExpressTab.TRANSIT -> "暂无运输中包裹"
                         ExpressTab.PICKED -> "暂无已签收包裹"
                     },
-                    Modifier.fillMaxWidth().padding(top = 32.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 else -> LazyColumn {
                     // 短信识别组（仅待取件分区）：无站点信息时归入「短信识别」组名
                     if (smsWaiting.isNotEmpty()) {
                         item(key = "header_${ui.tab.name}_sms") {
-                            Row(
-                                Modifier.padding(top = 16.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Filled.LocationOn, null, Modifier.size(18.dp), tint = Brand.Indigo,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    "短信识别",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "来自本机短信 · 自动识别",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            ExpressGroupHeader(
+                                title = "短信识别",
+                                note = "来自本机短信 · 自动识别",
+                            )
                         }
                         items(smsWaiting, key = { "sms_${it.id}" }) { p ->
                             SmsPickupRow(
@@ -367,23 +348,7 @@ fun ExpressScreen(
                     }
                     groups.forEach { group ->
                         item(key = "header_${ui.tab.name}_${group.stationName}") {
-                            Row(
-                                Modifier.padding(top = 16.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    Icons.Filled.LocationOn,
-                                    null,
-                                    Modifier.size(18.dp),
-                                    tint = Brand.Indigo,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    group.stationName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
+                            ExpressGroupHeader(title = group.stationName)
                         }
                         items(group.items, key = { "pkg_${ui.tab.name}_${it.id}" }) { item ->
                             ExpressItemRow(
@@ -398,7 +363,7 @@ fun ExpressScreen(
                             )
                         }
                     }
-                    item { Spacer(Modifier.height(24.dp)) }
+                    item { Spacer(Modifier.height(CdsSpace.xl)) }
                 }
             }
         }
@@ -407,7 +372,13 @@ fun ExpressScreen(
     // ============ 详情弹窗（点击卡片懒加载） ============
     val detailItem = ui.detailFor
     if (detailItem != null) {
-        ModalBottomSheet(onDismissRequest = viewModel::dismissDetail) {
+        ModalBottomSheet(
+            onDismissRequest = viewModel::dismissDetail,
+            containerColor = CdsSurface.s2,
+            shape = RoundedCornerShape(topStart = CdsRadius.xxl, topEnd = CdsRadius.xxl),
+            dragHandle = { CdsSheetHandle() },
+        ) {
+            SyncSystemBarIcons()
             ExpressDetailSheet(
                 item = detailItem,
                 detail = ui.detail,
@@ -421,46 +392,84 @@ fun ExpressScreen(
     }
 }
 
-/** 分段控件（待取件/运输中/已签收）：与身份码页平台切换同风格，右侧带数量角标 */
+/** 扁平输入框：跟作业模块同一套（s1 底 + 发丝边 + 占位文字），没有 Material 的浮动标签。 */
 @Composable
-private fun SegmentTabs(current: ExpressTab, counts: Map<ExpressTab, Int>, onSelect: (ExpressTab) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+private fun ExpressField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(CdsRadius.lg)
+    Box(
+        modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(CdsSurface.s1)
+            .border(0.5.dp, CdsBorder.normal, shape)
+            .padding(horizontal = CdsSpace.md),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        for (tab in ExpressTab.entries) {
-            val selected = tab == current
-            val count = counts[tab] ?: 0
-            Row(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    tab.label,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (count > 0) {
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        "$count",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (selected) Brand.Indigo else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        if (value.isEmpty()) {
+            Text(placeholder, fontSize = CdsType.body, color = CdsText.disabled)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = CdsText.primary, fontSize = CdsType.body),
+            cursorBrush = SolidColor(CdsBrand.fill),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** 驿站分组标题：品牌色定位针 + 站名 + 可选说明。 */
+@Composable
+private fun ExpressGroupHeader(title: String, note: String? = null) {
+    Row(
+        Modifier.padding(top = CdsSpace.lg, bottom = CdsSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Filled.LocationOn,
+            null,
+            Modifier.size(16.dp),
+            tint = CdsBrand.fill,
+        )
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text(
+            title,
+            fontSize = CdsType.title,
+            fontWeight = FontWeight.SemiBold,
+            color = CdsText.primary,
+        )
+        if (note != null) {
+            Spacer(Modifier.width(CdsSpace.sm))
+            Text(note, fontSize = CdsType.caption, color = CdsText.muted)
+        }
+    }
+}
+
+/** 列表骨架：卡片高度与真实包裹卡一致，加载完不跳。 */
+@Composable
+private fun ExpressListSkeleton() {
+    Column(
+        Modifier.fillMaxWidth().padding(top = CdsSpace.md),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+    ) {
+        repeat(3) {
+            CdsCard(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CdsSkeleton(48.dp, Modifier.size(48.dp), radius = CdsRadius.lg)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                        CdsSkeleton(14.dp, Modifier.fillMaxWidth(0.55f))
+                        CdsSkeleton(12.dp, Modifier.fillMaxWidth(0.8f))
+                    }
                 }
+                Spacer(Modifier.height(CdsSpace.sm))
+                CdsSkeleton(12.dp, Modifier.fillMaxWidth(0.35f))
             }
         }
     }
@@ -485,101 +494,99 @@ private fun SmsPickupRow(
     onDelete: () -> Unit,
 ) {
     val copy = rememberCopy()
-    Card(
+    CdsCard(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            .padding(vertical = CdsSpace.xs),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            // ===== 头部行：快递公司首字图标 + 状态标签 =====
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Brand.Indigo.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        (p.carrier.ifBlank { "短信" }).first().toString(),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Brand.Indigo,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            p.carrier.ifBlank { "未知快递" },
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            Modifier
-                                .background(Brand.Indigo.copy(alpha = 0.12f), RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            Text("待取件", style = MaterialTheme.typography.labelSmall, color = Brand.Indigo)
-                        }
-                    }
-                    p.station.takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            // 短信原文摘要（展示更多信息；点击复制取件码）
-            Text(
-                p.content,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { copy(p.content) },
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+        // ===== 头部行：快递公司首字图标 + 状态标签 =====
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(CdsRadius.lg))
+                    .background(CdsBrand.soft),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    fmtTime(p.receivedAt),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    (p.carrier.ifBlank { "短信" }).first().toString(),
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.Bold,
+                    color = CdsBrand.onSoft,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            }
+            Spacer(Modifier.width(CdsSpace.sm))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        p.code,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.clickable { copy(p.code) },
-                        color = Brand.Indigo,
+                        p.carrier.ifBlank { "未知快递" },
+                        fontSize = CdsType.body,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CdsText.primary,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    TextButton(
-                        onClick = onPicked,
-                        modifier = Modifier.height(30.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                    ) {
-                        Text("已取出", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    IconButton(onClick = onDelete, Modifier.size(24.dp)) {
-                        Icon(Icons.Filled.Close, "删除", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    CdsTag("待取件", tone = CdsTagTone.Brand)
+                }
+                p.station.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(CdsSpace.hairline))
+                    Text(
+                        it,
+                        fontSize = CdsType.bodySm,
+                        color = CdsText.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(CdsSpace.xs))
+        // 短信原文摘要（展示更多信息；点击复制取件码）
+        Text(
+            p.content,
+            fontSize = CdsType.bodySm,
+            color = CdsText.secondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clickable { copy(p.content) },
+        )
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                fmtTime(p.receivedAt),
+                fontSize = CdsType.caption,
+                color = CdsText.muted,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+            ) {
+                Text(
+                    p.code,
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.clickable { copy(p.code) },
+                    color = CdsBrand.fill,
+                )
+                TextButton(
+                    onClick = onPicked,
+                    modifier = Modifier.height(30.dp),
+                    contentPadding = PaddingValues(horizontal = CdsSpace.sm),
+                ) {
+                    Text("已取出", fontSize = CdsType.bodySm, color = CdsText.secondary)
+                }
+                IconButton(onClick = onDelete, Modifier.size(24.dp)) {
+                    Icon(
+                        Icons.Filled.Close,
+                        "删除",
+                        Modifier.size(14.dp),
+                        tint = CdsText.muted,
+                    )
                 }
             }
         }
@@ -602,150 +609,131 @@ private fun ExpressItemRow(
     onOpenPlatform: () -> Unit = {},
 ) {
     val copy = rememberCopy()
-    Card(
-        Modifier
+    CdsCard(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clickable { onClick() },
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            .padding(vertical = CdsSpace.xs),
+        onClick = onClick,
     ) {
-        Column(Modifier.padding(14.dp)) {
-            // ===== 头部行：商品图（无则平台色首字降级）+ 单号/状态 + 商品名 =====
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val accent = Brand.PlatformColor[item.platform] ?: Brand.Indigo
-                val img = item.imageUrl
-                if (img != null) {
-                    AsyncImage(
-                        model = img,
-                        contentDescription = "查看${item.platform.label}身份码",
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onOpenPlatform() },
-                        contentScale = ContentScale.Crop,
+        // ===== 头部行：商品图（无则平台色首字降级）+ 单号/状态 + 商品名 =====
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val accent = Brand.PlatformColor[item.platform] ?: CdsBrand.fill
+            val img = item.imageUrl
+            if (img != null) {
+                AsyncImage(
+                    model = img,
+                    contentDescription = "查看${item.platform.label}身份码",
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(CdsRadius.lg))
+                        .clickable { onOpenPlatform() },
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(CdsRadius.lg))
+                        .background(accent.copy(alpha = 0.12f))
+                        .clickable { onOpenPlatform() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        item.platform.label.first().toString(),
+                        fontSize = CdsType.titleLg,
+                        fontWeight = FontWeight.Bold,
+                        color = accent,
                     )
-                } else {
-                    Box(
-                        Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accent.copy(alpha = 0.12f))
-                            .clickable { onOpenPlatform() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            item.platform.label.first().toString(),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accent,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            item.trackingNo.orEmpty(),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 14.sp,
-                            // 复制运单号仅在详情弹窗内可点，列表卡片纯展示
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        val picked = item.status == ExpressStatus.WAIT_PICKUP
-                        val transit = item.status == ExpressStatus.IN_TRANSIT
-                        Box(
-                            Modifier
-                                .background(
-                                    when {
-                                        picked -> Brand.Indigo.copy(alpha = 0.12f)
-                                        transit -> Brand.Blue.copy(alpha = 0.12f)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    RoundedCornerShape(50),
-                                )
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                when (item.status) {
-                                    ExpressStatus.WAIT_PICKUP -> "待取件"
-                                    ExpressStatus.IN_TRANSIT -> "运输中"
-                                    ExpressStatus.PICKED -> "已取出"
-                                    ExpressStatus.TIMEOUT -> "超时"
-                                    ExpressStatus.UNKNOWN -> "未知"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = when {
-                                    picked -> Brand.Indigo
-                                    transit -> Brand.Blue
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
-                    // 商品名单行小字
-                    item.summary?.takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
+            Column(Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        item.trackingNo.orEmpty(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = CdsType.body,
+                        color = CdsText.primary,
+                        // 复制运单号仅在详情弹窗内可点，列表卡片纯展示
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    CdsTag(
+                        text = when (item.status) {
+                            ExpressStatus.WAIT_PICKUP -> "待取件"
+                            ExpressStatus.IN_TRANSIT -> "运输中"
+                            ExpressStatus.PICKED -> "已取出"
+                            ExpressStatus.TIMEOUT -> "超时"
+                            ExpressStatus.UNKNOWN -> "未知"
+                        },
+                        tone = when (item.status) {
+                            ExpressStatus.WAIT_PICKUP -> CdsTagTone.Brand
+                            ExpressStatus.IN_TRANSIT -> CdsTagTone.Info
+                            ExpressStatus.PICKED -> CdsTagTone.Success
+                            ExpressStatus.TIMEOUT -> CdsTagTone.Warning
+                            ExpressStatus.UNKNOWN -> CdsTagTone.Neutral
+                        },
+                    )
+                }
+                // 商品名单行小字
+                item.summary?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(CdsSpace.hairline))
+                    Text(
+                        it,
+                        fontSize = CdsType.bodySm,
+                        color = CdsText.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                item.arrivedAt?.let { "入仓 " + fmtTime(it) } ?: "",
+                fontSize = CdsType.caption,
+                color = CdsText.muted,
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
-                Text(
-                    item.arrivedAt?.let { "入仓 " + fmtTime(it) } ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item.pickupCode?.let {
-                        Column(horizontalAlignment = Alignment.End) {
+                item.pickupCode?.let {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            it,
+                            fontSize = CdsType.titleLg,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.clickable { copy(it) },
+                            color = CdsBrand.fill,
+                        )
+                        // 互补查询命中时标注取件码来源渠道（如「来自淘宝」）
+                        item.pickupCodeSource?.let { src ->
                             Text(
-                                it,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.clickable { copy(it) },
-                                color = Brand.Indigo,
+                                "来自${src.label}",
+                                fontSize = CdsType.caption,
+                                color = CdsText.muted,
                             )
-                            // 互补查询命中时标注取件码来源渠道（如「来自淘宝」）
-                            item.pickupCodeSource?.let { src ->
-                                Text(
-                                    "来自${src.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
                         }
                     }
-                    // 「已取出」：待取件分区内一键移入已签收（小号灰字，避免喧宾夺主）
-                    if (showPickedAction) {
-                        TextButton(
-                            onClick = onPicked,
-                            modifier = Modifier.height(30.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp),
-                        ) {
-                            Text(
-                                "已取出",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                }
+                // 「已取出」：待取件分区内一键移入已签收（小号灰字，避免喧宾夺主）
+                if (showPickedAction) {
+                    TextButton(
+                        onClick = onPicked,
+                        modifier = Modifier.height(30.dp),
+                        contentPadding = PaddingValues(horizontal = CdsSpace.sm),
+                    ) {
+                        Text("已取出", fontSize = CdsType.bodySm, color = CdsText.secondary)
                     }
                 }
             }
@@ -760,84 +748,86 @@ private fun fmtTime(ms: Long): String = timeFmt.format(Date(ms))
 @Composable
 private fun RyllDetailCard(d: com.aggapp.platform.ryll.RyllOrderDetail) {
     var expanded by remember { mutableStateOf(false) }
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(d.mailNo, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                Text(
-                    d.statusName.ifBlank { "查询成功" },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (d.atStation) Brand.Indigo else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(4.dp))
+    CdsCard(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                listOfNotNull(
-                    "${d.fromCity.orEmpty()} → ${d.toCity.orEmpty()}".ifBlank { null },
-                    d.senderName?.let { "寄 $it" },
-                    d.receiverName?.let { "收 $it" },
-                ).joinToString("  ·  "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                d.mailNo,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                fontSize = CdsType.body,
+                color = CdsText.primary,
             )
-            d.stationName?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    "驿站 $it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Brand.Indigo,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            d.pickupCode?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "取件码 $it",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = Brand.Indigo,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(6.dp))
-            // 轨迹区限高（约 6 条），超出窗口内上下滑动（外层整个页面不跟着撑长）
-            val tracks = if (expanded) d.tracks else d.tracks.take(3)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = if (expanded) 320.dp else Dp.Unspecified),
-            ) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    tracks.forEach { t ->
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Text(t.opName.orEmpty(), style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    t.opTime.orEmpty(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            t.description?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall)
-                            }
+            CdsTag(
+                text = d.statusName.ifBlank { "查询成功" },
+                tone = if (d.atStation) CdsTagTone.Brand else CdsTagTone.Neutral,
+            )
+        }
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text(
+            listOfNotNull(
+                "${d.fromCity.orEmpty()} → ${d.toCity.orEmpty()}".ifBlank { null },
+                d.senderName?.let { "寄 $it" },
+                d.receiverName?.let { "收 $it" },
+            ).joinToString("  ·  "),
+            fontSize = CdsType.bodySm,
+            color = CdsText.secondary,
+        )
+        d.stationName?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                "驿站 $it",
+                fontSize = CdsType.bodySm,
+                color = CdsBrand.fill,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        d.pickupCode?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(CdsSpace.xs))
+            Text(
+                "取件码 $it",
+                fontSize = CdsType.titleLg,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = CdsBrand.fill,
+            )
+        }
+        Spacer(Modifier.height(CdsSpace.sm))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(CdsBorder.hairline))
+        Spacer(Modifier.height(CdsSpace.xs))
+        // 轨迹区限高（约 6 条），超出窗口内上下滑动（外层整个页面不跟着撑长）
+        val tracks = if (expanded) d.tracks else d.tracks.take(3)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = if (expanded) 320.dp else Dp.Unspecified),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                tracks.forEach { t ->
+                    Column(Modifier.padding(vertical = CdsSpace.xs)) {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(t.opName.orEmpty(), fontSize = CdsType.bodySm, color = CdsText.primary)
+                            Text(
+                                t.opTime.orEmpty(),
+                                fontSize = CdsType.caption,
+                                color = CdsText.muted,
+                            )
+                        }
+                        t.description?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, fontSize = CdsType.bodySm, color = CdsText.secondary)
                         }
                     }
                 }
             }
-            if (d.tracks.size > 3) {
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "收起轨迹" else "展开全部 ${d.tracks.size} 条轨迹")
-                }
+        }
+        if (d.tracks.size > 3) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "收起轨迹" else "展开全部 ${d.tracks.size} 条轨迹")
             }
         }
     }
@@ -857,12 +847,12 @@ private fun ExpressDetailSheet(
     toast: (String) -> Unit,
 ) {
     val copy = rememberCopy()
-    val accent = Brand.PlatformColor[item.platform] ?: Brand.Indigo
+    val accent = Brand.PlatformColor[item.platform] ?: CdsBrand.fill
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
+            .padding(horizontal = CdsSpace.xl)
+            .padding(bottom = CdsSpace.xxl),
     ) {
         // ===== 头部：商品图（无则平台色图标降级）+ 商品名 + 单号 + 状态 =====
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -871,31 +861,32 @@ private fun ExpressDetailSheet(
                 AsyncImage(
                     model = img,
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier.size(48.dp).clip(RoundedCornerShape(CdsRadius.lg)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
                 Box(
                     Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(CdsRadius.lg))
                         .background(accent.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         item.platform.label.first().toString(),
-                        fontSize = 20.sp,
+                        fontSize = CdsType.titleLg,
                         fontWeight = FontWeight.Bold,
                         color = accent,
                     )
                 }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(CdsSpace.sm))
             Column(Modifier.weight(1f)) {
                 Text(
                     detail?.goodsName ?: item.summary ?: item.station,
-                    style = MaterialTheme.typography.titleSmall,
+                    fontSize = CdsType.title,
                     fontWeight = FontWeight.Bold,
+                    color = CdsText.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -903,8 +894,8 @@ private fun ExpressDetailSheet(
                     Text(
                         it,
                         fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = CdsType.caption,
+                        color = CdsText.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { copy(it) },
@@ -912,13 +903,8 @@ private fun ExpressDetailSheet(
                 }
             }
             detail?.statusDesc?.takeIf { it.isNotBlank() }?.let {
-                Box(
-                    Modifier
-                        .background(accent.copy(alpha = 0.12f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                ) {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = accent)
-                }
+                Spacer(Modifier.width(CdsSpace.xs))
+                CdsTag(it, tone = CdsTagTone.Brand)
             }
         }
         // ===== 收寄信息行（含快递公司） =====
@@ -929,18 +915,18 @@ private fun ExpressDetailSheet(
             detail?.receiver?.let { "收 $it" },
         ).joinToString("  ·  ")
         if (extra.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(CdsSpace.xs))
             Text(
                 extra,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = CdsType.bodySm,
+                color = CdsText.secondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(CdsSpace.md))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(CdsBorder.hairline))
+        Spacer(Modifier.height(CdsSpace.md))
         when {
             loading -> DetailSkeleton()
             detail != null -> {
@@ -957,29 +943,29 @@ private fun ExpressDetailSheet(
             ) {
                 Text(
                     error ?: "暂无物流详情",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = CdsType.body,
+                    color = CdsText.secondary,
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(12.dp)) { Text("重试") }
+                Spacer(Modifier.height(CdsSpace.sm))
+                OutlinedButton(onClick = onRetry) { Text("重试") }
             }
         }
     }
 }
 
-/** 加载中骨架屏（轨迹区占位） */
+/** 加载中骨架屏（轨迹区占位）：高度与落地后的轨迹行一致，加载完不跳。 */
 @Composable
 private fun DetailSkeleton() {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
         repeat(4) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(16.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CdsSkeleton(9.dp, Modifier.size(9.dp), radius = CdsRadius.pill)
+                Spacer(Modifier.width(CdsSpace.sm))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                    CdsSkeleton(13.dp, Modifier.fillMaxWidth(0.4f))
+                    CdsSkeleton(12.dp, Modifier.fillMaxWidth(0.75f))
+                }
+            }
         }
     }
 }
@@ -988,12 +974,7 @@ private fun DetailSkeleton() {
 @Composable
 private fun TrackTimeline(tracks: List<TrackPoint>) {
     if (tracks.isEmpty()) {
-        Text(
-            "暂无物流轨迹",
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        CdsEmptyState(title = "暂无物流轨迹")
         return
     }
     Column {
@@ -1004,19 +985,23 @@ private fun TrackTimeline(tracks: List<TrackPoint>) {
                         Modifier
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(if (index == 0) Brand.Indigo else MaterialTheme.colorScheme.surfaceVariant),
+                            .background(if (index == 0) CdsBrand.fill else CdsBorder.normal),
                     )
                     if (index != tracks.lastIndex) {
                         Box(
                             Modifier
                                 .width(2.dp)
                                 .fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(CdsBorder.hairline),
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f).padding(bottom = if (index == tracks.lastIndex) 0.dp else 12.dp)) {
+                Spacer(Modifier.width(CdsSpace.sm))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(bottom = if (index == tracks.lastIndex) 0.dp else CdsSpace.md),
+                ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1024,24 +1009,24 @@ private fun TrackTimeline(tracks: List<TrackPoint>) {
                     ) {
                         Text(
                             t.opName?.takeIf { it.isNotBlank() } ?: "物流更新",
-                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = CdsType.bodySm,
                             fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Normal,
-                            color = if (index == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (index == 0) CdsText.primary else CdsText.secondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         t.opTime?.takeIf { it.isNotBlank() }?.let {
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(CdsSpace.sm))
                             Text(
                                 it,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.caption,
+                                color = CdsText.muted,
                             )
                         }
                     }
                     t.description?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(it, fontSize = CdsType.bodySm, color = CdsText.secondary)
                     }
                 }
             }

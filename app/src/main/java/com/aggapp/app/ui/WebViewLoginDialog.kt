@@ -9,11 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,11 +20,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.aggapp.core.model.Credential
 import com.aggapp.platform.api.AppLog
+import com.schedule.rachelding.ui.common.CdsSheetHandle
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -191,28 +202,51 @@ fun WebViewLoginDialog(
         onCredential(cred)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = CdsSurface.s2,
+        shape = RoundedCornerShape(topStart = CdsRadius.xxl, topEnd = CdsRadius.xxl),
+        dragHandle = { CdsSheetHandle() },
+    ) {
+        SyncSystemBarIcons()
+        Column(Modifier.padding(horizontal = CdsSpace.lg)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title)
-                Row {
+                Text(
+                    title,
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CdsText.primary,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     // 外部浏览器兜底（2026-10-21）：PDD 验证页新增 vcMidRender 握手（anti_content），
                     // WebView 内 anti 生成失败会白屏；实测系统/桌面浏览器可正常渲染该页
                     val ctx = androidx.compose.ui.platform.LocalContext.current
-                    TextButton(onClick = {
-                        try {
-                            ctx.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(loginUrl))
-                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        } catch (e: Exception) {
-                            AppLog.e("AggApp", "open verify page in external browser failed", e)
-                        }
-                    }) { Text("系统浏览器打开") }
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    CdsButton(
+                        text = "系统浏览器打开",
+                        onClick = {
+                            try {
+                                ctx.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(loginUrl))
+                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            } catch (e: Exception) {
+                                AppLog.e("AggApp", "open verify page in external browser failed", e)
+                            }
+                        },
+                        size = CdsButtonSize.SM,
+                        variant = CdsButtonVariant.Ghost,
+                    )
+                    CdsButton(
+                        text = "关闭",
+                        onClick = onDismiss,
+                        size = CdsButtonSize.SM,
+                        variant = CdsButtonVariant.Ghost,
+                    )
                 }
             }
             // 题干外置（tip 为 null 的验证场景）：固定前缀小字 + 题目主体大字（截到「（单选/多选）」为止，选项列表不重复显示）
@@ -223,31 +257,36 @@ fun WebViewLoginDialog(
                 val question = Regex("请选择您.*?[（(][单多]选[）)]").find(body)?.value ?: body
                 Text(
                     "为了您的资金安全，请进行安全验证",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = CdsType.bodySm,
+                    color = CdsText.secondary,
                 )
                 Text(
                     question,
-                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = CdsType.title,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CdsText.primary,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             // 外置确认：多选/九宫格题型页面确认按钮可能不渲染，JS 直接触发 .btn-submit click
-            androidx.compose.material3.OutlinedButton(
+            CdsButton(
+                text = "选好了但页面没有确认按钮？点此外置确认",
                 onClick = {
                     wv?.evaluateJavascript(EXTERNAL_CONFIRM_JS) { result ->
                         AppLog.d("AggApp", "pdd external confirm: $result")
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("选好了但页面没有确认按钮？点此外置确认") }
+                variant = CdsButtonVariant.Outline,
+                modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.sm),
+            )
             // 手动收尾：验证在页面（或系统浏览器）里过完后，服务端已把该 vat 标记通过，
             // 但 WebView 未必收到收尾 Set-Cookie；由 App 端按同参补发 auth/ticket 落库
             if (actionLabel != null && onAction != null) {
-                androidx.compose.material3.Button(
+                CdsButton(
+                    text = actionLabel,
                     onClick = onAction,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(actionLabel) }
+                    modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.sm),
+                )
             }
         }
         AndroidView(

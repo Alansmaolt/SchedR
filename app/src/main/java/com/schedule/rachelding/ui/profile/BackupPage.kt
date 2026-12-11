@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +34,8 @@ import com.schedule.rachelding.data.backup.BackupManager
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -250,7 +251,7 @@ internal fun BackupPage() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pending = null }) { Text("取消") }
+                CdsDialogButton(text = "取消", onClick = { pending = null })
             },
         )
     }
@@ -269,18 +270,22 @@ internal fun BackupPage() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val f = entry.file
-                    pendingDelete = null
-                    scope.launch {
-                        withContext(Dispatchers.IO) { manager.delete(f) }
-                        hint = "已删除"
-                        reload()
-                    }
-                }) { Text("删除") }
+                CdsDialogButton(
+                    text = "删除",
+                    variant = CdsButtonVariant.Danger,
+                    onClick = {
+                        val f = entry.file
+                        pendingDelete = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) { manager.delete(f) }
+                            hint = "已删除"
+                            reload()
+                        }
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                CdsDialogButton(text = "取消", onClick = { pendingDelete = null })
             },
         )
     }
@@ -299,21 +304,25 @@ internal fun BackupPage() {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    needRestart = false
-                    scope.launch {
-                        runCatching {
-                            ctx.startActivity(
-                                ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-                            )
+                CdsDialogButton(
+                    text = "立即重启",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = {
+                        needRestart = false
+                        scope.launch {
+                            runCatching {
+                                ctx.startActivity(
+                                    ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                                )
+                            }
+                            delay(400)
+                            android.os.Process.killProcess(android.os.Process.myPid())
                         }
-                        delay(400)
-                        android.os.Process.killProcess(android.os.Process.myPid())
-                    }
-                }) { Text("立即重启") }
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { needRestart = false }) { Text("稍后") }
+                CdsDialogButton(text = "稍后", onClick = { needRestart = false })
             },
         )
     }

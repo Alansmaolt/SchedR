@@ -1,7 +1,5 @@
 package com.schedule.rachelding.ui.common
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
@@ -9,9 +7,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.ViewCompat
 import com.schedule.rachelding.ui.theme.IsDark
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
 
 /**
  * 让弹层的状态栏 / 导航栏图标跟随深色模式。
@@ -45,16 +47,10 @@ fun SyncSystemBarIcons() {
 }
 
 /**
- * 与 Material3 `AlertDialog` 参数一致的包装，额外做一件：同步系统栏图标。
+ * 与 Material3 `AlertDialog` 参数一致的包装，默认值走 CDS 令牌。
  *
- * ★ 为什么要包一层而不是让调用方自己插
- *
- *   `AlertDialog` 没有尾随 content lambda，调用方拿不到「Dialog 内部」这个位置，
- *   而 [SyncSystemBarIcons] 必须在弹层自己的组合里跑才能拿到那个 Window。
- *   所以把 title / text 包一层，在里面调用。
- *
- * ★ 没有 title 也没有 text 时同步不到 —— 那种 AlertDialog 只剩按钮，
- *   状态栏底下基本是遮罩，影响可以忽略。
+ * ★ 默认值不能写 `AlertDialogDefaults.*`：那会把 Material 的底色与圆角透传给
+ *   [CdsDialog]，把它换好的 CDS 材质整个覆盖掉（这是之前弹窗看起来不统一的原因）。
  */
 @Composable
 fun AppAlertDialog(
@@ -65,34 +61,23 @@ fun AppAlertDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
-    shape: Shape = AlertDialogDefaults.shape,
-    containerColor: Color = AlertDialogDefaults.containerColor,
-    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
-    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
-    textContentColor: Color = AlertDialogDefaults.textContentColor,
-    tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
+    shape: Shape = CdsRadius.shapeComposer,
+    containerColor: Color = CdsSurface.s2,
+    iconContentColor: Color = CdsText.secondary,
+    titleContentColor: Color = CdsText.primary,
+    textContentColor: Color = CdsText.secondary,
+    tonalElevation: Dp = 0.dp,
     properties: DialogProperties = DialogProperties(),
+    dismissEnabled: Boolean = true,
 ) {
-    val wrappedTitle: (@Composable () -> Unit)? = title?.let { inner ->
-        {
-            SyncSystemBarIcons()
-            inner()
-        }
-    }
-    val wrappedText: (@Composable () -> Unit)? = text?.let { inner ->
-        {
-            if (title == null) SyncSystemBarIcons()
-            inner()
-        }
-    }
     CdsDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
         modifier = modifier,
         dismissButton = dismissButton,
         icon = icon,
-        title = wrappedTitle,
-        text = wrappedText,
+        title = title,
+        text = text,
         shape = shape,
         containerColor = containerColor,
         iconContentColor = iconContentColor,
@@ -100,5 +85,6 @@ fun AppAlertDialog(
         textContentColor = textContentColor,
         tonalElevation = tonalElevation,
         properties = properties,
+        dismissEnabled = dismissEnabled,
     )
 }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -56,6 +57,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.xuexitong.DayPlan
@@ -64,6 +66,8 @@ import com.schedule.rachelding.data.xuexitong.SeatSlot
 import com.schedule.rachelding.data.xuexitong.SeatRepository
 import com.schedule.rachelding.data.xuexitong.SeatRoom
 import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import com.schedule.rachelding.ui.common.rememberEmilEnter
@@ -573,6 +577,17 @@ fun SeatScreen(onBack: () -> Unit) {
             room == null -> {
                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                 val lazyState = rememberLazyListState()
+                // 列表一滚起来就把「当前预约」压成一条细栏，免得它一直占着半屏。
+                // 细栏上点一下能临时展开，滚回顶部自动恢复成整张卡片。
+                var cardExpanded by remember { mutableStateOf(false) }
+                val listScrolled by remember {
+                    derivedStateOf {
+                        lazyState.firstVisibleItemIndex > 0 ||
+                            lazyState.firstVisibleItemScrollOffset > 16
+                    }
+                }
+                LaunchedEffect(listScrolled) { if (!listScrolled) cardExpanded = false }
+                val cardCollapsed = listScrolled && !cardExpanded
                 // ── 以下逐行照抄官方 demo，不要改结构 ──
                 // list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
                 val reorder = rememberReorderableLazyListState(lazyState) { from, to ->
@@ -585,6 +600,8 @@ fun SeatScreen(onBack: () -> Unit) {
                     CurrentReserveCard(
                         r = cur,
                         busy = mineBusy || signBusy,
+                        collapsed = cardCollapsed,
+                        onToggleCollapsed = { cardExpanded = !cardExpanded },
                         onAction = { act ->
                             if (act == "scan" || act == "scanback") {
                                 if (cur != null) startScan(cur, if (act == "scan") 1 else 2)
@@ -716,26 +733,14 @@ fun SeatScreen(onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                Text(
-                    "确认提交",
-                    fontSize = CdsType.body,
-                    color = BrandGreen,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .seatTap { confirmOpen = false; doSubmit() }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                CdsDialogButton(
+                    text = "确认提交",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = { confirmOpen = false; doSubmit() },
                 )
             },
             dismissButton = {
-                Text(
-                    "取消",
-                    fontSize = CdsType.body,
-                    color = InkGray,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .seatTap { confirmOpen = false }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                )
+                CdsDialogButton(text = "取消", onClick = { confirmOpen = false })
             },
         )
     }
@@ -1081,6 +1086,8 @@ private fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun CurrentReserveCard(
     r: SeatRepository.MyReserve?,
     busy: Boolean,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
     onAction: (String) -> Unit,
 ) {
     // 空态也常显：卡片位置稳定，不玩"消失/出现"
@@ -1145,6 +1152,18 @@ private fun CurrentReserveCard(
     // ≤10 分钟转危色，过期直接写「已结束」
     val remainColor =
         if (r.endMs > 0L && leftMs in 1L..(10L * 60L * 1000L)) CdsRole.danger else Color.White
+
+    // 列表滚起来之后只留一条细栏，别让整张卡片一直占着半屏
+    if (collapsed) {
+        CollapsedReserveBar(
+            r = r,
+            busy = busy,
+            remainText = if (inUse && r.endMs > 0L && !ended) formatRemain(leftMs) else null,
+            onToggle = onToggleCollapsed,
+            onAction = onAction,
+        )
+        return
+    }
 
     // emil：卡片同样 0.96 → 1 / 200ms EaseOut 入场
     val enter = rememberEmilEnter(0, key = r.id)
@@ -1234,6 +1253,63 @@ private fun CurrentReserveCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * 列表滚起来之后的「当前预约」细栏。
+ *
+ * 只留三件事：座位号、房间/剩余时间、最要紧的那个操作（签到 / 扫回 / 暂离）。
+ * 整条可点，点了就展开成完整卡片；滚回列表顶部时会自动恢复。
+ */
+@Composable
+private fun CollapsedReserveBar(
+    r: SeatRepository.MyReserve,
+    busy: Boolean,
+    remainText: String?,
+    onToggle: () -> Unit,
+    onAction: (String) -> Unit,
+) {
+    val primary = when (r.status) {
+        0, 9 -> "扫码签到" to "scan"
+        3, 5 -> "扫回座位" to "scanback"
+        1 -> "暂离" to "leave"
+        else -> null
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CdsRadius.xxl))
+            .background(BrandGreen)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onToggle() }
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${r.seatNum} 号座位",
+                fontSize = CdsType.title,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+            )
+            Text(
+                remainText?.let { "${r.room} · 剩余 $it" } ?: "${r.room} · ${r.statusText}",
+                fontSize = CdsType.caption,
+                color = Color.White.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (primary != null) {
+            Spacer(Modifier.width(CdsSpace.sm))
+            CardAction(primary.first, busy) { onAction(primary.second) }
+        }
+        Spacer(Modifier.width(CdsSpace.xs))
+        Text("▾", fontSize = CdsType.title, color = Color.White.copy(alpha = 0.8f))
     }
 }
 

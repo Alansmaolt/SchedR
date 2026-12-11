@@ -63,6 +63,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 
 /**
  * 闹钟列表弹窗。
@@ -95,13 +97,6 @@ fun AlarmListDialog(
     onRemoveManual: (LocalDateTime) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enter.animateTo(
-            1f,
-            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        )
-    }
     val gate = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         gate.animateTo(
@@ -127,28 +122,9 @@ fun AlarmListDialog(
     val dayFmt = remember { DateTimeFormatter.ofPattern("M月d日") }
     val weekNames = remember { listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日") }
 
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
-    ) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg)
-                .graphicsLayer {
-                    val s = 0.96f + 0.04f * enter.value
-                    scaleX = s
-                    scaleY = s
-                    alpha = enter.value.coerceIn(0f, 1f)
-                    translationY = (1f - enter.value) * 12.dp.toPx()
-                }
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(CdsSpace.lg),
-        ) {
-            // ── 标题
+        title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
@@ -163,7 +139,7 @@ fun AlarmListDialog(
                     )
                 }
                 Spacer(Modifier.width(CdsSpace.sm))
-                Column(Modifier.weight(1f)) {
+                Column {
                     Text(
                         "未来 7 天的闹钟",
                         fontSize = CdsType.title,
@@ -176,36 +152,13 @@ fun AlarmListDialog(
                         color = InkGray,
                     )
                 }
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                        ) {
-                            haptic(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                            onDismiss()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        CdsIcons.Close, "关闭",
-                        tint = InkMid, modifier = Modifier.size(17.dp),
-                    )
-                }
             }
+        },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+                Spacer(Modifier.height(CdsSpace.xs))
 
-            Spacer(Modifier.height(CdsSpace.md))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-            Spacer(Modifier.height(CdsSpace.xs))
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
                 rows.forEachIndexed { index, up ->
                     val stagger = index * 0.07f
                     val local = ((gate.value - stagger) / (1f - stagger).coerceAtLeast(0.01f))
@@ -258,51 +211,52 @@ fun AlarmListDialog(
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(CdsSpace.sm))
+                Spacer(Modifier.height(CdsSpace.sm))
 
-            if (!adding) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(CdsRadius.xs))
-                        .background(BrandGreenSoft)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                        ) {
-                            haptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
-                            adding = true
-                        }
-                        .padding(vertical = CdsSpace.sm),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        CdsIcons.Add, null,
-                        tint = BrandGreen, modifier = Modifier.size(15.dp),
-                    )
-                    Spacer(Modifier.width(CdsSpace.xs))
-                    Text(
-                        "加一条闹钟",
-                        fontSize = CdsType.bodySm,
-                        fontWeight = FontWeight.Medium,
-                        color = BrandGreen,
+                if (!adding) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(CdsRadius.xs))
+                            .background(BrandGreenSoft)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() },
+                            ) {
+                                haptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                adding = true
+                            }
+                            .padding(vertical = CdsSpace.sm),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            CdsIcons.Add, null,
+                            tint = BrandGreen, modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(CdsSpace.xs))
+                        Text(
+                            "加一条闹钟",
+                            fontSize = CdsType.bodySm,
+                            fontWeight = FontWeight.Medium,
+                            color = BrandGreen,
+                        )
+                    }
+                } else {
+                    AddPanel(
+                        onCancel = { adding = false },
+                        onConfirm = { at ->
+                            haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                            onAddManual(at)
+                            adding = false
+                        },
                     )
                 }
-            } else {
-                AddPanel(
-                    onCancel = { adding = false },
-                    onConfirm = { at ->
-                        haptic(android.view.HapticFeedbackConstants.CONFIRM)
-                        onAddManual(at)
-                        adding = false
-                    },
-                )
             }
-        }
-    }
+        },
+        confirmButton = { CdsDialogButton("关闭", onClick = onDismiss) },
+    )
 }
 
 /** 一行自动闹钟。删掉之后显示「已删除 + 还原」。 */

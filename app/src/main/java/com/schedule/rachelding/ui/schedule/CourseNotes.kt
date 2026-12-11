@@ -33,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -88,6 +87,8 @@ import java.time.ZoneId
 import java.util.UUID
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 课程图标：用课程名首字 + 课程自身的马卡龙底色。
@@ -665,16 +666,19 @@ private fun RemindPickerDialog(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val day = LocalDate.ofEpochDay((dateState.selectedDateMillis ?: initial) / 86_400_000L)
-                    val at = day.atTime(timeState.hour, timeState.minute).atZone(zone).toInstant().toEpochMilli()
-                    onConfirm(at)
-                }) { Text("确定") }
+                CdsDialogButton(
+                    text = "确定",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = {
+                        val day = LocalDate.ofEpochDay((dateState.selectedDateMillis ?: initial) / 86_400_000L)
+                        val at = day.atTime(timeState.hour, timeState.minute).atZone(zone).toInstant().toEpochMilli()
+                        onConfirm(at)
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { step = 0 }) { Text("上一步") }
+                CdsDialogButton(text = "上一步", onClick = { step = 0 })
             },
-            containerColor = SheetColor,
         )
     }
 }

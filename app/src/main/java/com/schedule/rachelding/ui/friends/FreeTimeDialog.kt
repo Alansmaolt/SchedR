@@ -1,7 +1,6 @@
 package com.schedule.rachelding.ui.friends
 
 import androidx.compose.foundation.background
-import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -23,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,19 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.schedule.rachelding.data.local.Friend
 import com.schedule.rachelding.data.model.CourseBlock
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.theme.BrandGreenSoft
-import com.schedule.rachelding.ui.theme.CardWhite
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
@@ -133,110 +129,95 @@ fun FreeTimeDialog(
     )
     val currentWeek = pagerState.currentPage + 1
 
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        // 弹窗总高必须能在竖屏里放下：节次多的学校（12—14 节）会把表格顶出屏幕，
-        // 之前第 11 节只能露出半截。这里给整体加上限 + 纵向滚动，
-        // 表格本身仍是固定高度，左右滑不受影响。
-        val screenHeightDp = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-        Column(
-            Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = (screenHeightDp * 0.86f).dp)
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.lg),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("共同空闲", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
-                    Text(
-                        "第 $currentWeek 周 · 左右滑动换周 · 绿格是所有人都没课的时间",
-                        fontSize = CdsType.caption,
-                        color = InkGray,
-                    )
-                }
-                TextButton(onClick = onDismiss) { Text("关闭", fontSize = CdsType.body, color = InkMid) }
-            }
+        title = { Text("共同空闲") },
+        text = {
+            Column {
+                Text(
+                    "第 $currentWeek 周 · 左右滑动换周 · 绿格是所有人都没课的时间",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
 
-            Spacer(Modifier.height(CdsSpace.xs))
+                Spacer(Modifier.height(CdsSpace.xs))
 
-            // ── 选人
-            Column(
-                Modifier
-                    .heightIn(max = 132.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(CdsSpace.xs),
-            ) {
-                friends.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
-                        row.forEach { f ->
-                            val on = f.id in friendIds
-                            val disabled = !on && 1 + friendIds.size >= MAX_PEOPLE
-                            PersonChip(
-                                label = nameOf(f),
-                                selected = on,
-                                enabled = !disabled,
-                                hint = if (!f.hasSchedule()) "未抓课表" else "",
-                                onTap = {
-                                    friendIds = if (on) friendIds - f.id else friendIds + f.id
-                                },
-                            )
+                // ── 选人
+                Column(
+                    Modifier
+                        .heightIn(max = 132.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(CdsSpace.xs),
+                ) {
+                    friends.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                            row.forEach { f ->
+                                val on = f.id in friendIds
+                                val disabled = !on && 1 + friendIds.size >= MAX_PEOPLE
+                                PersonChip(
+                                    label = nameOf(f),
+                                    selected = on,
+                                    enabled = !disabled,
+                                    hint = if (!f.hasSchedule()) "未抓课表" else "",
+                                    onTap = {
+                                        friendIds = if (on) friendIds - f.id else friendIds + f.id
+                                    },
+                                )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    if (friends.isEmpty()) {
+                        Text("先添加好友并抓一份对方的课表", fontSize = CdsType.caption, color = InkGray)
                     }
                 }
-                if (friends.isEmpty()) {
-                    Text("先添加好友并抓一份对方的课表", fontSize = CdsType.caption, color = InkGray)
+
+                Spacer(Modifier.height(CdsSpace.md))
+
+                // ── 周标题（列固定，不随页滑动）
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.width(CdsSpace.xl))
+                    listOf("一", "二", "三", "四", "五", "六", "日").forEach { d ->
+                        Text(
+                            d,
+                            fontSize = CdsType.caption,
+                            color = InkGray,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-            }
+                Spacer(Modifier.height(CdsSpace.xs))
 
-            Spacer(Modifier.height(CdsSpace.md))
-
-            // ── 周标题（列固定，不随页滑动）
-            Row(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.width(CdsSpace.xl))
-                listOf("一", "二", "三", "四", "五", "六", "日").forEach { d ->
-                    Text(
-                        d,
-                        fontSize = CdsType.caption,
-                        color = InkGray,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().height(gridHeight),
+                ) { page ->
+                    FreeGrid(
+                        weekNumber = page + 1,
+                        groups = groups,
+                        rowCount = rowCount,
+                        adjustments = myAdjustments,
                     )
                 }
-            }
-            Spacer(Modifier.height(CdsSpace.xs))
 
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth().height(gridHeight),
-            ) { page ->
-                FreeGrid(
-                    weekNumber = page + 1,
-                    groups = groups,
-                    rowCount = rowCount,
-                    adjustments = myAdjustments,
+                Spacer(Modifier.height(CdsSpace.sm))
+                val freeCount = remember(currentWeek, groups, rowCount, myAdjustments) {
+                    countFree(currentWeek, groups, rowCount, myAdjustments)
+                }
+                Text(
+                    if (picked.isEmpty()) {
+                        "先勾几位好友，绿格会跟着算。"
+                    } else {
+                        "第 $currentWeek 周共 $freeCount 个共同空闲节次（${picked.size + 1} 人）"
+                    },
+                    fontSize = CdsType.caption,
+                    color = InkMid,
                 )
             }
-
-            Spacer(Modifier.height(CdsSpace.sm))
-            val freeCount = remember(currentWeek, groups, rowCount, myAdjustments) {
-                countFree(currentWeek, groups, rowCount, myAdjustments)
-            }
-            Text(
-                if (picked.isEmpty()) {
-                    "先勾几位好友，绿格会跟着算。"
-                } else {
-                    "第 $currentWeek 周共 $freeCount 个共同空闲节次（${picked.size + 1} 人）"
-                },
-                fontSize = CdsType.caption,
-                color = InkMid,
-            )
-        }
-    }
+        },
+        confirmButton = { CdsDialogButton("关闭", onClick = onDismiss) },
+    )
 }
 
 /**

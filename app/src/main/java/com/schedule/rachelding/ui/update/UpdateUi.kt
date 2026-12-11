@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +38,8 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 发现新版本时的弹窗。
@@ -55,8 +56,6 @@ fun UpdateDialog(
 ) {
     AppAlertDialog(
         onDismissRequest = onLater,
-        containerColor = CardWhite,
-        shape = RoundedCornerShape(CdsRadius.composer),
         title = {
             Column {
                 Text("发现新版本 ${info.version}", color = InkDark, fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold)
@@ -80,19 +79,16 @@ fun UpdateDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDownload) {
-                Text(
-                    if (info.apkUrl != null) "去下载" else "查看发布页",
-                    color = BrandGreen,
-                    fontSize = CdsType.body,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            CdsDialogButton(
+                text = if (info.apkUrl != null) "去下载" else "查看发布页",
+                variant = CdsButtonVariant.Primary,
+                onClick = onDownload,
+            )
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
-                TextButton(onClick = onLater) { Text("以后再说", color = InkGray, fontSize = CdsType.body) }
-                TextButton(onClick = onSkipVersion) { Text("不再提示", color = InkGray, fontSize = CdsType.body) }
+                CdsDialogButton(text = "以后再说", onClick = onLater)
+                CdsDialogButton(text = "不再提示", onClick = onSkipVersion)
             }
         },
     )

@@ -23,14 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,11 +40,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.schedule.rachelding.ui.common.CdsSheetHandle
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsField
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -92,21 +103,43 @@ fun PddQrLoginDialog(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = CdsSurface.s2,
+        shape = RoundedCornerShape(topStart = CdsRadius.xxl, topEnd = CdsRadius.xxl),
+        dragHandle = { CdsSheetHandle() },
+    ) {
+        SyncSystemBarIcons()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg).padding(bottom = CdsSpace.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("拼多多 · 扫码登录", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onDismiss) { Text("关闭") }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "拼多多 · 扫码登录",
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CdsText.primary,
+                )
+                CdsButton(
+                    text = "关闭",
+                    onClick = onDismiss,
+                    size = CdsButtonSize.SM,
+                    variant = CdsButtonVariant.Ghost,
+                )
             }
             Text(
                 state.pddQrHint ?: "",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = CdsType.bodySm,
+                color = CdsText.secondary,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(CdsSpace.md))
             // 进入二次验证（短信/答题）后不再显示登录二维码，聚焦验证操作
             if (!state.pddSmsVerifySent && state.pddQuiz == null) {
                 qrBitmap?.let { bmp ->
@@ -116,8 +149,9 @@ fun PddQrLoginDialog(
                         modifier = Modifier.size(240.dp).background(androidx.compose.ui.graphics.Color.White),
                         contentScale = ContentScale.Fit,
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
+                    Spacer(Modifier.height(CdsSpace.md))
+                    CdsButton(
+                        text = "保存到相册",
                         onClick = {
                             scope.launch {
                                 val ok = saveQrToGallery(context, bmp)
@@ -129,29 +163,29 @@ fun PddQrLoginDialog(
                                 ).show()
                             }
                         },
-                    ) { Text("保存到相册") }
+                    )
                 } ?: run {
-                    Text("正在生成二维码…", style = MaterialTheme.typography.bodyMedium)
+                    Text("正在生成二维码…", fontSize = CdsType.body, color = CdsText.secondary)
                 }
             }
 
             // 二次验证为短信码：原生输码（协议直调，不展示官方页面）
             if (state.pddSmsVerifySent) {
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
+                Spacer(Modifier.height(CdsSpace.lg))
+                CdsField(
                     value = smsCode,
                     onValueChange = { smsCode = it.take(6) },
-                    label = { Text("短信验证码") },
+                    placeholder = "短信验证码",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
-                Spacer(Modifier.height(8.dp))
-                Button(
+                Spacer(Modifier.height(CdsSpace.sm))
+                CdsButton(
+                    text = "验证并登录",
                     onClick = { onVerifySms(smsCode) },
                     enabled = smsCode.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("验证并登录") }
+                )
             }
 
             // type=101 知识验证：原生选择题（challenge_captcha/challenge_verify，2026-10-21 实测协议）
@@ -159,16 +193,18 @@ fun PddQrLoginDialog(
                 val multi = q.correctAnswerCnt > 1
                 var single by remember(q.questionId) { mutableStateOf<String?>(null) }
                 var multiSet by remember(q.questionId) { mutableStateOf(setOf<String>()) }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(CdsSpace.lg))
                 Text(
                     q.desc.ifBlank { "请选择正确答案" } + if (multi) "（需选 ${q.correctAnswerCnt} 项）" else "（单选）",
-                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = CdsType.title,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CdsText.primary,
                 )
                 if (state.pddQuizMsg != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(state.pddQuizMsg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(state.pddQuizMsg, color = CdsRole.danger, fontSize = CdsType.bodySm)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(CdsSpace.sm))
                 val selected: List<String> = if (multi) multiSet.toList() else listOfNotNull(single)
                 val canSubmit = selected.isNotEmpty() && (!multi || selected.size == q.correctAnswerCnt) && !state.busy
                 val allImages = q.options.values.all { it.startsWith("http") }
@@ -177,7 +213,7 @@ fun PddQrLoginDialog(
                     val cols = 3
                     val rows = q.options.entries.chunked(cols)
                     for (row in rows) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
                             for (entry in row) {
                                 val key = entry.key
                                 val url = entry.value
@@ -185,12 +221,11 @@ fun PddQrLoginDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(RoundedCornerShape(CdsRadius.lg))
                                         .border(
-                                            width = if (checked) 2.dp else 1.dp,
-                                            color = if (checked) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.outlineVariant,
-                                            shape = RoundedCornerShape(8.dp),
+                                            width = if (checked) 2.dp else 0.5.dp,
+                                            color = if (checked) CdsBrand.fill else CdsBorder.normal,
+                                            shape = RoundedCornerShape(CdsRadius.lg),
                                         )
                                         .clickable {
                                             if (multi) {
@@ -209,12 +244,12 @@ fun PddQrLoginDialog(
                                         Box(
                                             Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(4.dp)
+                                                .padding(CdsSpace.xs)
                                                 .size(20.dp)
-                                                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                                .background(CdsBrand.fill, CircleShape),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Text("✓", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
+                                            Text("✓", color = CdsBrand.onFill, fontSize = CdsType.caption)
                                         }
                                     }
                                 }
@@ -222,7 +257,7 @@ fun PddQrLoginDialog(
                             // 补齐空位保持网格对齐
                             repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(CdsSpace.xs))
                     }
                 } else {
                     for ((key, text) in q.options) {
@@ -231,21 +266,21 @@ fun PddQrLoginDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(CdsRadius.lg))
                                 .clickable {
                                     if (multi) {
                                         multiSet = if (key in multiSet) multiSet - key
                                         else if (multiSet.size < q.correctAnswerCnt) multiSet + key else multiSet
                                     } else single = key
                                 }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .padding(vertical = CdsSpace.sm, horizontal = CdsSpace.xs),
                         ) {
                             if (multi) {
                                 androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = null)
                             } else {
                                 RadioButton(selected = checked, onClick = null)
                             }
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(CdsSpace.sm))
                             if (text.startsWith("http")) {
                                 coil.compose.AsyncImage(
                                     model = text,
@@ -254,17 +289,19 @@ fun PddQrLoginDialog(
                                     contentScale = ContentScale.Fit,
                                 )
                             } else {
-                                Text(text, style = MaterialTheme.typography.bodyLarge)
+                                Text(text, fontSize = CdsType.body, color = CdsText.primary)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Button(
+                Spacer(Modifier.height(CdsSpace.sm))
+                CdsButton(
+                    text = if (state.busy) "提交中…" else if (multi) "提交答案（${selected.size}/${q.correctAnswerCnt}）" else "提交答案",
                     onClick = { onAnswerQuiz(selected) },
                     enabled = canSubmit,
+                    loading = state.busy,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (state.busy) "提交中…" else if (multi) "提交答案（${selected.size}/${q.correctAnswerCnt}）" else "提交答案") }
+                )
             }
         }
     }

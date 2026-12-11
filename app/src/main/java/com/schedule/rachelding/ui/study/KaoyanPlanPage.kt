@@ -59,6 +59,9 @@ import com.schedule.rachelding.ui.theme.InkMid
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 考研备考规划。
@@ -380,18 +383,10 @@ private fun SimpleInputDialog(
     onConfirm: (String) -> Unit,
 ) {
     var text by remember { mutableStateOf(initial) }
-    Dialog(onDismissRequest = onDismiss) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp),
-        ) {
-            Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.md))
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -406,28 +401,17 @@ private fun SimpleInputDialog(
                     fontSize = CdsType.body,
                 )
             }
-            Spacer(Modifier.height(CdsSpace.lg))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "取消", fontSize = CdsType.body, color = InkMid,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .clickable { onDismiss() }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                )
-                Spacer(Modifier.width(CdsSpace.sm))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(if (text.isNotBlank()) BrandGreen else BrandGreen.copy(alpha = 0.35f))
-                        .clickable(enabled = text.isNotBlank()) { onConfirm(text.trim()) }
-                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
-                ) {
-                    Text("确定", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "确定",
+                variant = CdsButtonVariant.Primary,
+                enabled = text.isNotBlank(),
+                onClick = { onConfirm(text.trim()) },
+            )
+        },
+    )
 }
 
 /** 目标院校 / 专业 / 分数 / 考试日 */
@@ -448,63 +432,41 @@ private fun TargetDialog(
         )
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp)
-                .heightIn(max = 620.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Text("备考目标", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.md))
-
-            FieldBox("目标院校", school) { school = it }
-            Spacer(Modifier.height(CdsSpace.sm))
-            FieldBox("报考专业", major) { major = it }
-            Spacer(Modifier.height(CdsSpace.sm))
-            FieldBox("目标分数", score) { v -> score = v.filter(Char::isDigit).take(3) }
-            Spacer(Modifier.height(CdsSpace.sm))
-            FieldBox("初试日期（YYYY-MM-DD）", dateText) { dateText = it }
-
-            Spacer(Modifier.height(CdsSpace.lg))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "取消", fontSize = CdsType.body, color = InkMid,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .clickable { onDismiss() }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                )
-                Spacer(Modifier.width(CdsSpace.sm))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(BrandGreen)
-                        .clickable {
-                            onConfirm(
-                                KaoyanTarget(
-                                    school = school.trim(),
-                                    major = major.trim(),
-                                    targetScore = score.toIntOrNull() ?: 0,
-                                    // 只接受能解析的日期，否则回落到默认
-                                    examDate = runCatching { LocalDate.parse(dateText.trim()) }
-                                        .getOrNull()?.toString()
-                                        ?: KaoyanPlan.defaultExamDate().toString(),
-                                )
-                            )
-                        }
-                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
-                ) {
-                    Text("保存", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
-                }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("备考目标") },
+        text = {
+            Column {
+                FieldBox("目标院校", school) { school = it }
+                Spacer(Modifier.height(CdsSpace.sm))
+                FieldBox("报考专业", major) { major = it }
+                Spacer(Modifier.height(CdsSpace.sm))
+                FieldBox("目标分数", score) { v -> score = v.filter(Char::isDigit).take(3) }
+                Spacer(Modifier.height(CdsSpace.sm))
+                FieldBox("初试日期（YYYY-MM-DD）", dateText) { dateText = it }
             }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "保存",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    onConfirm(
+                        KaoyanTarget(
+                            school = school.trim(),
+                            major = major.trim(),
+                            targetScore = score.toIntOrNull() ?: 0,
+                            // 只接受能解析的日期，否则回落到默认
+                            examDate = runCatching { LocalDate.parse(dateText.trim()) }
+                                .getOrNull()?.toString()
+                                ?: KaoyanPlan.defaultExamDate().toString(),
+                        )
+                    )
+                },
+            )
+        },
+    )
 }
 
 @Composable

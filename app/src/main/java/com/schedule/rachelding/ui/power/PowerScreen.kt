@@ -54,6 +54,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -573,21 +575,24 @@ fun PowerScreen(onBack: () -> Unit) {
             title = { Text("重新配置") },
             text = { Text("要重新配置哪一项？", fontSize = CdsType.body, color = InkMid) },
             confirmButton = {
-                androidx.compose.material3.TextButton(
+                CdsDialogButton(
+                    text = "照明电费",
+                    variant = CdsButtonVariant.Primary,
                     onClick = {
                         askRebind = false
                         step = Step.Login
-                    }
-                ) { Text("照明电费") }
+                    },
+                )
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(
+                CdsDialogButton(
+                    text = "空调电费",
                     onClick = {
                         askRebind = false
                         error = null
                         step = Step.AirCampus
-                    }
-                ) { Text("空调电费") }
+                    },
+                )
             },
         )
     }

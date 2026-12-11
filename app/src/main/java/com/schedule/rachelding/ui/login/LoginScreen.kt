@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -88,6 +87,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
 import kotlinx.coroutines.delay
@@ -356,84 +357,40 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
     //   · 每行错峰 30ms，克制；不是 70ms 那种弹幕感
     //   · 整行可点 + 按压缩放，反馈 120ms
     if (showSchoolPicker) {
-        Dialog(
+        AppAlertDialog(
             onDismissRequest = { showSchoolPicker = false },
-            properties = DialogProperties(
-                decorFitsSystemWindows = false,
-                usePlatformDefaultWidth = false,
-            ),
-        ) {
-            SyncSystemBarIcons()
+            title = { Text("选择学校") },
+            text = {
+                Column {
+                    Text(
+                        "选学校即选教务系统，地址会自动填好",
+                        fontSize = CdsType.caption,
+                        lineHeight = 16.sp,
+                        color = InkGray,
+                    )
+                    Spacer(Modifier.height(CdsSpace.sm))
 
-            val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-            LaunchedEffect(Unit) {
-                enter.animateTo(
-                    1f,
-                    tween(CdsMotion.durBase, easing = CdsMotion.EaseOut),
-                )
-            }
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 28.dp)
-                    .graphicsLayer {
-                        val p = enter.value
-                        alpha = p
-                        val s = 0.96f + 0.04f * p
-                        scaleX = s
-                        scaleY = s
-                        translationY = (1f - p) * 10.dp.toPx()
+                    SCHOOL_PRESETS.forEachIndexed { index, preset ->
+                        val picked = currentSchool?.baseUrl == preset.baseUrl
+                        SchoolOptionRow(
+                            name = preset.name,
+                            note = preset.note,
+                            selected = picked,
+                            index = index,
+                            onClick = {
+                                baseUrl = preset.baseUrl
+                                captcha = ""
+                                viewModel.setBaseUrl(preset.baseUrl)
+                                showSchoolPicker = false
+                            },
+                        )
                     }
-                    .clip(RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl))
-                    .background(CardWhite).cdsTopHighlight()
-                    .border(
-                        0.5.dp,
-                        com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl),
-                    )
-                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.lg),
-            ) {
-                Text(
-                    "选择学校",
-                    fontSize = CdsType.title,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkDark,
-                    modifier = Modifier.padding(start = CdsSpace.xs),
-                )
-                Text(
-                    "选学校即选教务系统，地址会自动填好",
-                    fontSize = CdsType.caption,
-                    lineHeight = 16.sp,
-                    color = InkGray,
-                    modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.hairline, bottom = CdsSpace.sm),
-                )
-
-                SCHOOL_PRESETS.forEachIndexed { index, preset ->
-                    val picked = currentSchool?.baseUrl == preset.baseUrl
-                    SchoolOptionRow(
-                        name = preset.name,
-                        note = preset.note,
-                        selected = picked,
-                        index = index,
-                        onClick = {
-                            baseUrl = preset.baseUrl
-                            captcha = ""
-                            viewModel.setBaseUrl(preset.baseUrl)
-                            showSchoolPicker = false
-                        },
-                    )
                 }
-
-                Spacer(Modifier.height(CdsSpace.xs))
-                TextButton(
-                    onClick = { showSchoolPicker = false },
-                    modifier = Modifier.align(Alignment.End),
-                ) {
-                    Text("取消", fontSize = CdsType.body, color = InkMid)
-                }
-            }
-        }
+            },
+            confirmButton = {
+                CdsDialogButton("取消", onClick = { showSchoolPicker = false })
+            },
+        )
     }
 
 }

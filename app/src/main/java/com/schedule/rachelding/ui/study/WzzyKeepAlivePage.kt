@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,8 +47,10 @@ import com.schedule.rachelding.data.WzzyScoreFingerprint
 import com.schedule.rachelding.data.local.WzzyKeepAliveState
 import com.schedule.rachelding.data.local.WzzyKeepAliveStore
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.theme.BrandGreen
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.CardWhite
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
@@ -361,13 +362,17 @@ private fun TimeDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val hh = (h.toIntOrNull() ?: 7).coerceIn(0, 23)
-                val mm = (m.toIntOrNull() ?: 0).coerceIn(0, 59)
-                onConfirm("%02d:%02d".format(hh, mm))
-            }) { Text("确定") }
+            CdsDialogButton(
+                text = "确定",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    val hh = (h.toIntOrNull() ?: 7).coerceIn(0, 23)
+                    val mm = (m.toIntOrNull() ?: 0).coerceIn(0, 59)
+                    onConfirm("%02d:%02d".format(hh, mm))
+                },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
 }
 

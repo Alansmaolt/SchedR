@@ -73,6 +73,7 @@ import com.schedule.rachelding.data.xuexitong.homework.HomeworkQuestion
 import com.schedule.rachelding.data.xuexitong.homework.QuestionKind
 import com.schedule.rachelding.data.xuexitong.homework.QuestionOption
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilEnter
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.rememberEmilEnter
@@ -469,7 +470,6 @@ fun HomeworkDetailScreen(
     if (confirmSubmit) {
         AppAlertDialog(
             onDismissRequest = { confirmSubmit = false },
-            containerColor = HwColor.card,
             icon = {
                 Icon(
                     imageVector = CdsIcons.CloudUpload,
@@ -499,9 +499,7 @@ fun HomeworkDetailScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { confirmSubmit = false }) {
-                    Text("再想想", color = HwColor.sub)
-                }
+                CdsDialogButton(text = "再想想", onClick = { confirmSubmit = false })
             },
         )
     }
@@ -509,7 +507,6 @@ fun HomeworkDetailScreen(
     confirmClearQuestion?.let { q ->
         AppAlertDialog(
             onDismissRequest = { confirmClearQuestion = null },
-            containerColor = HwColor.card,
             icon = {
                 Icon(
                     imageVector = CdsIcons.DeleteOutline,
@@ -541,9 +538,7 @@ fun HomeworkDetailScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearQuestion = null }) {
-                    Text("取消", color = HwColor.sub)
-                }
+                CdsDialogButton(text = "取消", onClick = { confirmClearQuestion = null })
             },
         )
     }

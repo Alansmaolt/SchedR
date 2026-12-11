@@ -7,12 +7,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -178,11 +177,12 @@ fun AppUpdateEffect() {
     }
 
     info?.let { u ->
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { if (progress == null) info = null },
+            dismissEnabled = progress == null,
             title = { Text("发现新版本 v${u.versionName}") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column {
                     if (progress != null) {
                         Text("正在下载更新…")
                         LinearProgressIndicator(
@@ -198,32 +198,36 @@ fun AppUpdateEffect() {
             },
             confirmButton = {
                 if (progress == null) {
-                    TextButton(onClick = {
-                        downloadError = false
-                        // 未授予「安装未知应用」权限时先引导去设置，回来后再点即可下载安装
-                        if (!AppUpdate.canInstall(context)) {
-                            AppUpdate.requestInstallPermission(context)
-                            return@TextButton
-                        }
-                        progress = 0f
-                        scope.launch {
-                            val apk = AppUpdate.downloadApk(context, u.apkUrl) { p ->
-                                progress = p
+                    CdsDialogButton(
+                        text = if (downloadError) "重试" else "立即更新",
+                        variant = CdsButtonVariant.Primary,
+                        onClick = {
+                            downloadError = false
+                            // 未授予「安装未知应用」权限时先引导去设置，回来后再点即可下载安装
+                            if (!AppUpdate.canInstall(context)) {
+                                AppUpdate.requestInstallPermission(context)
+                                return@CdsDialogButton
                             }
-                            progress = null
-                            if (apk != null) {
-                                info = null
-                                AppUpdate.installApk(context, apk)
-                            } else {
-                                downloadError = true
+                            progress = 0f
+                            scope.launch {
+                                val apk = AppUpdate.downloadApk(context, u.apkUrl) { p ->
+                                    progress = p
+                                }
+                                progress = null
+                                if (apk != null) {
+                                    info = null
+                                    AppUpdate.installApk(context, apk)
+                                } else {
+                                    downloadError = true
+                                }
                             }
-                        }
-                    }) { Text(if (downloadError) "重试" else "立即更新") }
+                        },
+                    )
                 }
             },
             dismissButton = {
                 if (progress == null) {
-                    TextButton(onClick = { info = null }) { Text("稍后再说") }
+                    CdsDialogButton("稍后再说", onClick = { info = null })
                 }
             },
         )

@@ -9,6 +9,13 @@ import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsField
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -878,72 +885,52 @@ private fun AddFriendDialog(
     var error by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
 
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            enter.animateTo(1f, tween(CdsMotion.durBase, easing = CdsMotion.EaseOut))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.xl)
-                .graphicsLayer {
-                    val p = enter.value
-                    alpha = p
-                    val s = 0.96f + 0.04f * p
-                    scaleX = s
-                    scaleY = s
+        dismissEnabled = !busy,
+        title = { Text("添加好友") },
+        text = {
+            Column {
+                Text(
+                    "用对方的教务账号登录一次，把他这学期的课表抓回来",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
+                Spacer(Modifier.height(CdsSpace.md))
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                    SCHOOL_PRESETS.forEach { p ->
+                        SegChip(p.short.ifBlank { p.name }, school == p) { school = p }
+                    }
                 }
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(CdsSpace.lg),
-        ) {
-            Text("添加好友", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "用对方的教务账号登录一次，把他这学期的课表抓回来",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
-            Spacer(Modifier.height(CdsSpace.md))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-                SCHOOL_PRESETS.forEach { p ->
-                    SegChip(p.short.ifBlank { p.name }, school == p) { school = p }
-                }
-            }
-            Spacer(Modifier.height(CdsSpace.sm))
-
-            FriendField(account, { account = it }, "学号")
-            Spacer(Modifier.height(CdsSpace.sm))
-            FriendField(password, { password = it }, "密码", password = true)
-            Spacer(Modifier.height(CdsSpace.sm))
-            FriendField(nickname, { nickname = it }, "昵称（可空，默认用学号）")
-            Spacer(Modifier.height(CdsSpace.sm))
-            FriendField(code, { code = it.uppercase() }, "对方好友码（可空）")
-
-            error?.let {
                 Spacer(Modifier.height(CdsSpace.sm))
-                Text(it, fontSize = CdsType.caption, color = MaterialTheme.colorScheme.error)
-            }
 
-            Spacer(Modifier.height(CdsSpace.md))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { if (!busy) onDismiss() }) {
-                    Text("取消", color = InkMid)
+                FriendField(account, { account = it }, "学号")
+                Spacer(Modifier.height(CdsSpace.sm))
+                FriendField(password, { password = it }, "密码", password = true)
+                Spacer(Modifier.height(CdsSpace.sm))
+                FriendField(nickname, { nickname = it }, "昵称（可空，默认用学号）")
+                Spacer(Modifier.height(CdsSpace.sm))
+                FriendField(code, { code = it.uppercase() }, "对方好友码（可空）")
+
+                error?.let {
+                    Spacer(Modifier.height(CdsSpace.sm))
+                    Text(it, fontSize = CdsType.caption, color = CdsRole.danger)
                 }
-                TextButton(
-                    enabled = !busy && account.isNotBlank() && password.isNotBlank(),
-                    onClick = {
-                        val s = school ?: return@TextButton
+            }
+        },
+        dismissButton = {
+            CdsDialogButton("取消", onClick = { if (!busy) onDismiss() }, enabled = !busy)
+        },
+        confirmButton = {
+            CdsDialogButton(
+                text = if (busy) "正在登录…" else "添加",
+                variant = CdsButtonVariant.Primary,
+                enabled = account.isNotBlank() && password.isNotBlank(),
+                loading = busy,
+                onClick = {
+                    val s = school
+                    if (s != null) {
                         busy = true
                         error = null
                         scope.launch {
@@ -958,16 +945,11 @@ private fun AddFriendDialog(
                                     error = it.message
                                 }
                         }
-                    },
-                ) {
-                    Text(
-                        if (busy) "正在登录…" else "添加",
-                        color = if (busy) InkGray else BrandGreen,
-                    )
-                }
-            }
-        }
-    }
+                    }
+                },
+            )
+        },
+    )
 }
 
 @Composable
@@ -977,17 +959,15 @@ private fun FriendField(
     label: String,
     password: Boolean = false,
 ) {
-    OutlinedTextField(
+    CdsField(
         value = value,
         onValueChange = onChange,
-        label = { Text(label, fontSize = CdsType.caption, color = InkMid) },
-        singleLine = true,
-        shape = RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xl),
-        visualTransformation = if (password) PasswordVisualTransformation()
-        else VisualTransformation.None,
+        placeholder = label,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
         ),
+        visualTransformation = if (password) PasswordVisualTransformation()
+        else VisualTransformation.None,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -1000,99 +980,63 @@ private fun AddMenuDialog(
     onShare: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            enter.animateTo(1f, tween(CdsMotion.durBase, easing = CdsMotion.EaseOut))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 40.dp)
-                .graphicsLayer {
-                    val p = enter.value
-                    alpha = p
-                    val s = 0.96f + 0.04f * p
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(vertical = CdsSpace.xs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            MenuAction("用对方教务账号添加", BrandGreen, onAccount)
-            MenuAction("导入好友分享的课表", BrandGreen, onImport)
-            MenuAction("分享我的课表", BrandGreen, onShare)
-            MenuAction("取消", InkGray, onDismiss)
-        }
-    }
+        text = {
+            Column {
+                MenuAction("用对方教务账号添加", BrandGreen, onAccount)
+                MenuAction("导入好友分享的课表", BrandGreen, onImport)
+                MenuAction("分享我的课表", BrandGreen, onShare)
+            }
+        },
+        confirmButton = { CdsDialogButton("取消", onClick = onDismiss) },
+    )
 }
 
 /** 分享：把导出的文本摊出来，附一键复制。 */
 @Composable
 private fun ShareTextDialog(text: String, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.xl)
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(CdsSpace.lg),
-        ) {
-            Text("分享我的课表", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "把下面这段发给好友，他粘贴到「导入好友分享的课表」就能看到你的课表。\n" +
-                    "里面不含账号密码，也不含登录态。",
-                fontSize = CdsType.caption,
-                lineHeight = 16.sp,
-                color = InkGray,
-            )
-            Spacer(Modifier.height(CdsSpace.sm))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 180.dp)
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(appBackground())
-                    .padding(CdsSpace.sm),
-            ) {
+        title = { Text("分享我的课表") },
+        text = {
+            Column {
                 Text(
-                    text,
+                    "把下面这段发给好友，他粘贴到「导入好友分享的课表」就能看到你的课表。\n" +
+                        "里面不含账号密码，也不含登录态。",
                     fontSize = CdsType.caption,
-                    lineHeight = 14.sp,
-                    color = InkMid,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    lineHeight = 16.sp,
+                    color = InkGray,
                 )
+                Spacer(Modifier.height(CdsSpace.sm))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 180.dp)
+                        .clip(RoundedCornerShape(CdsRadius.xl))
+                        .background(appBackground())
+                        .padding(CdsSpace.sm),
+                ) {
+                    Text(
+                        text,
+                        fontSize = CdsType.caption,
+                        lineHeight = 14.sp,
+                        color = InkMid,
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                    )
+                }
             }
-            Spacer(Modifier.height(CdsSpace.md))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(text))
-                }) { Text("复制", color = BrandGreen) }
-                TextButton(onClick = onDismiss) { Text("关闭", color = InkMid) }
-            }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("关闭", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "复制",
+                variant = CdsButtonVariant.Primary,
+                onClick = { clipboard.setText(AnnotatedString(text)) },
+            )
+        },
+    )
 }
 
 /** 导入：粘贴好友发来的文本。 */
@@ -1105,72 +1049,64 @@ private fun ImportFriendDialog(
     var error by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
 
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.xl)
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(CdsSpace.lg),
-        ) {
-            Text("导入好友的课表", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "粘贴好友发来的那段文本（以 SCHEDR1: 开头）",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
-            Spacer(Modifier.height(CdsSpace.sm))
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it; error = null },
-                placeholder = { Text("SCHEDR1:…", fontSize = CdsType.caption, color = InkGray) },
-                shape = RoundedCornerShape(CdsRadius.xl),
-                minLines = 3,
-                maxLines = 6,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(CdsSpace.xs))
-            TextButton(onClick = {
-                val clip = runCatching {
-                    clipboard.getText()?.text.orEmpty()
-                }.getOrDefault("")
-                if (clip.isNotBlank()) text = clip
-            }) { Text("从剪贴板粘贴", fontSize = CdsType.bodySm, color = BrandGreen) }
-
-            error?.let {
+        title = { Text("导入好友的课表") },
+        text = {
+            Column {
+                Text(
+                    "粘贴好友发来的那段文本（以 SCHEDR1: 开头）",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
+                Spacer(Modifier.height(CdsSpace.sm))
+                CdsField(
+                    value = text,
+                    onValueChange = { text = it; error = null },
+                    placeholder = "SCHEDR1:…",
+                    singleLine = false,
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(CdsSpace.xs))
-                Text(it, fontSize = CdsType.caption, color = MaterialTheme.colorScheme.error)
-            }
-
-            Spacer(Modifier.height(CdsSpace.md))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("取消", color = InkMid) }
-                TextButton(
-                    enabled = text.isNotBlank(),
+                CdsButton(
+                    text = "从剪贴板粘贴",
+                    size = CdsButtonSize.SM,
+                    variant = CdsButtonVariant.Ghost,
                     onClick = {
-                        val payload = FriendShare.decode(text)
-                        if (payload == null) {
-                            error = "这段文本读不出来，确认没有漏字符"
-                        } else if (payload.courses.isEmpty()) {
-                            error = "里面没有课程"
-                        } else {
-                            onImported(FriendShare.toFriend(payload))
-                        }
+                        val clip = runCatching {
+                            clipboard.getText()?.text.orEmpty()
+                        }.getOrDefault("")
+                        if (clip.isNotBlank()) text = clip
                     },
-                ) { Text("导入", color = BrandGreen) }
+                )
+
+                error?.let {
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(it, fontSize = CdsType.caption, color = CdsRole.danger)
+                }
             }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "导入",
+                variant = CdsButtonVariant.Primary,
+                enabled = text.isNotBlank(),
+                onClick = {
+                    val payload = FriendShare.decode(text)
+                    if (payload == null) {
+                        error = "这段文本读不出来，确认没有漏字符"
+                    } else if (payload.courses.isEmpty()) {
+                        error = "里面没有课程"
+                    } else {
+                        onImported(FriendShare.toFriend(payload))
+                    }
+                },
+            )
+        },
+    )
 }
 
 /** 长按好友弹的二级菜单：改昵称 / 删除。 */
@@ -1181,45 +1117,17 @@ private fun FriendMenuDialog(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            enter.animateTo(1f, tween(CdsMotion.durBase, easing = CdsMotion.EaseOut))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 40.dp)
-                .graphicsLayer {
-                    val p = enter.value
-                    alpha = p
-                    val s = 0.96f + 0.04f * p
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(vertical = CdsSpace.xs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                friend.nickname.ifBlank { friend.account },
-                fontSize = CdsType.bodySm,
-                color = InkGray,
-                modifier = Modifier.padding(vertical = CdsSpace.sm),
-            )
-            MenuAction("改昵称", BrandGreen, onRename)
-            MenuAction("删除好友", CdsPalette.sharedFriendMenuDialToneRed, onDelete)
-        }
-    }
+        title = { Text(friend.nickname.ifBlank { friend.account }) },
+        text = {
+            Column {
+                MenuAction("改昵称", BrandGreen, onRename)
+                MenuAction("删除好友", CdsPalette.sharedFriendMenuDialToneRed, onDelete)
+            }
+        },
+        confirmButton = { CdsDialogButton("取消", onClick = onDismiss) },
+    )
 }
 
 @Composable
@@ -1238,44 +1146,17 @@ private fun MenuAction(text: String, color: Color, onClick: () -> Unit) {
 @Composable
 private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(current) }
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            enter.animateTo(1f, tween(CdsMotion.durBase, easing = CdsMotion.EaseOut))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.xxl)
-                .graphicsLayer {
-                    val p = enter.value
-                    alpha = p
-                    val s = 0.96f + 0.04f * p
-                    scaleX = s
-                    scaleY = s
-                }
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(CdsSpace.lg),
-        ) {
-            Text("改昵称", fontSize = CdsType.title, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.sm))
-            FriendField(name, { name = it }, "昵称")
-            Spacer(Modifier.height(CdsSpace.md))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("取消", color = InkMid) }
-                TextButton(onClick = { onConfirm(name.trim()) }) {
-                    Text("保存", color = BrandGreen)
-                }
-            }
-        }
-    }
+        title = { Text("改昵称") },
+        text = { FriendField(name, { name = it }, "昵称") },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "保存",
+                variant = CdsButtonVariant.Primary,
+                onClick = { onConfirm(name.trim()) },
+            )
+        },
+    )
 }

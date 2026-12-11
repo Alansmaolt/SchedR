@@ -31,6 +31,8 @@ import com.schedule.rachelding.ui.theme.*
 import androidx.compose.foundation.layout.heightIn
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 private val TIME_REGEX = Regex("""^([01]?\d|2[0-3]):([0-5]\d)$""")
 
@@ -40,37 +42,26 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
     // ── 底栏排序与显示：全屏式弹窗，拖动手感与真实底栏同源 ──
     if (editor == "bottombar") {
         val cfg by model.bottomBar.collectAsStateWithLifecycle()
-        Dialog(
+        AppAlertDialog(
             onDismissRequest = dismiss,
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            SyncSystemBarIcons()
-            Column(
-                Modifier
-                    .fillMaxWidth(0.94f)
-                    .clip(RoundedCornerShape(CdsRadius.composer))
-                    // ★ 深色适配：原来写死白底，深色模式下弹窗仍是纯白，
-                    //   里面的 InkDark 文字（暗色下是浅色）就看不见了。
-                    .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s2)
-                    .padding(20.dp),
-            ) {
-                Text("底栏排序与显示", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text(
-                    "长按拖动调整顺序，把入口拖出底栏即可隐藏",
-                    fontSize = CdsType.bodySm, color = InkGray,
-                )
-                Spacer(Modifier.height(CdsSpace.lg))
-                BottomBarEditor(
-                    config = cfg,
-                    onChange = { model.updateBottomBar(it) },
-                )
-                Spacer(Modifier.height(CdsSpace.lg))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = dismiss) { Text("完成", color = BrandGreen) }
+            title = { Text("底栏排序与显示", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        "长按拖动调整顺序，把入口拖出底栏即可隐藏",
+                        fontSize = CdsType.bodySm, color = InkGray,
+                    )
+                    Spacer(Modifier.height(CdsSpace.lg))
+                    BottomBarEditor(
+                        config = cfg,
+                        onChange = { model.updateBottomBar(it) },
+                    )
                 }
-            }
-        }
+            },
+            confirmButton = {
+                CdsDialogButton(text = "完成", variant = CdsButtonVariant.Primary, onClick = dismiss)
+            },
+        )
         return
     }
 
@@ -101,14 +92,17 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val text = "%02d:%02d".format(picker.hour, picker.minute)
-                    if (isFirst) model.setAlarmFirstTime(text) else model.setAlarmSecondTime(text)
-                    dismiss()
-                }) { Text("保存") }
+                CdsDialogButton(
+                    text = "保存",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = {
+                        val text = "%02d:%02d".format(picker.hour, picker.minute)
+                        if (isFirst) model.setAlarmFirstTime(text) else model.setAlarmSecondTime(text)
+                        dismiss()
+                    },
+                )
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text("取消") } },
-            containerColor = CardWhite,
+            dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) },
         )
     }
     if (editor == "date") {
@@ -133,8 +127,8 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                 Text("留空时依次回落到教务姓名、学号。", fontSize = CdsType.bodySm, color = InkMid)
             }
         }, confirmButton = {
-            TextButton(onClick = { model.setNickname(value); dismiss() }) { Text("保存") }
-        }, dismissButton = { TextButton(onClick = dismiss) { Text("取消") } }, containerColor = CardWhite)
+            CdsDialogButton(text = "保存", variant = CdsButtonVariant.Primary, onClick = { model.setNickname(value); dismiss() })
+        }, dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) })
     }
     if (editor == "weather") {
         var city by rememberSaveable { mutableStateOf(settings.weatherCity) }
@@ -164,23 +158,27 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                 }
             }
         }, confirmButton = {
-            TextButton(onClick = {
-                val la = lat.toDoubleOrNull()
-                val lo = lon.toDoubleOrNull()
-                if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
-                    model.setWeatherPlace(la, lo, city)
-                    dismiss()
-                } else if (la == null && lo == null) {
-                    model.clearWeatherPlace()
-                    dismiss()
-                }
-            }) { Text("保存") }
+            CdsDialogButton(
+                text = "保存",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    val la = lat.toDoubleOrNull()
+                    val lo = lon.toDoubleOrNull()
+                    if (la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0) {
+                        model.setWeatherPlace(la, lo, city)
+                        dismiss()
+                    } else if (la == null && lo == null) {
+                        model.clearWeatherPlace()
+                        dismiss()
+                    }
+                },
+            )
         }, dismissButton = {
-            Row {
-                TextButton(onClick = { model.clearWeatherPlace(); dismiss() }) { Text("跟随定位") }
-                TextButton(onClick = dismiss) { Text("取消") }
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                CdsDialogButton(text = "跟随定位", onClick = { model.clearWeatherPlace(); dismiss() })
+                CdsDialogButton(text = "取消", onClick = dismiss)
             }
-        }, containerColor = CardWhite)
+        })
     }
     if (editor == "periods") PeriodEditorDialog(settings.periodTimes(), dismiss) { model.setPeriodTimes(it); dismiss() }
     if (editor == "weeks") {
@@ -189,8 +187,8 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         AppAlertDialog(onDismissRequest = dismiss, title = { Text("学期周数") }, text = {
             OutlinedTextField(value, { value = it; error = false }, singleLine = true, label = { Text("4–30 周") }, isError = error,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), supportingText = { if (error) Text("请输入 4–30 的整数") })
-        }, confirmButton = { TextButton(onClick = { val weeks = value.toIntOrNull(); if (weeks != null && weeks in 4..30) { model.setTermWeeks(weeks); dismiss() } else error = true }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("取消") } }, containerColor = CardWhite)
+        }, confirmButton = { CdsDialogButton(text = "保存", variant = CdsButtonVariant.Primary, onClick = { val weeks = value.toIntOrNull(); if (weeks != null && weeks in 4..30) { model.setTermWeeks(weeks); dismiss() } else error = true }) },
+            dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) })
     }
     if (editor == "theme") {
         AppAlertDialog(onDismissRequest = dismiss, title = { Text("外观") }, text = {
@@ -216,7 +214,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = dismiss) { Text("关闭") } }, containerColor = CardWhite)
+        }, confirmButton = { CdsDialogButton(text = "关闭", variant = CdsButtonVariant.Primary, onClick = dismiss) })
     }
     if (editor == "widget") {
         // 小组件外观：只有深浅三档（透明度功能已按需求移除）。
@@ -257,8 +255,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = dismiss) { Text("完成") } },
-            containerColor = CardWhite,
+            confirmButton = { CdsDialogButton(text = "完成", variant = CdsButtonVariant.Primary, onClick = dismiss) },
         )
     }
     if (editor == "updateUrl") {
@@ -286,13 +283,16 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    model.setUpdateManifestUrl(url.trim())
-                    dismiss()
-                }) { Text("保存") }
+                CdsDialogButton(
+                    text = "保存",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = {
+                        model.setUpdateManifestUrl(url.trim())
+                        dismiss()
+                    },
+                )
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text("取消") } },
-            containerColor = CardWhite,
+            dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) },
         )
     }
 
@@ -300,8 +300,8 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         var url by rememberSaveable { mutableStateOf(settings.baseUrl) }
         AppAlertDialog(onDismissRequest = dismiss, title = { Text("教务系统地址") }, text = {
             OutlinedTextField(url, { url = it }, singleLine = true, placeholder = { Text("https://jwxt.xxx.edu.cn") })
-        }, confirmButton = { TextButton(onClick = { model.setBaseUrl(url.trim().removeSuffix("/")); dismiss() }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = dismiss) { Text("取消") } }, containerColor = CardWhite)
+        }, confirmButton = { CdsDialogButton(text = "保存", variant = CdsButtonVariant.Primary, onClick = { model.setBaseUrl(url.trim().removeSuffix("/")); dismiss() }) },
+            dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) })
     }
 }
 
@@ -379,28 +379,30 @@ internal fun PeriodEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val parsed = mutableListOf<PeriodTime>()
-                for (i in starts.indices) {
-                    val sm = TIME_REGEX.matchEntire(starts[i].trim())
-                    val em = TIME_REGEX.matchEntire(ends[i].trim())
-                    if (sm == null || em == null) {
-                        error = "时间格式应为 HH:mm，如 08:00"
-                        return@TextButton
+            CdsDialogButton(
+                text = "保存",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    val parsed = mutableListOf<PeriodTime>()
+                    for (i in starts.indices) {
+                        val sm = TIME_REGEX.matchEntire(starts[i].trim())
+                        val em = TIME_REGEX.matchEntire(ends[i].trim())
+                        if (sm == null || em == null) {
+                            error = "时间格式应为 HH:mm，如 08:00"
+                            return@CdsDialogButton
+                        }
+                        parsed += PeriodTime(
+                            period = i + 1,
+                            startHour = sm.groupValues[1].toInt(),
+                            startMinute = sm.groupValues[2].toInt(),
+                            endHour = em.groupValues[1].toInt(),
+                            endMinute = em.groupValues[2].toInt(),
+                        )
                     }
-                    parsed += PeriodTime(
-                        period = i + 1,
-                        startHour = sm.groupValues[1].toInt(),
-                        startMinute = sm.groupValues[2].toInt(),
-                        endHour = em.groupValues[1].toInt(),
-                        endMinute = em.groupValues[2].toInt(),
-                    )
-                }
-                onSave(parsed)
-            }) { Text("保存", color = BrandGreen) }
+                    onSave(parsed)
+                },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-        containerColor = CardWhite,
-        shape = RoundedCornerShape(CdsRadius.composer),
+        dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
 }

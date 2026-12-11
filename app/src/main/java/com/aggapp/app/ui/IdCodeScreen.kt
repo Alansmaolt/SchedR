@@ -29,7 +29,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,8 +65,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aggapp.app.ui.theme.Brand
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilEnter
 import com.schedule.rachelding.ui.common.rememberEmilEnter
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.aggapp.core.model.Platform
 
 /** 从 Compose Context 找到宿主 Activity（全屏亮码改横屏/亮度用） */
@@ -514,7 +518,7 @@ private fun CainiaoActivateDialog(onDismiss: () -> Unit, onNeverShow: () -> Unit
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("需要激活菜鸟驿站") },
         text = {
@@ -524,23 +528,21 @@ private fun CainiaoActivateDialog(onDismiss: () -> Unit, onNeverShow: () -> Unit
                 for ((label, url) in links) {
                     Text(
                         label,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 15.sp,
+                        color = com.schedule.rachelding.ui.theme.cds.CdsBrand.fill,
+                        fontSize = CdsType.body,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable { open(url) }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = CdsSpace.xs),
                     )
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("我知道了") }
+            CdsDialogButton("我知道了", onClick = onDismiss, variant = CdsButtonVariant.Primary)
         },
         dismissButton = {
-            TextButton(onClick = onNeverShow) {
-                Text("不再展示", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            CdsDialogButton("不再展示", onClick = onNeverShow)
         },
     )
 }

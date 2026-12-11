@@ -19,7 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -47,6 +47,8 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.SheetColor
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 调课 / 停课弹窗。
@@ -146,7 +148,6 @@ fun CourseAdjustDialog(
 
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SheetColor,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("调课 / 停课", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
@@ -290,30 +291,24 @@ fun CourseAdjustDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                // 先校验表单：校验不过就停在这里，什么都不提交
-                val candidate = build() ?: return@TextButton
-                // ① 提交撤销（先删，避免同一周「删了又新建」顺序错乱）
-                removed.forEach(onRemove)
-                // ② 只有表单真的产生了新内容才写：
-                //    值本来就等于列表里那条时再写一次毫无意义，
-                //    而且会让「只撤销、不改课」的用户被莫名加回一条。
-                val unchanged = pendingExisting.any { it.sameContent(candidate) }
-                if (unchanged) onDismiss() else onSave(candidate)
-            }) {
-                Text(
-                    // 停课、调课都叫「确认」：这一屏统一是「提交本次改动」
-                    "确认",
-                    fontSize = CdsType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = InkDark,
-                )
-            }
+            CdsDialogButton(
+                text = "确认",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    // 先校验表单：校验不过就停在这里，什么都不提交
+                    val candidate = build() ?: return@CdsDialogButton
+                    // ① 提交撤销（先删，避免同一周「删了又新建」顺序错乱）
+                    removed.forEach(onRemove)
+                    // ② 只有表单真的产生了新内容才写：
+                    //    值本来就等于列表里那条时再写一次毫无意义，
+                    //    而且会让「只撤销、不改课」的用户被莫名加回一条。
+                    val unchanged = pendingExisting.any { it.sameContent(candidate) }
+                    if (unchanged) onDismiss() else onSave(candidate)
+                },
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消", fontSize = CdsType.body, color = InkMid)
-            }
+            CdsDialogButton(text = "取消", onClick = onDismiss)
         },
     )
 }

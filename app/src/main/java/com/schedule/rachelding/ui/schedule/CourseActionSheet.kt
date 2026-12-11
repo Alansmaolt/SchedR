@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -49,6 +48,8 @@ import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.paletteFor
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 长按课程弹出的二级菜单。
@@ -210,17 +211,17 @@ fun CourseActionSheet(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDelete()
-                }) {
-                    Text("删除", color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Bold)
-                }
+                CdsDialogButton(
+                    text = "删除",
+                    variant = CdsButtonVariant.Danger,
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("取消", color = InkMid)
-                }
+                CdsDialogButton(text = "取消", onClick = { confirmDelete = false })
             },
         )
     }

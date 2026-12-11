@@ -84,6 +84,8 @@ import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.glass.liquidPress
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.BrandGreenSoft
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
@@ -520,12 +522,14 @@ private fun StudyCredDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            CdsDialogButton(
+                text = "保存",
+                variant = CdsButtonVariant.Primary,
                 enabled = account.isNotBlank() && password.isNotBlank(),
                 onClick = { onSave(account.trim(), password) },
-            ) { Text("保存") }
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
 }
 
@@ -781,8 +785,8 @@ internal fun CardSectionTitle(icon: ImageVector, title: String, trailing: String
  * 与登录页同一份 SCHOOL_PRESETS：选哪所学校，教务地址就切成哪个，
  * 校名和英文名都从这份数据反查，所以三处永远一致。
  *
- * 动效按 Emil 口径：0.96→1 + 上浮 10dp + 淡入 200ms ease-out，
- * 每行错峰 30ms；关掉「减少动效」后全部瞬时落位。
+ * 容器动效交给 [AppAlertDialog]；这里只保留每行错峰 30ms 的进场，
+ * 关掉「减少动效」后全部瞬时落位。
  */
 @Composable
 private fun SchoolPickerDialog(
@@ -790,106 +794,70 @@ private fun SchoolPickerDialog(
     onPick: (SchoolPreset) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            decorFitsSystemWindows = false,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
-        SyncSystemBarIcons()
-        val enter = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-        LaunchedEffect(Unit) {
-            enter.animateTo(1f, tween(CdsMotion.durBase, easing = CdsMotion.EaseOut))
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp)
-                .graphicsLayer {
-                    val p = enter.value
-                    alpha = p
-                    val sc = 0.96f + 0.04f * p
-                    scaleX = sc
-                    scaleY = sc
-                }
-                .clip(RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl))
-                .background(CardWhite).cdsTopHighlight()
-                .border(
-                    0.5.dp,
-                    com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                    RoundedCornerShape(com.schedule.rachelding.ui.theme.cds.CdsRadius.xxl),
+        title = { Text("切换学校") },
+        text = {
+            Column {
+                Text(
+                    "校名、英文名和教务地址会一起变",
+                    fontSize = CdsType.caption,
+                    lineHeight = 16.sp,
+                    color = InkGray,
+                    modifier = Modifier.padding(bottom = CdsSpace.sm),
                 )
-                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.lg),
-        ) {
-            Text(
-                "切换学校",
-                fontSize = CdsType.title,
-                fontWeight = FontWeight.SemiBold,
-                color = InkDark,
-                modifier = Modifier.padding(start = CdsSpace.xs),
-            )
-            Text(
-                "校名、英文名和教务地址会一起变",
-                fontSize = CdsType.caption,
-                lineHeight = 16.sp,
-                color = InkGray,
-                modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.hairline, bottom = CdsSpace.sm),
-            )
-            SCHOOL_PRESETS.forEachIndexed { index, preset ->
-                val picked = current?.baseUrl?.trimEnd('/')
-                    ?.equals(preset.baseUrl.trimEnd('/'), ignoreCase = true) == true
-                val appear = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
-                LaunchedEffect(preset.baseUrl) {
-                    if (CdsReduceMotion.enabled) kotlinx.coroutines.delay(index * 30L)
-                    appear.animateTo(
-                        1f,
-                        tween(CdsReduceMotion.scale(140), easing = CdsMotion.EaseOut),
-                    )
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = appear.value
-                            translationY = (1f - appear.value) * 6.dp.toPx()
+                SCHOOL_PRESETS.forEachIndexed { index, preset ->
+                    val picked = current?.baseUrl?.trimEnd('/')
+                        ?.equals(preset.baseUrl.trimEnd('/'), ignoreCase = true) == true
+                    val appear = remember { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
+                    LaunchedEffect(preset.baseUrl) {
+                        if (CdsReduceMotion.enabled) kotlinx.coroutines.delay(index * 30L)
+                        appear.animateTo(
+                            1f,
+                            tween(CdsReduceMotion.scale(140), easing = CdsMotion.EaseOut),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = appear.value
+                                translationY = (1f - appear.value) * 6.dp.toPx()
+                            }
+                            .clip(RoundedCornerShape(CdsRadius.xl))
+                            .background(if (picked) BrandGreenSoft else Color.Transparent)
+                            .clickable { onPick(preset) }
+                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                preset.name,
+                                fontSize = CdsType.body,
+                                fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                                color = InkDark,
+                            )
+                            Text(
+                                preset.english.ifBlank { preset.note },
+                                fontSize = CdsType.caption,
+                                color = InkGray,
+                                letterSpacing = 0.4.sp,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(if (picked) BrandGreenSoft else Color.Transparent)
-                        .clickable { onPick(preset) }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            preset.name,
-                            fontSize = CdsType.body,
-                            fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
-                            color = InkDark,
-                        )
-                        Text(
-                            preset.english.ifBlank { preset.note },
-                            fontSize = CdsType.caption,
-                            color = InkGray,
-                            letterSpacing = 0.4.sp,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (picked) {
-                        Icon(
-                            CdsIcons.Check,
-                            contentDescription = "当前学校",
-                            tint = BrandGreen,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        if (picked) {
+                            Icon(
+                                CdsIcons.Check,
+                                contentDescription = "当前学校",
+                                tint = BrandGreen,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(CdsSpace.xs))
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
-                Text("取消", fontSize = CdsType.body, color = InkMid)
-            }
-        }
-    }
+        },
+        confirmButton = { CdsDialogButton("取消", onClick = onDismiss) },
+    )
 }

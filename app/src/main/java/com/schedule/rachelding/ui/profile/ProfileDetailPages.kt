@@ -34,6 +34,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 @Composable
 internal fun LoadingHint(text: String) {
@@ -172,8 +174,18 @@ internal fun CourseManagement(state: MainUiState, model: MainViewModel) {
         }
     }
     pendingDelete?.let { course ->
-        AppAlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("删除手动课程？") },
-            text = { Text(course.name) }, confirmButton = { TextButton(onClick = { model.removeCustomCourse(course); pendingDelete = null }) { Text("删除", color = DangerFg) } },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } }, containerColor = CardWhite)
+        AppAlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("删除手动课程？") },
+            text = { Text(course.name) },
+            confirmButton = {
+                CdsDialogButton(
+                    text = "删除",
+                    variant = CdsButtonVariant.Danger,
+                    onClick = { model.removeCustomCourse(course); pendingDelete = null },
+                )
+            },
+            dismissButton = { CdsDialogButton(text = "取消", onClick = { pendingDelete = null }) },
+        )
     }
 }

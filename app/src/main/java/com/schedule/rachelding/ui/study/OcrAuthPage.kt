@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -19,6 +17,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 「后台保持登录」不可用说明。
@@ -36,7 +37,7 @@ fun OcrAuthDialog(onClose: () -> Unit) {
         runCatching { ctx.assets.open("zan.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
             ?: runCatching { ctx.assets.open("zan.jpg").use { BitmapFactory.decodeStream(it) } }.getOrNull()
     }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onClose,
         title = { Text("此功能暂不可用", fontWeight = FontWeight.SemiBold) },
         text = {
@@ -66,7 +67,7 @@ fun OcrAuthDialog(onClose: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onClose) { Text("知道了") }
+            CdsDialogButton("知道了", onClick = onClose, variant = CdsButtonVariant.Primary)
         },
     )
 }

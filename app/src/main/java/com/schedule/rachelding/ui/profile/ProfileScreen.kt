@@ -38,6 +38,8 @@ import com.schedule.rachelding.ui.xuexitong.XuexitongViewModel
 import com.schedule.rachelding.ui.theme.*
 import com.schedule.rachelding.ui.navigation.PageStack
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 @Composable
 fun ProfileScreen(
@@ -440,13 +442,16 @@ fun ProfileScreen(
                     )
                 },
                 confirmButton = {
-                    TextButton(onClick = { showRootTip = false }) { Text("知道了") }
+                    CdsDialogButton(text = "知道了", variant = CdsButtonVariant.Primary, onClick = { showRootTip = false })
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        showRootTip = false
-                        viewModel.setAutoAlarmEnabled(true)
-                    }) { Text("仍然开启", color = BrandGreen) }
+                    CdsDialogButton(
+                        text = "仍然开启",
+                        onClick = {
+                            showRootTip = false
+                            viewModel.setAutoAlarmEnabled(true)
+                        },
+                    )
                 },
             )
         }
@@ -527,13 +532,18 @@ fun ProfileScreen(
                 title = { Text("确认退出当前用户？") },
                 text = { Text("将清除本机保存的教务账号密码与课表缓存，之后需要重新登录。") },
                 confirmButton = {
-                    TextButton(enabled = !busy, onClick = {
-                        confirm = null
-                        if (user) viewModel.logout()
-                    }) { Text("退出", color = DangerFg) }
+                    CdsDialogButton(
+                        text = "退出",
+                        variant = CdsButtonVariant.Danger,
+                        enabled = !busy,
+                        onClick = {
+                            confirm = null
+                            if (user) viewModel.logout()
+                        },
+                    )
                 },
-                dismissButton = { TextButton(onClick = { confirm = null }) { Text("取消") } },
-                containerColor = CardWhite)
+                dismissButton = { CdsDialogButton(text = "取消", onClick = { confirm = null }) },
+            )
         }
     }
 }

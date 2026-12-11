@@ -52,6 +52,8 @@ import com.schedule.rachelding.data.xuexitong.XuexitongNotice
 import com.schedule.rachelding.ui.glass.liquidPress
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
 
 /**
  * 待办卡：一张卡 = 同一份作业/考试的所有提醒（可能 1~3 条通知）。
@@ -429,20 +431,9 @@ fun ChangeCard(
  */
 @Composable
 private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
-    Dialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.xl)
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                // ★ 深色适配：原来写死白底，深色下 NoticeInk 会是浅色文字，看不见
-                .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s2)
-                .padding(CdsSpace.lg),
-        ) {
+        title = {
             Text(
                 NoticeFormat.cleanTitle(notice.title, notice.category).ifBlank { "通知原文" },
                 color = NoticeInk,
@@ -452,48 +443,32 @@ private fun NoticeRawDialog(notice: XuexitongNotice, onDismiss: () -> Unit) {
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "${notice.sender} · ${NoticeFormat.relativeTime(notice.timeMillis)}",
-                color = NoticeMeta,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(CdsSpace.md))
-            // 原文可选中复制：用户常常要拿作业要求去别处粘贴
-            SelectionContainer {
+        },
+        text = {
+            Column {
                 Text(
-                    NoticeFormat.cleanContent(notice.content, notice.title).ifBlank { "（原文为空）" },
-                    color = NoticeSub,
-                    fontSize = CdsType.body,
-                    lineHeight = 20.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
-                )
-            }
-            Spacer(Modifier.height(CdsSpace.lg))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "关闭",
-                    color = NoticeBlue,
-                    fontSize = CdsType.body,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    "${notice.sender} · ${NoticeFormat.relativeTime(notice.timeMillis)}",
+                    color = NoticeMeta,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(NoticeBlueSoft)
-                        .liquidPress(pressedScale = 0.94f, onClick = onDismiss)
-                        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(CdsSpace.md))
+                // 原文可选中复制：用户常常要拿作业要求去别处粘贴
+                SelectionContainer {
+                    Text(
+                        NoticeFormat.cleanContent(notice.content, notice.title).ifBlank { "（原文为空）" },
+                        color = NoticeSub,
+                        fontSize = CdsType.body,
+                        lineHeight = 20.sp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
-        }
-    }
+        },
+        confirmButton = { CdsDialogButton("关闭", onClick = onDismiss) },
+    )
 }
 
 /**「原定 → 新安排」并排对比块：左半边划线置灰，右半边高亮。 */

@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 「上传图片作答」面板。
@@ -280,6 +281,7 @@ fun WorkUploadDialog(
 
     AppAlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
+        dismissEnabled = !submitting,
         title = {
             Text(
                 if (submittedAlready) "修改图片答案" else "上传图片作答",
@@ -488,27 +490,16 @@ fun WorkUploadDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { submit() }, enabled = !submitting) {
-                if (submitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = NoticeBlue,
-                    )
-                    Spacer(Modifier.width(CdsSpace.xs))
-                }
-                Text(
-                    if (submitting) "提交中…" else "提交",
-                    fontSize = CdsType.body,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (submitting) NoticeFaint else NoticeBlue,
-                )
-            }
+            CdsDialogButton(
+                text = if (submitting) "提交中…" else "提交",
+                variant = CdsButtonVariant.Primary,
+                enabled = !submitting,
+                loading = submitting,
+                onClick = { submit() },
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !submitting) {
-                Text("取消", fontSize = CdsType.body, color = NoticeMeta)
-            }
+            CdsDialogButton(text = "取消", enabled = !submitting, onClick = onDismiss)
         },
     )
 }

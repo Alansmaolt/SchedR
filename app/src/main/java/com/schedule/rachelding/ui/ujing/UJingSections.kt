@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import com.schedule.rachelding.ui.common.emilTap
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.common.rememberEmilEnter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -208,13 +210,17 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    model.renameWaterSlot(slot.cd, name)
-                    editingSlot = null
-                }) { Text("保存") }
+                CdsDialogButton(
+                    text = "保存",
+                    variant = CdsButtonVariant.Primary,
+                    onClick = {
+                        model.renameWaterSlot(slot.cd, name)
+                        editingSlot = null
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { editingSlot = null }) { Text("取消") }
+                CdsDialogButton(text = "取消", onClick = { editingSlot = null })
             },
         )
     }
@@ -306,7 +312,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showPlaces = false }) { Text("关闭") }
+                CdsDialogButton(text = "关闭", variant = CdsButtonVariant.Primary, onClick = { showPlaces = false })
             },
         )
     }
@@ -658,7 +664,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLeftover = false }) { Text("关闭") }
+                CdsDialogButton(text = "关闭", variant = CdsButtonVariant.Primary, onClick = { showLeftover = false })
             },
         )
     }
@@ -683,16 +689,20 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    // ★ 取消请求只从这里发出：必须先在列表里选中订单、再经过这层确认。
-                    //   没有确认对话框不发请求 —— 误点会毁掉用户正在用的服务。
-                    val id = target.orderId
-                    cancelTarget = null
-                    model.cancelDryerOrder(id) { _, _ -> }
-                }) { Text("确认取消") }
+                CdsDialogButton(
+                    text = "确认取消",
+                    variant = CdsButtonVariant.Danger,
+                    onClick = {
+                        // ★ 取消请求只从这里发出：必须先在列表里选中订单、再经过这层确认。
+                        //   没有确认对话框不发请求 —— 误点会毁掉用户正在用的服务。
+                        val id = target.orderId
+                        cancelTarget = null
+                        model.cancelDryerOrder(id) { _, _ -> }
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { cancelTarget = null }) { Text("再想想") }
+                CdsDialogButton(text = "再想想", onClick = { cancelTarget = null })
             },
         )
     }

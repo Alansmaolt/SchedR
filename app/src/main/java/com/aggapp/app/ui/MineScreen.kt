@@ -7,8 +7,10 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,21 +25,14 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import com.schedule.rachelding.R
 import com.aggapp.platform.api.AppLog
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,13 +45,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aggapp.core.model.Platform
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsCard
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
 
 /**
  * 「我的」页（2026-09-29 布局重构）：
@@ -108,33 +116,19 @@ fun MineScreen(vm: MineViewModel = androidx.lifecycle.viewmodel.compose.viewMode
                     val ls = state.loginStates[p]
                     val selected = expanded == p
                     val accent = com.aggapp.app.ui.theme.Brand.PlatformColor[p]
-                        ?: MaterialTheme.colorScheme.primary
-                    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(
-                        com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                    )
-                    Card(
-                        onClick = { expanded = p },
+                        ?: CdsBrand.fill
+                    CdsCard(
                         modifier = Modifier.weight(1f),
-                        shape = cardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected) {
-                                com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
-                            } else {
-                                com.schedule.rachelding.ui.theme.cds.CdsSurface.s2
-                            },
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (selected) {
-                                com.schedule.rachelding.ui.theme.cds.CdsBrand.border
-                            } else {
-                                com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline
-                            },
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        onClick = { expanded = p },
+                        padding = 0.dp,
+                        radius = CdsRadius.panel,
                     ) {
                         Column(
-                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                // 选中态整块换成品牌淡底，卡片外框和按压手感仍走 CdsCard
+                                .background(if (selected) CdsBrand.soft else Color.Transparent)
+                                .padding(vertical = CdsSpace.md),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,46 +197,31 @@ fun MineScreen(vm: MineViewModel = androidx.lifecycle.viewmodel.compose.viewMode
             // ===== 展开的平台登录表单 =====
             when (expanded) {
                 Platform.TAOBAO -> {
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                         Column(Modifier.padding(16.dp)) {
                             Text("淘宝（菜鸟驿站）· 短信登录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "输入手机号获取短信验证码，协议直连登录",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MineField(
                                 value = phone,
                                 onValueChange = { phone = it },
-                                label = { Text("手机号") },
+                                placeholder = "手机号",
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                                OutlinedTextField(
+                                MineField(
                                     value = smsCode,
                                     onValueChange = { smsCode = it },
-                                    label = { Text("验证码") },
+                                    placeholder = "验证码",
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true,
                                 )
                                 Button(
                                     onClick = { vm.sendTaobaoSms(phone) },
@@ -262,34 +241,20 @@ enabled = !state.busy,
                 }
 
                 Platform.JD -> {
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                         Column(Modifier.padding(16.dp)) {
                             Text("京东 · 短信验证码登录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "手机号 + 短信验证码协议直连登录（滑块验证后发码）；pt_key 有效期约 1 年",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MineField(
                                 value = phone,
                                 onValueChange = { phone = it },
-                                label = { Text("手机号") },
+                                placeholder = "手机号",
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
                             )
                             Spacer(Modifier.height(8.dp))
                             Button(
@@ -299,12 +264,11 @@ enabled = !state.busy,
                             ) { Text("获取验证码") }
                             if (state.jdSmsSent) {
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
+                                MineField(
                                     value = smsCode,
                                     onValueChange = { smsCode = it },
-                                    label = { Text("短信验证码") },
+                                    placeholder = "短信验证码",
                                     modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Button(
@@ -330,24 +294,22 @@ enabled = !state.busy,
                                 Text(if (showJdPaste) "收起粘贴登录" else "粘贴 pt_key/pin 兜底")
                             }
                             if (showJdPaste) {
-                                OutlinedTextField(
+                                MineField(
                                     value = jdPtKey,
                                     onValueChange = { jdPtKey = it },
-                                    label = { Text("pt_key") },
+                                    placeholder = "pt_key",
                                     modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                                    OutlinedTextField(
+                                    MineField(
                                         value = jdPin,
                                         onValueChange = { jdPin = it },
-                                        label = { Text("pin") },
+                                        placeholder = "pin",
                                         modifier = Modifier.weight(1f),
-                                        singleLine = true,
                                     )
                                     Button(
                                         onClick = { vm.loginJd(jdPtKey, jdPin) },
@@ -361,46 +323,31 @@ enabled = !state.busy,
                 }
 
                 Platform.SF -> {
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                         Column(Modifier.padding(16.dp)) {
                             Text("顺丰 · 短信验证码登录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "发码前需过极验滑块；身份码静态段一次获取、永久本地生成",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MineField(
                                 value = phone,
                                 onValueChange = { phone = it },
-                                label = { Text("手机号") },
+                                placeholder = "手机号",
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
                             )
                             Spacer(Modifier.height(8.dp))
                             Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                                OutlinedTextField(
+                                MineField(
                                     value = smsCode,
                                     onValueChange = { smsCode = it },
-                                    label = { Text("验证码") },
+                                    placeholder = "验证码",
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true,
                                 )
                                 Button(
                                     onClick = { vm.sfStartCaptcha(phone) },
@@ -420,10 +367,10 @@ enabled = !state.busy,
                                 Text(if (showSfPaste) "收起粘贴登录" else "粘贴 YJY-Auth 兜底（旧驿收发链路）")
                             }
                             if (showSfPaste) {
-                                OutlinedTextField(
+                                MineField(
                                     value = sfToken,
                                     onValueChange = { sfToken = it },
-                                    label = { Text("YJY-Auth") },
+                                    placeholder = "YJY-Auth",
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -453,26 +400,13 @@ enabled = !state.busy,
                 }
 
                 Platform.PDD -> {
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                         Column(Modifier.padding(16.dp)) {
                             Text("拼多多（多多驿站）· 扫码登录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "生成登录二维码保存到相册，拼多多 App 扫一扫相册识别（不踢 App 下线，token 约 1 年）",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             Spacer(Modifier.height(8.dp))
                             Button(
@@ -487,34 +421,20 @@ enabled = !state.busy,
 
                 Platform.RYLL -> {
                     var ryllCaptcha by remember { mutableStateOf("") }
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                            com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                        ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
+                    CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                         Column(Modifier.padding(16.dp)) {
                             Text("如意邻里（圆通）· 短信验证码登录", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "发短信需先输图形验证码；身份码为静态码，登录一次后永久本地生成",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
+                            MineField(
                                 value = phone,
                                 onValueChange = { phone = it },
-                                label = { Text("手机号") },
+                                placeholder = "手机号",
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
                             )
                             Spacer(Modifier.height(8.dp))
                             // 图形验证码：点图换一张（发短信前置，README §3.2）
@@ -531,7 +451,7 @@ enabled = !state.busy,
                                                 .androidClickable { vm.ryllFetchVcode() },
                                         )
                                     } else {
-                                        Text("图形码解码失败", style = MaterialTheme.typography.bodySmall)
+                                        Text("图形码解码失败", fontSize = CdsType.bodySm, color = CdsText.secondary)
                                     }
                                 } ?: run {
                                     OutlinedButton(
@@ -540,12 +460,11 @@ enabled = !state.busy,
                                     ) { Text("获取图形码") }
                                 }
                                 Spacer(Modifier.width(8.dp))
-                                OutlinedTextField(
+                                MineField(
                                     value = ryllCaptcha,
                                     onValueChange = { ryllCaptcha = it },
-                                    label = { Text("图形验证码") },
+                                    placeholder = "图形验证码",
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true,
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
@@ -556,12 +475,11 @@ enabled = !state.busy,
                             ) { Text("发送短信验证码") }
                             if (state.ryllSmsSent) {
                                 Spacer(Modifier.height(8.dp))
-                                OutlinedTextField(
+                                MineField(
                                     value = smsCode,
                                     onValueChange = { smsCode = it },
-                                    label = { Text("短信验证码") },
+                                    placeholder = "短信验证码",
                                     modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Button(
@@ -586,10 +504,10 @@ enabled = !state.busy,
 
                 // 居中弹窗：微信二维码
                 if (showWx) {
-                    androidx.compose.material3.AlertDialog(
+                    AppAlertDialog(
                         onDismissRequest = { showWx = false },
                         confirmButton = {
-                            TextButton(onClick = { showWx = false }) { Text("关闭") }
+                            CdsDialogButton("关闭", onClick = { showWx = false }, variant = CdsButtonVariant.Primary)
                         },
                         title = { Text("联系作者", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                         text = {
@@ -602,8 +520,8 @@ enabled = !state.busy,
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     "QQ扫码加入交流群",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = CdsType.bodySm,
+                                    color = CdsText.secondary,
                                 )
                             }
                         },
@@ -611,10 +529,10 @@ enabled = !state.busy,
                 }
                 // 居中弹窗：赞助码
                 if (showSkm) {
-                    androidx.compose.material3.AlertDialog(
+                    AppAlertDialog(
                         onDismissRequest = { showSkm = false },
                         confirmButton = {
-                            TextButton(onClick = { showSkm = false }) { Text("关闭") }
+                            CdsDialogButton("关闭", onClick = { showSkm = false }, variant = CdsButtonVariant.Primary)
                         },
                         title = { Text("赞助作者", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                         text = {
@@ -627,8 +545,8 @@ enabled = !state.busy,
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     "感谢每一份支持",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = CdsType.bodySm,
+                                    color = CdsText.secondary,
                                 )
                             }
                         },
@@ -652,20 +570,7 @@ enabled = !state.busy,
                     }
                 }
             }
-            Card(
-                Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                    com.schedule.rachelding.ui.theme.cds.CdsRadius.panel,
-                ),
-                colors = CardDefaults.cardColors(
-                    containerColor = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
-                ),
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            ) {
+            CdsCard(Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(
                     Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -686,6 +591,10 @@ enabled = !state.busy,
                                 notifyOn = it
                                 com.aggapp.app.ExpressSettings.setNotifyEnabled(qctx, it)
                             },
+                            colors = androidx.compose.material3.SwitchDefaults.colors(
+                                checkedThumbColor = CdsBrand.onFill,
+                                checkedTrackColor = CdsBrand.fill,
+                            ),
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -718,6 +627,10 @@ enabled = !state.busy,
                                     com.aggapp.app.ExpressSettings.setSmsEnabled(qctx, false)
                                 }
                             },
+                            colors = androidx.compose.material3.SwitchDefaults.colors(
+                                checkedThumbColor = CdsBrand.onFill,
+                                checkedTrackColor = CdsBrand.fill,
+                            ),
                         )
                     }
                 }
@@ -735,18 +648,18 @@ enabled = !state.busy,
 
             // 淘宝多账号选择弹窗（手机号绑定多个淘宝账号，登录前需选择）
             if (state.tbAccounts.isNotEmpty()) {
-                androidx.compose.material3.AlertDialog(
+                AppAlertDialog(
                     onDismissRequest = { vm.tbDismissAccountSelect() },
                     confirmButton = {
-                        TextButton(onClick = { vm.tbDismissAccountSelect() }) { Text("取消") }
+                        CdsDialogButton("取消", onClick = { vm.tbDismissAccountSelect() })
                     },
                     title = { Text("选择淘宝账号", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 "该手机号绑定了多个账号，请选择要登录的账号",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = CdsType.bodySm,
+                                color = CdsText.secondary,
                             )
                             state.tbAccounts.forEach { acc ->
                                 Row(
@@ -759,21 +672,22 @@ enabled = !state.busy,
                                 ) {
                                     Text(
                                         acc.nick.ifEmpty { "淘宝账号" },
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontSize = CdsType.body,
                                         fontWeight = FontWeight.Medium,
+                                        color = CdsText.primary,
                                         modifier = Modifier.weight(1f),
                                     )
                                     if (acc.mostFrequent) {
                                         Text(
                                             "登录次数最多",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
+                                            fontSize = CdsType.caption,
+                                            color = CdsBrand.fill,
                                         )
                                     } else if (acc.lastActiveTime.isNotEmpty()) {
                                         Text(
                                             "最近活跃 ${acc.lastActiveTime}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = CdsType.caption,
+                                            color = CdsText.secondary,
                                         )
                                     }
                                 }
@@ -786,10 +700,10 @@ enabled = !state.busy,
             // 淘宝 iv 风控 WebView 弹窗（多账号收尾命中风控：用户手动过风控，
             // 检测到登录态 Cookie（cookie2/unb）出现后自动重试协议收尾并关闭）
             if (state.tbRiskUrl != null) {
-                androidx.compose.material3.AlertDialog(
+                AppAlertDialog(
                     onDismissRequest = { vm.tbDismissRiskCheck() },
                     confirmButton = {
-                        TextButton(onClick = { vm.tbDismissRiskCheck() }) { Text("关闭") }
+                        CdsDialogButton("关闭", onClick = { vm.tbDismissRiskCheck() }, variant = CdsButtonVariant.Primary)
                     },
                     title = { Text("安全验证", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     text = {
@@ -896,6 +810,38 @@ enabled = !state.busy,
 
             }
         }
+    }
+}
+
+/** 扁平输入框：跟作业模块同一套（s1 底 + 发丝边 + 占位文字），没有 Material 的浮动标签。 */
+@Composable
+private fun MineField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(CdsRadius.lg)
+    Box(
+        modifier
+            .height(46.dp)
+            .clip(shape)
+            .background(CdsSurface.s1)
+            .border(0.5.dp, CdsBorder.normal, shape)
+            .padding(horizontal = CdsSpace.md),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) {
+            Text(placeholder, fontSize = CdsType.body, color = CdsText.disabled)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = TextStyle(color = CdsText.primary, fontSize = CdsType.body),
+            cursorBrush = SolidColor(CdsBrand.fill),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

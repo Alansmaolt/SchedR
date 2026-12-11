@@ -9,18 +9,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.aggapp.platform.api.AppLog
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.schedule.rachelding.ui.common.CdsSheetHandle
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.cds.CdsSurface
+import com.schedule.rachelding.ui.theme.cds.CdsText
+import com.schedule.rachelding.ui.theme.cds.CdsType
 
 /**
  * 顺丰极验 v4 滑块弹窗（sf.md §2.5：MIMP 独立登录链路；发码缺 captcha_args 报 700001）：
@@ -38,19 +48,38 @@ fun SfGeetestDialog(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = CdsSurface.s2,
+        shape = RoundedCornerShape(topStart = CdsRadius.xxl, topEnd = CdsRadius.xxl),
+        dragHandle = { CdsSheetHandle() },
+    ) {
+        SyncSystemBarIcons()
+        Column(Modifier.padding(horizontal = CdsSpace.lg)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("安全验证")
-                TextButton(onClick = onDismiss) { Text("关闭") }
+                Text(
+                    "安全验证",
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CdsText.primary,
+                )
+                CdsButton(
+                    text = "关闭",
+                    onClick = onDismiss,
+                    size = CdsButtonSize.SM,
+                    variant = CdsButtonVariant.Ghost,
+                )
             }
             Text(
                 "完成滑块验证后将自动向该手机号发送短信验证码",
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = CdsType.bodySm,
+                color = CdsText.secondary,
+                modifier = Modifier.padding(bottom = CdsSpace.sm),
             )
         }
         AndroidView(

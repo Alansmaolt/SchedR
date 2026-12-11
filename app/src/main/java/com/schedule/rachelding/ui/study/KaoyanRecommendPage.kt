@@ -56,6 +56,9 @@ import com.schedule.rachelding.ui.theme.InkMid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.CdsDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
 /**
  * 考研择校（推荐版）。
@@ -430,113 +433,91 @@ private fun ProfileDialog(
     var acceptMath by remember { mutableStateOf(initial.acceptMath) }
     var ambition by remember { mutableStateOf(initial.ambition) }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        SyncSystemBarIcons()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                .padding(20.dp)
-                .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Text("我的情况", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(
-                "用于判断冲刺/稳妥/保底，越准确建议越靠谱",
-                fontSize = CdsType.caption,
-                color = InkGray,
-            )
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("我的情况") },
+        text = {
+            Column {
+                Text(
+                    "用于判断冲刺/稳妥/保底，越准确建议越靠谱",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                )
 
-            Spacer(Modifier.height(CdsSpace.lg))
+                Spacer(Modifier.height(CdsSpace.lg))
 
-            // 本科层次
-            Text("本科院校层次", fontSize = CdsType.bodySm, color = InkMid)
-            Spacer(Modifier.height(CdsSpace.sm))
-            Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
-                SchoolTier.entries.forEach { t ->
-                    PickRow(
-                        label = t.label,
-                        selected = tier == t,
-                        onClick = { tier = t },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(CdsSpace.md))
-
-            LabeledField("意向专业", major, "如 计算机 / 0812") { major = it }
-            Spacer(Modifier.height(CdsSpace.sm))
-            LabeledField("意向地区", region, "如 山东，留空为不限") { region = it }
-
-            Spacer(Modifier.height(CdsSpace.md))
-
-            Text("倾向", fontSize = CdsType.bodySm, color = InkMid)
-            Spacer(Modifier.height(CdsSpace.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-                Ambition.entries.forEach { a ->
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(CdsRadius.xl))
-                            .background(if (ambition == a) InkDark else InkDark.copy(alpha = 0.05f))
-                            .clickable { ambition = a }
-                            .padding(vertical = CdsSpace.sm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            a.label,
-                            fontSize = CdsType.body,
-                            color = if (ambition == a) Color.White else InkMid,
-                            fontWeight = if (ambition == a) FontWeight.Medium else FontWeight.Normal,
+                // 本科层次
+                Text("本科院校层次", fontSize = CdsType.bodySm, color = InkMid)
+                Spacer(Modifier.height(CdsSpace.sm))
+                Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                    SchoolTier.entries.forEach { t ->
+                        PickRow(
+                            label = t.label,
+                            selected = tier == t,
+                            onClick = { tier = t },
                         )
                     }
                 }
-            }
 
-            Spacer(Modifier.height(CdsSpace.md))
+                Spacer(Modifier.height(CdsSpace.md))
 
-            PickRow(
-                label = if (acceptMath) "接受考数学" else "不考数学",
-                selected = acceptMath,
-                onClick = { acceptMath = !acceptMath },
-            )
+                LabeledField("意向专业", major, "如 计算机 / 0812") { major = it }
+                Spacer(Modifier.height(CdsSpace.sm))
+                LabeledField("意向地区", region, "如 山东，留空为不限") { region = it }
 
-            Spacer(Modifier.height(CdsSpace.lg))
+                Spacer(Modifier.height(CdsSpace.md))
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "取消", fontSize = CdsType.body, color = InkMid,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .clickable { onDismiss() }
-                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                )
-                Spacer(Modifier.width(CdsSpace.sm))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.xl))
-                        .background(BrandGreen)
-                        .clickable {
-                            onConfirm(
-                                initial.copy(
-                                    undergraduateTier = tier,
-                                    major = major.trim(),
-                                    region = region.trim(),
-                                    acceptMath = acceptMath,
-                                    ambition = ambition,
-                                )
+                Text("倾向", fontSize = CdsType.bodySm, color = InkMid)
+                Spacer(Modifier.height(CdsSpace.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                    Ambition.entries.forEach { a ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(CdsRadius.xl))
+                                .background(if (ambition == a) InkDark else InkDark.copy(alpha = 0.05f))
+                                .clickable { ambition = a }
+                                .padding(vertical = CdsSpace.sm),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                a.label,
+                                fontSize = CdsType.body,
+                                color = if (ambition == a) Color.White else InkMid,
+                                fontWeight = if (ambition == a) FontWeight.Medium else FontWeight.Normal,
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = CdsSpace.sm),
-                ) {
-                    Text("应用", fontSize = CdsType.body, color = Color.White, fontWeight = FontWeight.Medium)
+                    }
                 }
+
+                Spacer(Modifier.height(CdsSpace.md))
+
+                PickRow(
+                    label = if (acceptMath) "接受考数学" else "不考数学",
+                    selected = acceptMath,
+                    onClick = { acceptMath = !acceptMath },
+                )
             }
-        }
-    }
+        },
+        dismissButton = { CdsDialogButton("取消", onClick = onDismiss) },
+        confirmButton = {
+            CdsDialogButton(
+                text = "应用",
+                variant = CdsButtonVariant.Primary,
+                onClick = {
+                    onConfirm(
+                        initial.copy(
+                            undergraduateTier = tier,
+                            major = major.trim(),
+                            region = region.trim(),
+                            acceptMath = acceptMath,
+                            ambition = ambition,
+                        )
+                    )
+                },
+            )
+        },
+    )
 }
 
 @Composable
