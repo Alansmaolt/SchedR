@@ -127,10 +127,13 @@ class WasherWatchService : Service() {
         val remain = d?.optInt("remainTime", 0) ?: 0
         val payFlag = d?.optInt("payFlag", 0) ?: 0
         val status = d?.optString("status").orEmpty()
+        val remark = d?.optString("statusRemark").orEmpty()
         val model = d?.optString("workModel").orEmpty()
         val deviceNo = d?.optString("deviceNo").orEmpty()
 
-        if (oid > 0 && (status == "1" || remain > 0)) {
+        // 状态码可能是两位且被中文 remark 掩盖；运行中优先看 remain，其次 remark / status
+        val runningNow = remain > 0 || remark.contains("运行") || status == "1"
+        if (oid > 0 && runningNow) {
             sawRunning = true
             val text = if (remain > 0) {
                 "${model.ifBlank { "洗衣" }} · 剩余 %d:%02d".format(remain / 60, remain % 60)
@@ -142,7 +145,7 @@ class WasherWatchService : Service() {
         }
 
         // 之前确实在跑，现在没了 / 归零 → 洗完
-        if (sawRunning && payFlag == 1 && oid == 0L || (sawRunning && remain <= 0 && oid > 0 && status != "1")) {
+        if (sawRunning && payFlag == 1 && oid == 0L || (sawRunning && remain <= 0 && oid > 0)) {
             WasherWatch.alert(
                 this,
                 "洗衣完成",

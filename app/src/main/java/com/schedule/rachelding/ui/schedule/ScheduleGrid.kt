@@ -18,6 +18,7 @@ import kotlin.math.roundToInt
 import java.time.LocalTime
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -238,6 +239,12 @@ fun ScheduleGrid(
     holidayRestMark: Boolean = true,
     /** 被单独取消标注的日期（yyyy-MM-dd） */
     hiddenHolidays: Set<String> = emptySet(),
+    /** 拖动调课：非空时网格进入「拖到目标格」模式 */
+    dragCourse: CourseBlock? = null,
+    /** 拖动松手：目标周几 + 起始节 */
+    onDragDrop: (day: Int, start: Int) -> Unit = { _, _ -> },
+    /** 取消拖动 */
+    onCancelDrag: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // 只由设置决定：勾选“显示周六 / 周日”就恒显示 7 列（即使当周末没课），
@@ -577,6 +584,102 @@ fun ScheduleGrid(
                             }
                         }
                 )
+            }
+            // 拖动调课：被拖课程按“目标格”吸附预览（尺寸=格子、严格对齐），松手落下
+            if (draft == null && dragCourse != null) {
+                val density = LocalDensity.current
+                val leftPx = with(density) { LeftColumnWidth.toPx() }
+                val rowPx = with(density) { RowHeight.toPx() }
+                val dayCount = shownDays.count()
+                val duration = (dragCourse.endPeriod - dragCourse.startPeriod).coerceAtLeast(0)
+                val divDp = 1.dp
+                var finger by remember(dragCourse) { mutableStateOf<Offset?>(null) }
+                BoxWithConstraints(
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(dragCourse, leftPx, rowPx, dayCount) {
+                            fun hit(pos: Offset): Pair<Int, Int>? {
+                                val x = pos.x - leftPx
+                                if (x < 0f) return null
+                                val daysArea = size.width - leftPx
+                                if (daysArea <= 0f) return null
+                                // 每列之间有一条 1dp 竖线，列宽要扣掉这些线
+                                val divPx = 1.dp.toPx()
+                                val colPx = ((daysArea - divPx * dayCount) / dayCount).coerceAtLeast(1f)
+                                val idx = ((x - divPx) / (divPx + colPx)).toInt().coerceIn(0, dayCount - 1)
+                                val day = shownDays.first + idx
+                                val period = (pos.y / rowPx).toInt() + 1
+                                return day.coerceIn(shownDays.first, shownDays.last) to
+                                    period.coerceIn(1, maxPeriod)
+                            }
+                            var last: Pair<Int, Int>? = null
+                            var moved = false
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                finger = down.position
+                                last = hit(down.position)
+                                moved = false
+                                drag(down.id) { change ->
+                                    change.consume()
+                                    moved = true
+                                    finger = change.position
+                                    hit(change.position)?.let { last = it }
+                                }
+                                if (moved) last?.let { onDragDrop(it.first, it.second) }
+                                last = null
+                                finger = null
+                            }
+                        },
+                    contentAlignment = Alignment.TopStart,
+                ) {
+                    val f = finger
+                    val hover = f?.let { pos ->
+                        val x = pos.x - leftPx
+                        if (x < 0f) null else {
+                            val daysArea = with(density) { maxWidth.toPx() } - leftPx
+                            if (daysArea <= 0f) null else {
+                                val divPx = with(density) { 1.dp.toPx() }
+                                val colPx = ((daysArea - divPx * dayCount) / dayCount).coerceAtLeast(1f)
+                                val idx = ((x - divPx) / (divPx + colPx)).toInt().coerceIn(0, dayCount - 1)
+                                shownDays.first + idx to
+                                    ((pos.y / rowPx).toInt() + 1).coerceIn(1, maxPeriod)
+                            }
+                        }
+                    }
+                    if (hover != null) {
+                        val hd = hover.first
+                        val hp = hover.second
+                        // 预览用真实课程卡：宽度=一列（扣掉竖线），高度=课程节数，偏移和正常卡片一致 → 与课表对齐
+                        val colDp = (maxWidth - LeftColumnWidth - divDp * dayCount) / dayCount
+                        val xDp = LeftColumnWidth + divDp + (divDp + colDp) * (hd - shownDays.first) + 1.dp
+                        val yDp = RowHeight * (hp - 1) + 3.dp
+                        CourseCard(
+                            course = dragCourse,
+                            narrow = narrow,
+                            paletteMap = paletteMap,
+                            modifier = Modifier
+                                .offset(x = xDp, y = yDp)
+                                .width(colDp - 2.dp)
+                                .height(RowHeight * (duration + 1) - 6.dp)
+                                .graphicsLayer { alpha = 0.9f },
+                            onClick = {},
+                            onLongClick = {},
+                            placeholderNote = null,
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 10.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(BrandGreen.copy(alpha = 0.92f))
+                            .clickable { onCancelDrag() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("拖到目标格松手调课 · 点此取消", fontSize = 12.sp, color = Color.White)
+                    }
+                }
             }
         }
     }

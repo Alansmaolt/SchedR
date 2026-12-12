@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
+ * 校园卡认证码（私有版独占）。
  *
  * 卡面按官方 /plat/cardcode 抄：渐变头部（有效期 + 状态）、头像 + 姓名 + 学号 + 卡类型、
  * 分隔线、二维码、倒计时。
@@ -159,16 +160,33 @@ class CardCodeProbeActivity : ComponentActivity() {
             if (token.isBlank()) return@LaunchedEffect
             busy = true
             err = null
+            val t = token
+            // ② 头像/学院：后台补，不占用出码的关键路径
+            scope.launch {
+                val u = runCatching { withContext(Dispatchers.IO) { CardCodeApi.user(t) } }.getOrNull()
+                if (u != null && token == t) user = u
+            }
+            // ① 有缓存卡面就先秒显卡号，命中则跳过 getCampusCards 这一跳
+            if (card == null) {
+                val cached = CardCodeStore.loadCard(ctx)
+                if (cached != null) card = cached
+            }
             // 注意：onFailure 的 lambda 不是挂起函数，静默重登必须在外面做
-            val failure = runCatching {
-                withContext(Dispatchers.IO) {
-                    val list = CardCodeApi.cards(token)
-                    if (list.isEmpty()) error("这个账号下没有绑定的校园卡")
-                    card = list.first()
-                    user = CardCodeApi.user(token)
-                    refill()
-                }
-            }.exceptionOrNull()
+            var failure: Throwable? = null
+            if (card == null) {
+                // 没有缓存才拉一次卡列表，并写入缓存
+                failure = runCatching { withContext(Dispatchers.IO) { CardCodeApi.cards(t) } }
+                    .mapCatching { list ->
+                        if (list.isEmpty()) error("这个账号下没有绑定的校园卡")
+                        list.first()
+                    }
+                    .onSuccess { c -> card = c; CardCodeStore.saveCard(ctx, c) }
+                    .exceptionOrNull()
+            }
+            // ③ 拿到卡号立刻出码，与上面的 user 并行，不再等卡面杂项
+            if (card != null && failure == null) {
+                failure = runCatching { refill() }.exceptionOrNull()
+            }
             if (failure != null) {
                 val errCode = (failure as? CardCodeApi.ApiError)?.code
                 if (errCode == 401 || errCode == 403) {

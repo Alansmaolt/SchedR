@@ -221,7 +221,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RemainRing(
                             remainSec = run.remainTime,
-                            running = run.status == "1",
+                            running = washerPhase(run) == WasherPhase.RUNNING,
                             caption = ringCaption(run),
                         )
                         Spacer(Modifier.width(CdsSpace.lg))
@@ -326,19 +326,18 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                             scaleY = sc
                         },
                     ) {
-                        when {
-                            run.status == "1" -> Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-                                SecondaryAction("暂停", Modifier.weight(1f), enabled = !s.washerBusy) {
-                                    model.washerControl("stop")
-                                }
+                        when (washerPhase(run)) {
+                            WasherPhase.PENDING -> PrimaryAction(
+                                text = "启动洗衣",
+                                enabled = !s.washerBusy,
+                            ) { model.washerControl("start") }
+                            WasherPhase.PAUSED -> Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                                 SecondaryAction("继续", Modifier.weight(1f), enabled = !s.washerBusy) {
                                     model.washerControl("continue")
                                 }
                             }
-                            run.status == "0" || run.status.isBlank() -> PrimaryAction(
-                                text = "启动洗衣",
-                                enabled = !s.washerBusy,
-                            ) { model.washerControl("start") }
+                            // 运行中：不摆「暂停」（实际是提前结束且不退款）这颗雷，只保留下面的筒自洁/小票
+                            WasherPhase.RUNNING -> {}
                             else -> PrimaryAction(
                                 text = "重新启动",
                                 enabled = !s.washerBusy,
@@ -627,13 +626,38 @@ private fun EmptyOrderState(onExplore: () -> Unit) {
 }
 
 /** 环里的标签：别把「预约剩余」写成「03:00」旁边那个孤零零的时间 */
-private fun ringCaption(run: WasherRunning): String = when (run.status) {
-    "1" -> "剩余"
-    "3" -> "已暂停"
-    "2" -> "已完成"
-    "4" -> "已取消"
-    "" , "0" -> "预约剩余"
+private fun ringCaption(run: WasherRunning): String = when (washerPhase(run)) {
+    WasherPhase.RUNNING -> "剩余"
+    WasherPhase.PAUSED -> "已暂停"
+    WasherPhase.PENDING -> "预约剩余"
     else -> statusText(run)
+}
+
+private enum class WasherPhase { PENDING, RUNNING, PAUSED, FINISHED, UNKNOWN }
+
+/**
+ * 把「洗衣机订单状态」归一化成阶段。
+ *
+ * ★ 服务端状态码既有单字符也有两位（且平时被中文 statusRemark 盖住），
+ *   原来直接比 "0"/"1"/"2"… 基本永远不命中（issue #2）。这里先看中文备注，
+ *   备注没有才退回数字，并兼容两位码（10/20/30/40/50…）。
+ */
+private fun washerPhase(run: WasherRunning): WasherPhase {
+    val r = run.statusRemark
+    return when {
+        r.contains("运行") -> WasherPhase.RUNNING
+        r.contains("暂停") -> WasherPhase.PAUSED
+        r.contains("完成") || r.contains("结束") || r.contains("取消") || r.contains("退款") ->
+            WasherPhase.FINISHED
+        r.contains("预约") || r.contains("待") || r.contains("支付") -> WasherPhase.PENDING
+        else -> when (run.status.trim()) {
+            "", "0", "10" -> WasherPhase.PENDING
+            "1", "40" -> WasherPhase.RUNNING
+            "3", "30" -> WasherPhase.PAUSED
+            "2", "20", "50", "4", "60" -> WasherPhase.FINISHED
+            else -> WasherPhase.UNKNOWN
+        }
+    }
 }
 
 private fun statusTint(status: String): Color = when (status) {

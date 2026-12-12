@@ -233,6 +233,8 @@ fun ScheduleScreen(
     var actionCourse by remember { mutableStateOf<CourseBlock?>(null) }
     // 调课/停课弹窗操作的对象（长按弹窗里点进来）
     var adjustingCourse by remember { mutableStateOf<CourseBlock?>(null) }
+    // 拖动调课：网格正在被拖动的那门课（非空时进入拖动模式）
+    var dragCourse by remember { mutableStateOf<CourseBlock?>(null) }
     // 「改课表」预填：从课表异动卡把新时间/地点带进添加课程表单，用户确认后才落库
     var pendingChange by remember { mutableStateOf<com.schedule.rachelding.data.xuexitong.ScheduleChange?>(null) }
 
@@ -505,7 +507,7 @@ fun ScheduleScreen(
                     .clip(CardTopShape) // 子元素背景（表头/网格）不越过顶部圆角
                     // 排课时不能再左右拖周次：横向手势要让给"拖着色块换天"
                     .then(
-                        if (arrange == null) Modifier.pointerDragWeekSwitch { delta -> viewModel.changeWeek(delta) }
+                        if (arrange == null && dragCourse == null) Modifier.pointerDragWeekSwitch { delta -> viewModel.changeWeek(delta) }
                         else Modifier
                     )
             ) {
@@ -525,10 +527,57 @@ fun ScheduleScreen(
                             onGesture = a::onGesture,
                         )
                     },
-                    onCourseClick = { if (arrange == null) detailCourse = it },
+                    onCourseClick = { c ->
+                        if (arrange == null) {
+                            // “调过去的卡”改过周几/节次，stableKey 已经变了，不能按 stableKey 认。
+                            // 用「目标格位置（周几+起止节）匹配某条调课」+「原课名字一致」来认，
+                            // 命中就进调课弹窗改这条调整，而不是当新课程编辑（那会生成幽灵课）。
+                            val movedOrigin = state.courseAdjustments.firstOrNull {
+                                it.isMove && it.week == state.week &&
+                                    it.targetDayOfWeek == c.dayOfWeek &&
+                                    it.targetStartPeriod == c.startPeriod &&
+                                    it.targetEndPeriod == c.endPeriod
+                            }?.let { m ->
+                                courses.firstOrNull { it.stableKey == m.courseKey && it.name == c.name }
+                            }
+                            if (movedOrigin != null) {
+                                adjustingCourse = movedOrigin
+                            } else {
+                                detailCourse = c
+                            }
+                        }
+                    },
                     // 长按：弹二级菜单（查看详情 / 删除）。排课模式下不接管，
                     // 那时长按要留给拖拽改时段。
                     onCourseLongClick = { if (arrange == null) actionCourse = it },
+                    dragCourse = dragCourse,
+                    onDragDrop = { day, start ->
+                        val c = dragCourse
+                        if (c != null) {
+                            val dur = (c.endPeriod - c.startPeriod).coerceAtLeast(0)
+                            val s = start.coerceIn(1, 14)
+                            val e = (s + dur).coerceAtMost(14)
+                            if (!(day == c.dayOfWeek && s == c.startPeriod)) {
+                                viewModel.saveCourseAdjustment(
+                                    com.schedule.rachelding.data.model.CourseAdjustment(
+                                        courseKey = c.stableKey,
+                                        courseName = c.name,
+                                        week = state.week,
+                                        kind = com.schedule.rachelding.data.model.CourseAdjustment.KIND_MOVE,
+                                        targetDayOfWeek = day,
+                                        targetStartPeriod = s,
+                                        targetEndPeriod = e,
+                                        targetPlace = "",
+                                        note = "",
+                                        createdAt = System.currentTimeMillis(),
+                                    )
+                                )
+                                Toast.makeText(context, "已调课（第${state.week}周）", Toast.LENGTH_SHORT).show()
+                            }
+                            dragCourse = null
+                        }
+                    },
+                    onCancelDrag = { dragCourse = null },
                 )
             }
         }
@@ -786,6 +835,10 @@ fun ScheduleScreen(
                 actionCourse = null
                 adjustingCourse = course
             },
+            onDragAdjust = {
+                actionCourse = null
+                dragCourse = course
+            },
         )
     }
 
@@ -919,6 +972,9 @@ private fun WeekAnimatedGrid(
     draft: GridDraft? = null,
     onCourseClick: (CourseBlock) -> Unit,
     onCourseLongClick: (CourseBlock) -> Unit = {},
+    dragCourse: CourseBlock? = null,
+    onDragDrop: (day: Int, start: Int) -> Unit = { _, _ -> },
+    onCancelDrag: () -> Unit = {},
 ) {
     val settings = state.settings
     AnimatedContent(
@@ -940,12 +996,12 @@ private fun WeekAnimatedGrid(
         val wcBase = courses.filter { it.coversWeek(week) && it.stableKey !in settings.hiddenCourses }
         val weekAdjustments = state.courseAdjustments.filter { it.week == week }
         val suspendedKeys = weekAdjustments.filter { it.isSuspend }.map { it.courseKey }.toSet()
-        val movedMap = weekAdjustments.filter { it.isMove }
+        val movedMap = weekAdjustments.filter { it.isMove && it.courseKey !in suspendedKeys }
             .associateBy { it.courseKey }
 
         // 调课的目标位置也要画进网格：它是"这一周额外多出来的那一格"。
         // weeks 收窄成只有这一周，所以不会跑到别的周去。
-        val movedIn = weekAdjustments.filter { it.isMove && it.targetDayOfWeek in 1..7 }
+        val movedIn = weekAdjustments.filter { it.isMove && it.targetDayOfWeek in 1..7 && it.courseKey !in suspendedKeys }
             .mapNotNull { m ->
                 val origin = wcBase.firstOrNull { it.stableKey == m.courseKey }
                     ?: return@mapNotNull null
@@ -1008,6 +1064,9 @@ private fun WeekAnimatedGrid(
                 draft = draft,
                 onCourseClick = onCourseClick,
                 onCourseLongClick = onCourseLongClick,
+                dragCourse = dragCourse,
+                onDragDrop = onDragDrop,
+                onCancelDrag = onCancelDrag,
             )
             Spacer(Modifier.height(116.dp))
         }

@@ -73,6 +73,8 @@ fun CourseActionSheet(
     onDelete: () -> Unit,
     /** 调课 / 停课：临时调整某一次课，只影响指定那一周 */
     onAdjust: () -> Unit = {},
+    /** 拖动调课：进入网格拖动模式，把课程拖到目标格 */
+    onDragAdjust: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmDelete by remember { mutableStateOf(false) }
@@ -155,6 +157,16 @@ fun CourseActionSheet(
                 },
                 bg = cardBg,
             ) { onAdjust() }
+
+            Spacer(Modifier.height(CdsSpace.sm))
+
+            ActionRow(
+                text = "拖动换位置",
+                icon = {
+                    Icon(CdsIcons.EventBusy, null, tint = InkDark, modifier = Modifier.size(18.dp))
+                },
+                bg = cardBg,
+            ) { onDragAdjust() }
 
             Spacer(Modifier.height(CdsSpace.sm))
 
