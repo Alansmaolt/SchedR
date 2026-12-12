@@ -1092,6 +1092,32 @@ private fun CurrentReserveCard(
 ) {
     // 空态也常显：卡片位置稳定，不玩"消失/出现"
     if (r == null) {
+        // 空态折叠：列表滚起来时也收成一条细栏，点一下展开，与有预约时一致
+        if (collapsed) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(CdsRadius.xxl))
+                    .background(CardWhite).cdsTopHighlight()
+                    .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
+                    .clickable { onToggleCollapsed() }
+                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("当前预约", fontSize = CdsType.caption, color = InkGray)
+                    Spacer(Modifier.width(CdsSpace.sm))
+                    Text(
+                        if (busy) "正在读取…" else "暂无预约",
+                        fontSize = CdsType.bodySm,
+                        fontWeight = FontWeight.SemiBold,
+                        color = InkMid,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text("展开", fontSize = CdsType.caption, color = BrandGreen)
+                }
+            }
+            return
+        }
         val enter0 = rememberEmilEnter(0, key = "empty")
         Box(
             Modifier
