@@ -618,7 +618,7 @@ h1 { transition-delay: .05s; }
     var vEl = document.getElementById("cl-ver");
     if (!box || !list || !body) return;
     var lines = String(body).replace(/\r/g, "").split("\n").map(function (s) { return s.trim(); })
-      .filter(function (s) { return s && !/^#/.test(s); })
+      .filter(function (s) { return s && !/^#/.test(s) && !/^-{3,}$/.test(s) && !/^安装要求/.test(s) && !/^与\s*2\.1\./.test(s); })
       .map(function (s) { return s.replace(/^[-*]\s*/, "").replace(/^\d+[.、]\s*/, "").trim(); })
       .filter(function (s) { return s.length > 0; });
     if (!lines.length) return;
