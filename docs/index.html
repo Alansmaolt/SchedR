@@ -116,6 +116,8 @@ footer a{color:var(--muted);text-decoration:none;transition:.2s var(--ease)}
 footer a:hover{color:var(--clay-d)}
 .links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .copy{margin-top:16px;font-size:12px;color:#A9A79F}
+/* LeiBox stacked-metadata 渲染更新日志 */
+.lb-changelog{max-width:720px;margin:0 auto;min-height:160px;position:relative}
 </style>
 </head>
 <body>
@@ -155,6 +157,7 @@ footer a:hover{color:var(--clay-d)}
 
   <section id="changelog">
     <div class="sec-head"><h2>更新日志</h2><span>随 Release 自动更新</span></div>
+    <div class="lb-changelog" id="lb-changelog" hidden></div>
     <div class="changelog" id="changelog-box" hidden>
       <div class="cl-head"><span class="badge" id="cl-ver">v2.1.74</span><span class="cl-title">最新版本更新</span></div>
       <ul class="cl-list" id="cl-list"></ul>
@@ -205,6 +208,7 @@ footer a:hover{color:var(--clay-d)}
 
 </div>
 
+<script src="./leibox/stacked-metadata.js"></script>
 <script>
 (function(){
   var GT="https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/latest";
@@ -226,6 +230,15 @@ footer a:hover{color:var(--clay-d)}
     if(vEl)vEl.textContent=ver?("v"+ver):"";
     list.innerHTML=lines.map(function(s){return "<li>"+esc(s)+"</li>";}).join("");
     box.hidden=false;
+    // 用 LeiBox stacked-metadata（真实数据）替换列表；失败就保留上面的普通列表
+    try{
+      var lb=document.getElementById("lb-changelog");
+      if(lb && window.LEIBOX && window.LEIBOX["stacked-metadata"]){
+        var items=lines.map(function(s,i){return {title:s, priority:(ver?("v"+ver):""), date:"", assignee:"SchedR"};});
+        window.LEIBOX["stacked-metadata"](lb,{heading:"更新日志", theme:"light", items:items});
+        lb.hidden=false; box.hidden=true;
+      }
+    }catch(e){}
   }
   fetch(GT).then(function(r){return r.ok?r.json():null;}).then(function(d){
     if(!d||!d.tag_name)return;
