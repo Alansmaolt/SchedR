@@ -137,7 +137,7 @@ footer a:hover{color:var(--clay-d)}
     <h1>SchedR</h1>
     <p class="sub">课表 · 成绩 · 座位 · 洗衣饮水 · 电费 · <b>认证码</b><br>一个 App 全部搞定</p>
     <p class="meta">
-      <span class="pill"><span class="dot"></span>v<span data-app-version>2.1.74</span></span>
+      <span class="pill"><span class="dot"></span><span data-app-version>v2.1.74</span></span>
       <span data-app-size>32.2 MB</span><span>Android 8.0+</span>
     </p>
     <div class="cta">
@@ -200,7 +200,7 @@ footer a:hover{color:var(--clay-d)}
       <a href="https://gitee.com/A3238267611/SchedR" target="_blank" rel="noopener">源码 · Gitee</a>
       <a href="https://gitee.com/A3238267611/SchedR/releases" target="_blank" rel="noopener">Gitee 下载</a>
     </div>
-    <div class="copy">MIT License · SchedR v<span data-app-version>2.1.74</span></div>
+    <div class="copy">MIT License · SchedR <span data-app-version>v2.1.74</span></div>
   </footer>
 
 </div>
@@ -220,7 +220,7 @@ footer a:hover{color:var(--clay-d)}
     if(!box||!list||!body)return;
     var lines=String(body).replace(/\r/g,"").split("\n").map(function(s){return s.trim();})
       .filter(function(s){return s && !/^#/.test(s) && !/^-{3,}$/.test(s) && !/^安装要求/.test(s) && !/^与\s*2\.1\./.test(s);})
-      .map(function(s){return s.replace(/^[-*]\s*/,"").replace(/^\d+[.、]\s*/,"").trim();})
+      .map(function(s){return s.replace(/^[·•]\s*/,"").replace(/^[-*]\s*/,"").replace(/^\d+[.、]\s*/,"").trim();})
       .filter(function(s){return s.length>0;});
     if(!lines.length)return;
     if(vEl)vEl.textContent=ver?("v"+ver):"";
