@@ -116,12 +116,28 @@ footer a{color:var(--muted);text-decoration:none;transition:.2s var(--ease)}
 footer a:hover{color:var(--clay-d)}
 .links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .copy{margin-top:16px;font-size:12px;color:#A9A79F}
+
+/* ── 液态玻璃（纯 CSS/SVG，Chromium 完整，Safari/FF 退化为磨砂） ── */
+.glass{position:relative;isolation:isolate;overflow:hidden;border-radius:inherit;
+  background:linear-gradient(150deg,rgba(255,255,255,.66),rgba(255,255,255,.30) 55%,rgba(255,255,255,.52));
+  -webkit-backdrop-filter:blur(13px) saturate(175%);backdrop-filter:blur(13px) saturate(175%);
+  border:1px solid rgba(255,255,255,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 2px rgba(20,20,19,.06),0 18px 44px -28px rgba(20,20,19,.55)}
+.glass>*{position:relative;z-index:1}
+.glass::after{content:"";position:absolute;inset:-30% -20% -55% -20%;z-index:0;pointer-events:none;
+  background:radial-gradient(60% 42% at 18% 0%,rgba(255,255,255,.85),transparent 60%),radial-gradient(45% 60% at 92% 100%,rgba(217,119,87,.16),transparent 62%);
+  filter:url(#lg-wobble);animation:lgSheen 10s ease-in-out infinite alternate}
+@keyframes lgSheen{from{transform:translate3d(-4%,-2%,0) rotate(-3deg)}to{transform:translate3d(5%,3%,0) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){.glass::after{animation:none}}
+nav.glass{position:sticky;top:14px}
+header.hero.glass{border-radius:28px;padding:56px 24px 46px;margin-top:18px}
+.btn.glass{-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%)}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <nav>
+  <nav class="glass">
     <div class="brand"><img src="./icon.png" alt="SchedR"><span>SchedR</span></div>
     <div class="nlinks">
       <a href="#features">功能</a>
@@ -133,21 +149,21 @@ footer a:hover{color:var(--clay-d)}
     </div>
   </nav>
 
-  <header class="hero">
+  <header class="hero glass">
     <span class="kicker">学生自制 · 无广告 · 数据留本机</span>
     <h1>SchedR</h1>
     <p class="sub">课表 · 成绩 · 座位 · 洗衣饮水 · 电费 · <b>认证码</b><br>一个 App 全部搞定</p>
     <p class="meta">
-      <span class="pill"><span class="dot"></span><span data-app-version>v2.1.74</span></span>
+      <span class="pill glass"><span class="dot"></span><span data-app-version>v2.1.74</span></span>
       <span data-app-size>32.2 MB</span><span>Android 8.0+</span>
     </p>
     <div class="cta">
       <a class="btn btn-primary" data-dl-gitee href="https://gitee.com/A3238267611/SchedR/releases">下载 APK</a>
-      <a class="btn btn-ghost" data-dl-github href="https://github.com/Alansmaolt/SchedR/releases">GitHub 直连</a>
+      <a class="btn btn-ghost glass" data-dl-github href="https://github.com/Alansmaolt/SchedR/releases">GitHub 直连</a>
     </div>
     <p class="hint">Gitee 国内直连，GitHub 备用，同一个包</p>
     <div class="starrow">
-      <a class="star" href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener">
+      <a class="star glass" href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener">
         <svg width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.2l2.65 5.7 6.15.83-4.53 4.3 1.15 6.17L12 17.3l-5.42 2.9 1.15-6.17-4.53-4.3 6.15-.83z"/></svg>
         <span>点个 Star</span><span class="count loading" id="starcount">···</span>
       </a>
@@ -156,7 +172,7 @@ footer a:hover{color:var(--clay-d)}
 
   <section id="changelog">
     <div class="sec-head"><h2>更新日志</h2><span>随 Release 自动更新</span></div>
-    <div class="changelog" id="changelog-box" hidden>
+    <div class="changelog glass" id="changelog-box" hidden>
       <div class="cl-head"><span class="badge" id="cl-ver">v2.1.74</span><span class="cl-title">最新版本更新</span></div>
       <ul class="cl-list" id="cl-list"></ul>
     </div>
@@ -244,5 +260,6 @@ footer a:hover{color:var(--clay-d)}
     }).catch(function(){});
 })();
 </script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-wobble"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.012" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="10" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 </body>
 </html>
