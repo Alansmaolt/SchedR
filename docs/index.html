@@ -117,31 +117,36 @@ footer a:hover{color:var(--clay-d)}
 .links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 .copy{margin-top:16px;font-size:12px;color:#A9A79F}
 
-/* ===== 液态玻璃 · 保守版 =====
-   只做：半透明底 + backdrop-filter 磨砂 + 1px 高光描边 + 内阴影高光 + 按钮顶部渐变。
-   不做：SVG 滤镜(feTurbulence/feDisplacementMap)、position:fixed/inset 覆盖、关键帧动画、transform 常驻。
-   因此不会锁页、不会遮内容、不改任何布局尺寸；不支持 backdrop-filter 的内核自动退回原样式。 */
+/* ===== 液态玻璃 · 安全版 =====
+   只用：半透明底 + 1px 高光描边 + 内阴影高光 + 顶部渐变高光 + 背景柔光斑。
+   全局不用 backdrop-filter（本内核上铺开会触发布局层错位：pill/按钮漂浮重叠，已实测）；
+   nav 原本就有 backdrop-filter 且一直渲染正常，予以保留。
+   不改任何尺寸/定位/流式布局，不支持任何滤镜的内核表现一致。 */
 @supports ((-webkit-backdrop-filter:blur(2px)) or (backdrop-filter:blur(2px))){
-  nav,.changelog,.item,.star,.btn-ghost,.pill,.kicker{
-    -webkit-backdrop-filter:blur(14px) saturate(170%);
-            backdrop-filter:blur(14px) saturate(170%)}
-  nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.32),
-                 0 18px 40px -32px rgba(20,20,19,.6)}
-  .item{background:rgba(255,255,255,.48);border-color:rgba(255,255,255,.66);
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 12px 28px -24px rgba(20,20,19,.5)}
-  .item:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 22px 44px -32px rgba(20,20,19,.55)}
-  .changelog{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.66);
-             box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 26px 60px -46px rgba(20,20,19,.55)}
-  .star{background:rgba(255,255,255,.5);border-color:rgba(255,255,255,.7);
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 24px -22px rgba(20,20,19,.45)}
-  .star:hover{background:rgba(255,255,255,.72)}
-  .btn-ghost{background:rgba(255,255,255,.45);border-color:rgba(255,255,255,.75);
-             box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 22px -20px rgba(20,20,19,.45)}
-  .btn-ghost:hover{background:rgba(255,255,255,.78);border-color:rgba(217,119,87,.55)}
-  .pill{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.75)}
-  .kicker{background:rgba(246,231,224,.6);border:1px solid rgba(255,255,255,.72)}
+  nav{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}
 }
+nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.32),
+               0 18px 40px -32px rgba(20,20,19,.6)}
+.item{background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.56));
+      border-color:rgba(255,255,255,.7);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 12px 28px -24px rgba(20,20,19,.5)}
+.item:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 22px 44px -32px rgba(20,20,19,.55)}
+.changelog{background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(251,250,246,.6));
+           border-color:rgba(255,255,255,.72);
+           box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 26px 60px -46px rgba(20,20,19,.55)}
+.star{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.62));
+      border-color:rgba(255,255,255,.8);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 12px 24px -22px rgba(20,20,19,.45)}
+.star:hover{background:linear-gradient(180deg,#fff,rgba(255,255,255,.8))}
+.btn-ghost{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.6));
+           border-color:rgba(255,255,255,.85);
+           box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 10px 22px -20px rgba(20,20,19,.45)}
+.btn-ghost:hover{background:#fff;border-color:rgba(217,119,87,.55)}
+.pill{background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.7));
+      border-color:rgba(255,255,255,.85);box-shadow:inset 0 1px 0 #fff}
+.kicker{background:linear-gradient(180deg,rgba(255,247,244,.9),rgba(246,231,224,.62));
+        border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.95)}
 /* 按钮上缘一道高光，纯视觉层，pointer-events:none 不拦点击 */
 .btn::before{content:"";position:absolute;left:1px;right:1px;top:1px;height:46%;border-radius:inherit;
   background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0));pointer-events:none}
