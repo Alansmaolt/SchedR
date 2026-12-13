@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SchedR · 组件动效</title>
+<style>
+html,body{margin:0;height:100%;background:#0f1115;color:#eee;font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+#bar{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 12px;background:rgba(0,0,0,.42);backdrop-filter:blur(8px)}
+#bar a{color:#fff;text-decoration:none;opacity:.85}
+#bar .t{opacity:.5;font-size:12px}
+#btns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+#btns button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+#btns button.on{background:#d97757;border-color:#d97757}
+#stage{position:fixed;inset:0;overflow:hidden}
+.msg{position:fixed;inset:0;display:grid;place-items:center;color:#9aa;font-size:14px;padding:60px}
+</style>
+</head>
+<body>
+<div id="bar"><a href="./">← 返回 SchedR</a><span class="t">LeiBox 组件 · 已接入真实功能</span><span id="btns"></span></div>
+<div id="stage"></div>
+<script src="./leibox/blue-fluted-glass.js"></script>
+<script src="./leibox/gradient-cover-wall.js"></script>
+<script src="./leibox/stacked-metadata.js"></script>
+<script src="./leibox/liquid-call-cta.js"></script>
+<script>
+(function(){
+  var SLUGS=['stacked-metadata','liquid-call-cta','blue-fluted-glass','gradient-cover-wall'];
+  var DOWNLOAD='https://gitee.com/A3238267611/SchedR/releases';
+  var GITHUB='https://github.com/Alansmaolt/SchedR';
+  var stage=document.getElementById('stage'),btns=document.getElementById('btns'),cur=null;
+  function destroy(){try{if(cur&&cur.destroy)cur.destroy();}catch(e){}cur=null;stage.innerHTML='';}
+  function show(slug){
+    if(!window.LEIBOX||!window.LEIBOX[slug]){stage.innerHTML='<div class="msg">组件未加载：'+slug+'</div>';return;}
+    destroy();
+    var el=document.createElement('div');el.style.position='absolute';el.style.inset='0';stage.appendChild(el);
+    try{
+      if(slug==='stacked-metadata'){
+        // 真实用途：更新日志。先占位，再拉最新 Release 填真实条目
+        cur=window.LEIBOX[slug](el,{heading:'更新日志',theme:'light',items:[{title:'正在读取最新版本…',priority:'',date:'',assignee:'SchedR'}]});
+        fetch('https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/latest').then(function(r){return r.ok?r.json():null;}).then(function(d){
+          if(!d)return;
+          var ver=(d.tag_name||'').replace(/^v/i,'');
+          var body=(d.body||'');
+          var items=body.replace(/\r/g,'').split("\n").map(function(s){return s.trim();})
+            .filter(function(s){return s && !/^#/.test(s) && !/^-{3,}$/.test(s) && !/^安装要求/.test(s) && !/^与\s*2\.1\./.test(s);})
+            .map(function(s){return s.replace(/^[·•]\s*/,"").replace(/^[-*]\s*/,"").replace(/^\d+[.、]\s*/,"").trim();})
+            .filter(Boolean)
+            .map(function(s){return {title:s,priority:ver?("v"+ver):"",date:"",assignee:"SchedR"};});
+          if(cur&&cur.update)cur.update({heading:"更新日志 · "+(ver?("v"+ver):""),theme:"light",items:items});
+        }).catch(function(){});
+      }else if(slug==='liquid-call-cta'){
+        // 真实用途：下载入口。点击动作绑到真实链接
+        cur=window.LEIBOX[slug](el,{label:'下载 SchedR',onAction:function(a){
+          if(a==='book')location.href=DOWNLOAD; else if(a==='highlights')location.href='./#features'; else location.href=GITHUB;
+        }});
+      }else if(slug==='liquid-glass-navigation'){
+        cur=window.LEIBOX[slug](el,{onAction:function(menu){
+          if(menu==='product')location.href='./#features'; else if(menu==='resources')location.href='./#install'; else location.href=GITHUB;
+        }});
+      }else{
+        cur=window.LEIBOX[slug](el,{});
+      }
+    }catch(e){stage.innerHTML='<div class="msg">加载失败：'+slug+' · '+e+'</div>';}
+    Array.prototype.forEach.call(btns.children,function(b){b.classList.toggle('on',b.dataset.slug===slug);});
+    if(location.hash.slice(1)!==slug)history.replaceState(null,'','#'+slug);
+  }
+  SLUGS.forEach(function(s){var b=document.createElement('button');b.textContent=s;b.dataset.slug=s;b.onclick=function(){show(s);};btns.appendChild(b);});
+  window.addEventListener('load',function(){var h=location.hash.slice(1);show(SLUGS.indexOf(h)>=0?h:SLUGS[0]);});
+  window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(SLUGS.indexOf(h)>=0)show(h);});
+})();
+</script>
+</body>
+</html>
