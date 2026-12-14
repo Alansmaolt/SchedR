@@ -77,7 +77,7 @@ internal val UJingSoft: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBr
 fun UJingScreen(model: UJingViewModel) {
     val s by model.state.collectAsStateWithLifecycle()
 
-    // ── 扫码：全 App 统一的 ui/scan（CameraX + ML Kit，自绘取景框）
+    // ── 扫码：全 App 统一的 ui/scan（CameraX + ZXing Core，自绘取景框）
     // 饮水/吹风/洗衣共用同一个启动器，由 state.scanFor 决定结果分发给谁。
     val scanner = androidx.activity.compose.rememberLauncherForActivityResult(
         com.schedule.rachelding.ui.scan.ScanContract()

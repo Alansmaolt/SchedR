@@ -1,5 +1,6 @@
 package com.schedule.rachelding.notify
 
+import com.schedule.rachelding.data.model.onDate
 import android.app.AlarmManager
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -127,7 +128,7 @@ object ClassAlarm {
             val w = week + ((offset + today.dayOfWeek.value - 1) / 7)
 
             val dayCourses = courses.filter {
-                it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
+                it.onDate(day, if (weekUnknown) 0 else w)
             }
             if (dayCourses.isEmpty()) continue
 
@@ -246,7 +247,7 @@ object ClassAlarm {
             val dow = day.dayOfWeek.value
             val w = week + ((offset + today.dayOfWeek.value - 1) / 7)
             val dayCourses = courses.filter {
-                it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
+                it.onDate(day, if (weekUnknown) 0 else w)
             }
             if (dayCourses.isEmpty()) {
                 out += Upcoming(day, null, 0, "", if (dow >= 6) "周末没课" else "这天没课")
@@ -597,7 +598,7 @@ object ClassAlarm {
             val dow = day.dayOfWeek.value
             val w = week + ((offset + now.toLocalDate().dayOfWeek.value - 1) / 7)
             val dayCourses = courses.filter {
-                it.dayOfWeek == dow && (weekUnknown || it.coversWeek(w))
+                it.onDate(day, if (weekUnknown) 0 else w)
             }
             if (dayCourses.isEmpty()) continue
 

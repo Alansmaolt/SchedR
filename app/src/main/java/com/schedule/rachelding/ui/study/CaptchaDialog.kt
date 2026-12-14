@@ -63,7 +63,7 @@ internal fun CaptchaDialog(
     onCancel: () -> Unit,
     onSubmit: (String) -> Unit,
 ) {
-    var code by remember { mutableStateOf("") }
+    var code by remember(image) { mutableStateOf("") }
     val focus = remember { FocusRequester() }
 
     // 自动聚焦：弹窗一出来就能直接打字
@@ -85,7 +85,7 @@ internal fun CaptchaDialog(
         description = "登录状态已保存，只是这次会话过期了。输入图中 4 位字符即可继续读取。",
         actions = {
             GlassDialogButton("取消", onClick = { onCancel() }, modifier = Modifier.weight(1f), enabled = !busy)
-            val canSubmit = !busy && code.trim().length >= 4
+            val canSubmit = !busy && bitmap != null && code.trim().length >= 4
             GlassDialogButton(
                 "确定",
                 onClick = { onSubmit(code.trim()) },

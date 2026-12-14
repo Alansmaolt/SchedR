@@ -1,5 +1,8 @@
 package com.schedule.rachelding.ui.agenda
 
+import com.schedule.rachelding.data.model.onDate
+import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
 import androidx.compose.animation.core.animateFloatAsState
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -119,17 +122,6 @@ fun AgendaScreen(
     }
 
     val settings = state.settings
-    // ★ 必须走 mergedCourses，不能只取 state.schedule?.courses。
-    //
-    // 手动添加的课程存在 AppSettings.customCourses 里，不在教务课表缓存中。
-    // 原来这一行只读教务课，导致「课表页能看到、日程页完全看不到」——
-    // 两张页面对同一天给出不同答案。统一由 CourseMerge.kt 拼接。
-    //
-    // 包一层 remember：mergedCourses 在有手动课时会新建 list 对象，
-    // 不记住的话下面 dayCourses 的 remember key 每次都变，白白重算。
-    val courses = remember(state.schedule, settings.customCourses) {
-        mergedCourses(state.schedule, settings)
-    }
     val pts = settings.periodTimes()
     // ★ 开学日期必须走 termStartFor() 的兜底，不能直接读 termStartEpochDay。
     //
@@ -145,6 +137,7 @@ fun AgendaScreen(
         ?: state.schedule?.let { TermSpec(it.xnm, it.term) }
         ?: TermSpec(TermCalculator.autoTerm().xnm, TermCalculator.autoTerm().term)
     val termStart: LocalDate = settings.termStartFor(termSpec)
+    val courses = remember(state.schedule, settings, termStart) { mergedCourses(state.schedule, settings, termStart) }
     val week = TermCalculator.weekOf(termStart, today)
     // termStart 已非空，这里只需判断「今天是否已到开学」以及周次是否越界。
     val inTerm = !today.isBefore(termStart) && week <= settings.termWeeks
@@ -165,7 +158,7 @@ fun AgendaScreen(
         courses, today, week, settings.hiddenCourses, inTerm, state.courseAdjustments,
     ) {
         if (!inTerm) {
-            emptyList()
+            courses.filter { it.exam?.date == today }.sortedBy { it.startClock(pts) }
         } else {
             // ⚠ 不能先按 today.dayOfWeek 过滤再调 applyAdjustments。
             //
@@ -188,8 +181,8 @@ fun AgendaScreen(
                 // 占位（已停课 / 已调走）不算「今天要上」，直接跳过
                 .filter { !it.isPlaceholder }
                 .map { it.course }
-                .filter { it.dayOfWeek == today.dayOfWeek.value && week in it.weeks }
-                .sortedBy { it.startPeriod }
+                .filter { it.onDate(today, week) }
+                .sortedBy { it.startClock(pts) }
         }
     }
 
@@ -206,10 +199,8 @@ fun AgendaScreen(
 
     // 今天的时间跨度：第一节课开始 → 最后一节结束
     val timeRange = remember(dayCourses, pts) {
-        val first = dayCourses.minOfOrNull { it.startPeriod }
-        val last = dayCourses.maxOfOrNull { it.endPeriod }
-        val start = first?.let { pts.getOrNull(it - 1)?.startText() }
-        val end = last?.let { pts.getOrNull(it - 1)?.endText() }
+        val start = dayCourses.mapNotNull { it.startClock(pts) }.minOrNull()
+        val end = dayCourses.mapNotNull { it.endClock(pts) }.maxOrNull()
         if (start != null && end != null) "$start – $end" else null
     }
     // 今日节次点阵：有课取该课的马卡龙色，空节是浅灰点
@@ -232,7 +223,7 @@ fun AgendaScreen(
         }
         if (idx >= 0) idx + 1 else 0
     }
-    val ongoing = allRows.filterIsInstance<AgendaRow.Course>().firstOrNull { it.state == SlotState.ONGOING }
+    val ongoing = allRows.filterIsInstance<AgendaRow.Course>().filter { it.state == SlotState.ONGOING }.minByOrNull { it.course.exam == null }
     val next = allRows.filterIsInstance<AgendaRow.Course>().firstOrNull { it.state == SlotState.NEXT }
     // ★ 正在上的那门课只保留一处。
     //
@@ -245,7 +236,7 @@ fun AgendaScreen(
     //   视觉上就是「大卡 = 此刻」，往下才是还没上的课。
     val rows = remember(allRows, ongoing) {
         if (ongoing == null) allRows
-        else allRows.filterNot { it is AgendaRow.Course && it.state == SlotState.ONGOING }
+        else allRows.filterNot { it === ongoing }
     }
 
     // 顶部标题与日期固定在屏幕上方，不随内容滚动。
@@ -263,7 +254,8 @@ fun AgendaScreen(
             week = week,
             termWeeks = settings.termWeeks,
             inTerm = inTerm,
-            total = dayCourses.size,
+            total = dayCourses.count { it.exam == null },
+            examCount = dayCourses.count { it.exam != null },
             timeRange = timeRange,
             dots = dots,
             activePeriod = activePeriod,
@@ -317,6 +309,7 @@ private fun AgendaHeader(
     termWeeks: Int,
     inTerm: Boolean,
     total: Int,
+    examCount: Int,
     /** 今天第一节课开始 ~ 最后一节结束，例如 "08:20 – 12:00" */
     timeRange: String?,
     /** 今天每一节的占位色：null = 空节 */
@@ -373,6 +366,7 @@ private fun AgendaHeader(
                 buildString {
                     append("$dateText $dayName")
                     if (total > 0) append(" · $total 节课")
+                    if (examCount > 0) append(" · $examCount 场考试")
                 },
                 fontSize = CdsType.body,
                 color = InkMid,
@@ -889,6 +883,12 @@ private fun nowStatus(
     now: LocalTime,
     isOngoing: Boolean,
 ): NowStatus {
+    row.course.exam?.let { exam ->
+        val target = LocalTime.ofSecondOfDay((if (isOngoing) exam.end else exam.start) * 60L)
+        val remain = formatRemain(minutesUntil(now, target).coerceAtLeast(0).toInt())
+        return NowStatus(if (isOngoing) "考试中" else "即将考试",
+            if (isOngoing) "还有$remain 结束" else "还有$remain 开考", null, isOngoing)
+    }
     val startP = row.course.startPeriod
     val endP = row.course.endPeriod
     val multi = endP > startP
@@ -987,16 +987,13 @@ private fun buildRows(
 ): List<AgendaRow> {
     if (courses.isEmpty() || pts.isEmpty()) return emptyList()
 
-    fun startOf(p: Int) = pts.getOrNull(p - 1)?.let { LocalTime.of(it.startHour, it.startMinute) }
-    fun endOf(p: Int) = pts.getOrNull(p - 1)?.let { LocalTime.of(it.endHour, it.endMinute) }
-
     val out = mutableListOf<AgendaRow>()
     var insertedNow = false
     var nextMarked = false
 
     for (course in courses) {
-        val start = startOf(course.startPeriod) ?: continue
-        val end = endOf(course.endPeriod) ?: start
+        val start = course.startClock(pts) ?: continue
+        val end = course.endClock(pts) ?: start
 
         if (!insertedNow && now.isBefore(start)) {
             out.add(AgendaRow.Now)
@@ -1004,8 +1001,8 @@ private fun buildRows(
         }
 
         val state = when {
-            !now.isBefore(start) && !now.isAfter(end) -> SlotState.ONGOING
-            now.isAfter(end) -> SlotState.DONE
+            !now.isBefore(start) && now.isBefore(end) -> SlotState.ONGOING
+            !now.isBefore(end) -> SlotState.DONE
             !nextMarked -> {
                 nextMarked = true
                 SlotState.NEXT

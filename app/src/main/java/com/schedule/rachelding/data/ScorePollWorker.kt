@@ -20,18 +20,7 @@ import java.util.concurrent.TimeUnit
 /**
  * 后台轮询成绩，发现新增就发通知。
  *
- * ── 为什么这个 Worker 能成立 ────────────────────────────────────────
- * 之前一直不敢做，因为 URP 登录要图形验证码，而 session 是固定 1 小时
- * 绝对超时（实测心跳续期无效）。每次轮询都要重新过验证码，等于必须
- * 有人盯着。
- *
- * 现在验证码交给 captcha_ocr 自动识别（手机本地建会话、服务端只认图），
- * 配合 urp_bridge 的 cookie 落盘，链条变成：
- *
- *     restore_session 探活
- *       ├ 有效 → 直接 fetch_scores（不碰验证码）
- *       └ 失效 → login_auto（自动识别 + 自动换图重试）
- *                 └ 失败 → 记日志并退避，不反复撞风控
+ * 只在已登录且会话有效时查询。失效后提示手动验证。
  *
  * ── 通知策略 ───────────────────────────────────────────────────────
  * 首次只建基线不通知（否则一开开关就被历史成绩刷屏）。
@@ -79,75 +68,14 @@ class ScorePollWorker(
 
         try {
             // ── ① 探活：能复用就直接抓，省掉验证码 ──────────────────
-            var alive = runCatching { repo.sessionState(probe = true).alive }.getOrDefault(false)
-            log.info(if (alive) "会话有效，直接读取成绩" else "会话已过期，尝试自动登录")
-
-            // ── ② 需要时自动登录 ─────────────────────────────────
-            if (!alive) {
-                val account = settings.account
-                val password = runCatching { repo.decryptPassword() }.getOrNull()
-                if (account.isBlank() || password.isNullOrBlank()) {
-                    log.warn("没有可用的账号密码，无法自动登录")
-                    save(ctx) { st -> st.copy(
-                        lastResult = "need_login",
-                        lastMessage = "未保存账号密码，请先在设置里登录一次",
-                        failStreak = st.failStreak + 1,
-                        sessionAlive = false,
-                    ) }
-                    return Result.success()
-                }
-
-                val r = repo.loginAuto()
-                alive = r.ok
-
-                if (r.ok) {
-                    // ★ 登录成功要写得足够细：时间、耗时、试了几次、用的哪张码。
-                    //   出问题时这是唯一能回溯的东西。
-                    log.info(
-                        "登录成功 · 耗时 ${r.ms}ms · 试码 ${r.attempts} 次" +
-                            (if (r.guess.isNotBlank())
-                                " · 验证码 ${r.guess}（置信度 ${"%.2f".format(r.confidence)}）"
-                             else "")
-                    )
-                    if (r.trail.isNotEmpty()) {
-                        log.info("登录轨迹：${r.trail.joinToString(" | ")}")
-                    }
-                    save(ctx) { st -> st.copy(
-                        lastLoginAt = System.currentTimeMillis(),
-                        lastLoginMode = "auto",
-                        lastLoginMs = r.ms,
-                        lastLoginAttempts = r.attempts,
-                        loginCount = st.loginCount + 1,
-                        sessionAlive = true,
-                    ) }
-                } else {
-                    log.warn("自动登录失败（${r.ms}ms，试码 ${r.attempts} 次）：${r.reason}")
-                    if (r.trail.isNotEmpty()) {
-                        log.warn("失败轨迹：${r.trail.joinToString(" | ")}")
-                    }
-                    var streak = 0
-                    save(ctx) { st ->
-                        streak = st.failStreak + 1
-                        log.warn("自动登录失败，连续第 $streak 次")
-                        st.copy(
-                            lastResult = "need_login",
-                            lastMessage = "自动登录失败：${r.reason.ifBlank { "验证码或密码问题" }}",
-                            failStreak = streak,
-                            sessionAlive = false,
-                            lastLoginAttempts = r.attempts,
-                        )
-                    }
-                    // 连续 3 次失败就提示用户，之后不再打扰
-                    if (streak == 3) {
-                        ScoreNotifier.notifyPollBroken(ctx, "连续 3 次自动登录失败，成绩轮询已暂停。打开 App 手动登录一次即可恢复。")
-                    }
-                    return Result.retry()
-                }
-            } else {
-                // 复用会话也要记一笔，否则日志里看不出「为什么这次没登录」
-                log.info("复用已有会话（免登录）")
+            val state = repo.sessionState(probe = true)
+            if (!state.alive) {
+                val message = "请打开教务页面手动验证"
+                log.warn(message)
+                save(ctx) { st -> st.copy(lastResult = "need_login", lastMessage = message,
+                    sessionAlive = false, failStreak = st.failStreak + 1) }
+                return Result.success()
             }
-
             // ── ③ 抓成绩 ─────────────────────────────────────────
             // 注意：这里的 Result 是 UrpRepository.Result<T>（自定义类），
             // 不是 kotlin.Result，没有 isSuccess/getOrThrow。
@@ -165,7 +93,7 @@ class ScorePollWorker(
                     sessionAlive = !result.needsLogin,
                     serverReachable = true,
                 ) }
-                return if (result.needsLogin) Result.retry() else Result.success()
+                return Result.success()
             }
 
             val items = result.items

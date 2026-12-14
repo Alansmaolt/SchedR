@@ -526,6 +526,7 @@ fun MainScaffold(viewModel: MainViewModel) {
                             kaoyanScore = appContainer.kaoyanScore,
                             kaoyanProfile = appContainer.kaoyanProfile,
                             settings = state.settings,
+                            onChangeExam = appContainer.settings::changeManualExam,
                             onPickSchool = viewModel::setStudySchool,
                             focusSection = state.studySectionRequested,
                             studyBaseUrl = state.settings.studyBaseUrl.ifBlank { state.settings.baseUrl },
@@ -801,14 +802,23 @@ fun MainScaffold(viewModel: MainViewModel) {
 
     // 检查更新：冷启动在后台静默查一次（12 小时内不重复），命中就弹窗
     LaunchedEffect(Unit) { viewModel.autoCheckUpdate() }
+    // 远程公告：同一时机拉一次（30 分钟节流），命中就弹一次
+    LaunchedEffect(Unit) { viewModel.autoCheckNotice() }
     // 常驻后台不销毁时 LaunchedEffect 不会重跑；回到前台再查一次（12h 节流在 VM 里）
     val lcOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lcOwner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
             if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.autoCheckUpdate()
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.autoCheckNotice()
         }
         lcOwner.lifecycle.addObserver(obs)
         onDispose { lcOwner.lifecycle.removeObserver(obs) }
+    }
+    state.notice?.let { n ->
+        com.schedule.rachelding.ui.notice.NoticeDialog(
+            notice = n,
+            onClose = { viewModel.dismissNotice() },
+        )
     }
     state.updateAvailable?.let { info ->
         com.schedule.rachelding.ui.update.UpdateDialog(

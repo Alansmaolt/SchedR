@@ -15,6 +15,7 @@ import com.schedule.rachelding.data.TermCalculator
 import com.schedule.rachelding.data.TermSpec
 import com.schedule.rachelding.data.local.AppSettings
 import com.schedule.rachelding.data.local.mergedCourses
+import com.schedule.rachelding.data.local.displayWeeks
 import com.schedule.rachelding.data.model.CachedSchedule
 import com.schedule.rachelding.data.model.PeriodTime
 import com.schedule.rachelding.data.model.CourseChange
@@ -97,6 +98,8 @@ data class MainUiState(
     val updateChecking: Boolean = false,
     /** 查到新版本且用户没选「不再提示」时才非空：驱动首页弹窗 */
     val updateAvailable: com.schedule.rachelding.data.update.UpdateInfo? = null,
+    /** 远程公告：启动/回前台拉一次，命中且未读才非空（不进通知栏，只弹一次） */
+    val notice: com.schedule.rachelding.data.notice.RemoteNotice? = null,
     /** 手动检查更新的一次性提示（已是最新 / 检查失败），显示在关于页 */
     val updateHint: String? = null,
     /** 一次性提示是否为错误色 */
@@ -204,6 +207,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     schedule = if (adopt) fresh else it.schedule,
                     syncMessage = if (adopt) null else it.syncMessage)
             }
+            if (settings.manualExams != previous.manualExams || settings.schoolExams != previous.schoolExams ||
+                settings.baseUrl != previous.baseUrl) {
+                rescheduleClassReminders()
+                if (settings.autoAlarmEnabled) ClassAlarm.rescheduleAsync(getApplication(), container.settings)
+                runCatching { com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(getApplication()) }
+            }
         }
     }
 
@@ -280,7 +289,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loggedIn = s.account.isNotBlank(),
                 settings = s,
                 term = term,
-                week = TermCalculator.weekOf(termStartOf(s, term), today).coerceIn(1, s.termWeeks),
+                week = TermCalculator.weekOf(termStartOf(s, term), today).coerceIn(1, s.displayWeeks(termStartOf(s, term))),
                 schedule = schedule,
             )
         }
@@ -441,20 +450,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(firstFetchActive = true, firstFetchFailed = false, fetchLogs = emptyList())
         }
 
-        // 用临时凭据同步：不写 DataStore，靠参数直接传给 Python 侧。
-        // repository.sync 读的是 settings.first()，所以这里必须先落一次
-        // 「临时」凭据才能让下游拿到账号密码；因此下面失败时会立刻回滚。
+        // 首次同步直接使用输入值，仅在勾选记住密码时持久化。
         val previous = container.settings.first()
         container.settings.saveCredentials(account, password.takeIf { remember }, baseUrl, remember)
 
-        val outcome = doSync(null, captcha) { msg -> logTo(msg) }
+        val outcome = doSync(null, captcha, password) { msg -> logTo(msg) }
 
         when (outcome) {
             is ScheduleRepository.SyncOutcome.Failure -> {
                 // 登录/同步失败：回滚账号密码，保持「未登录」，
                 // 让用户能看到错误并修正，而不是被放进课程页。
                 rollbackCredentials(previous, baseUrl)
-                // 把 Python 侧最近一次登录尝试的真实结果打进日志，
+                // 把 客户端最近一次登录尝试的真实结果打进日志，
                 // 以后遇到「登录失败」可以直接看出是验证码错、密码错，
                 // 还是服务端返回了登录页。
                 runCatching {
@@ -538,7 +545,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 baseUrl = previous.baseUrl,
                 remember = previous.rememberPassword,
             )
-            // 失败时 Python 侧可能已建立半登录会话，一并丢掉，
+            // 失败时 客户端可能已建立半登录会话，一并丢掉，
             // 否则下次同步会命中这个坏会话。
             container.urp.discardSession()
         }
@@ -570,10 +577,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             logTo("连接教务系统，登录账号…")
-            // captcha 传空：让 Python 侧抛 NEED_CAPTCHA，
+            // captcha 传空：让 客户端抛 NEED_CAPTCHA，
             // sync() 会返回 NeedsCaptcha，UI 就会弹出验证码框让用户重填。
             // 这样「重试」= 重新走一遍完整登录（含验证码），而不是拿旧图硬试。
-            val outcome = doSync(null, "") { msg -> logTo(msg) }
+            val outcome = doSync(null, "", pending?.password) { msg -> logTo(msg) }
             if (outcome is ScheduleRepository.SyncOutcome.Failure) {
                 logTo("获取失败：${outcome.message}")
                 // ★ 凭据类错误必须退回登录页，不能停在进度页反复重试。
@@ -646,7 +653,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * 判断失败原因是否属于「凭据问题」——这类错误重试无意义，必须回登录页改账号密码。
      *
-     * 关键词来自 urp_bridge.py 里 login() 抛出的实际文案：
+     * 关键词来自 UrpClient 里 login() 抛出的实际文案：
      *   「学号或密码错误」「验证码错误，请重新输入」「NEED_CAPTCHA」
      * 以及 UrpRepository 转发时的同义串。
      */
@@ -666,15 +673,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             container.backgroundSyncError.value = null
 
-            // ★ 退出必须把 Python 侧的教务会话一起丢掉。
-            //
-            // 原来只清了 DataStore 和课表缓存，没动 urp_bridge 里的
-            // _SESSIONS（进程内）与 filesDir/urp/*.lwp（磁盘 cookie）。
-            // 后果：换账号登录后，课表/考试/成绩仍可能命中上一个账号的会话，
-            // 表现为「用 A 的账号看到 B 的课表」，或者明明改了账号还是旧数据。
-            //
-            // discardSession 内部会 discard_cookies + reset_session，
-            // 两个都清掉才算是真正退出。
+            // 退出时同步清除两所学校的客户端状态。
             runCatching { container.urp.discardSession() }
 
             container.settings.logout()
@@ -725,13 +724,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun doSync(
         term: TermSpec? = null,
         captcha: String? = null,
+        inputPassword: String? = null,
         onLog: (String) -> Unit = {},
     ): ScheduleRepository.SyncOutcome {
         if (_state.value.syncing) {
             return ScheduleRepository.SyncOutcome.Failure("已有同步任务在进行")
         }
         _state.update { it.copy(syncing = true, syncMessage = null) }
-        val outcome = container.repository.sync(term, captcha, onLog)
+        val outcome = container.repository.sync(term, captcha, inputPassword, onLog)
         when (outcome) {
             is ScheduleRepository.SyncOutcome.Success -> {
                 container.backgroundSyncError.value = null
@@ -817,7 +817,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(noteCourseRequested = null) }
 
     fun selectWeek(week: Int) =
-        _state.update { it.copy(week = week.coerceIn(1, it.settings.termWeeks), syncMessage = null) }
+        _state.update { it.copy(week = week.coerceIn(1, it.settings.displayWeeks(it.settings.termStartFor(it.term ?: TermCalculator.autoTerm()))), syncMessage = null) }
 
     fun changeWeek(delta: Int) = selectWeek(_state.value.week + delta)
 
@@ -825,7 +825,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value.settings
         val term = _state.value.term ?: return
         _state.update {
-            it.copy(week = TermCalculator.weekOf(termStartOf(s, term), today).coerceIn(1, s.termWeeks))
+            it.copy(week = TermCalculator.weekOf(termStartOf(s, term), today).coerceIn(1, s.displayWeeks(termStartOf(s, term))))
         }
     }
 
@@ -1114,11 +1114,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *
      * 现在这个开关是真的会跑的：
      *   开启 → 排一个每 60 分钟的 WorkManager 周期任务，
-     *          任务里探活 → 必要时自动登录 → 抓成绩 → 指纹比对 → 有新增就通知。
-     *   关闭 → 取消任务，并清掉失败连击计数。
-     *
-     * 之所以现在才敢接上：以前没有自动识别验证码，每次轮询都要人盯着输图，
-     * 定时任务等于每次必然失败。现在 captcha_ocr 补上了这一环。
+     *          仅在已登录时检查成绩。关闭后取消任务。
      */
     /**
      * 梧州「后台保持登录」。
@@ -1144,18 +1140,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { container.settings.setWzzyPollEnd(value); reloadSettings() }
     }
 
-    /** 确保教务会话可用：探活失败就用保存的账号密码自动重登。 */
+    /** 仅检查会话。失效后由用户在教务页面完成验证。 */
     suspend fun ensureUrpSession(): Boolean = runCatching {
-        val repo = container.urp
-        if (repo.sessionState(probe = true).alive) true
-        else repo.loginAuto().ok
+        container.urp.sessionState(probe = true).alive
     }.getOrDefault(false)
 
     /** 用教务会话抓页面 HTML。 */
     suspend fun urpFetchHtml(url: String): String = runCatching { container.urp.fetchHtml(url) }.getOrDefault("")
 
-    /** 给 WebView 打开教务受保护页面用的 cookie。 */
-    suspend fun urpCookieJson(): String = runCatching { container.urp.cookiesJson() }.getOrDefault("[]")
 
     fun setUrpHeartbeatServiceEnabled(value: Boolean) {
         viewModelScope.launch {
@@ -1562,22 +1554,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 自动检查只在后台默默失败（断网、被墙、GitHub 抽风时弹错误框只会吓人）。
      */
     fun checkUpdate(manual: Boolean = false) {
-        //
-        // 它读到的只能是公开仓库的 update.json / Release，一旦提示“升级”，
-        // 引导去用公开版，私人功能全丢。所以直接不发这次网络请求，也不弹窗。
-        // 公开版的 UPDATE_MANIFEST_ENABLED = true，行为与引入变体前完全一致。
-        if (!com.schedule.rachelding.BuildConfig.UPDATE_MANIFEST_ENABLED) {
-            if (manual) {
-                _state.update {
-                    it.copy(
-                        updateChecking = false,
-                        updateAvailable = null,
-                        updateHintError = false,
-                    )
-                }
-            }
-            return
-        }
         if (_state.value.updateChecking) return
         val primary = _state.value.settings.updateManifestUrl.trim()
         _state.update { it.copy(updateChecking = true, updateHint = null, updateHintError = false) }
@@ -1641,6 +1617,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 关掉更新弹窗（「以后再说」），不记住任何东西，下次仍会提示 */
+    /** 远程公告上一次拉取时间（30 分钟节流） */
+    private var lastNoticeCheckAt = 0L
+
+    /**
+     * 拉一次远程公告。
+     *
+     * ── 节流为什么是 30 分钟 ──────────────────────────────────────
+     * 更新检查是 12 小时，因为版本不会天天变；公告恰恰是「临时有事要说」，
+     * 12 小时节流等于收不到。30 分钟 + 每次回前台触发，覆盖「用户当天开App」的场景。
+     *
+     * 整条链每个源 1.2 秒超时、共三个源，最坏 3.6 秒，全在 IO 线程，
+     * 失败静默 —— 网络多烂都不该影响启动。
+     */
+    fun autoCheckNotice() {
+        val now = System.currentTimeMillis()
+        if (now - lastNoticeCheckAt < 30 * 60 * 1000L) return
+        lastNoticeCheckAt = now
+        viewModelScope.launch {
+            val n = runCatching {
+                withContext(Dispatchers.IO) {
+                    com.schedule.rachelding.data.notice.NoticeCenter.fetch(getApplication())
+                }
+            }.getOrNull() ?: return@launch
+            _state.update { it.copy(notice = n) }
+        }
+    }
+
+    /** 关掉公告并记住已读：同一条 id 之后不再弹（服务端换 id 才会再弹）。 */
+    fun dismissNotice() {
+        val n = _state.value.notice ?: return
+        _state.update { it.copy(notice = null) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    com.schedule.rachelding.data.notice.NoticeCenter
+                        .markSeen(getApplication(), n.id)
+                }
+            }
+        }
+    }
+
     fun dismissUpdatePrompt() = _state.update { it.copy(updateAvailable = null) }
 
     /** 用户选择「这个版本不再提示」 */

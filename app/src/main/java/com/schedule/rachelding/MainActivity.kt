@@ -32,19 +32,13 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // ── 窗口背景对齐 App 内主题偏好 ─────────────────────────────
-        // 为什么需要这一步：
-        //   Manifest 主题的 values/ 与 values-night/ 跟随的是**系统**深色开关，
-        //   而 App 内的「外观」是用户自己选的（可能系统深色、App 选浅色）。
-        //   两者不一致时，启动那一瞬会按系统走 —— 于是 App 是浅色，启动画面却是黑的。
-        //
-        //   在 super.onCreate 之前读偏好并设置窗口背景，就能让启动窗口与
-        //   首帧之后的界面一致。
-        //
-        // 注意：ThemePreference.mode 是同步的静态状态，由 TimetableTheme 在
-        // 上一帧写入；冷启动时它可能是默认值 System，所以这里同时参考
-        // AppSettings 的持久化值（settings 在 Application 里已就绪）。
-        val dark = resolveDarkForWindow()
+        // 系统配置已包含 Android 12+ 的应用夜间模式。热启动直接用内存中的偏好。
+        val dark = when (com.schedule.rachelding.ui.theme.ThemePreference.mode.stored) {
+            "light" -> false
+            "dark" -> true
+            else -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
         window.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(
                 if (dark) 0xFF0B0B0B.toInt() else 0xFFEDEDF1.toInt()
@@ -58,8 +52,9 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra("open_express", false) == true) {
             com.aggapp.app.notify.ExpressOpenRequest.pending = true
         }
-        // 自动备份：一天最多一次（只留最近 8 份）；失败静默，绝不挡主流程
+        // 自动备份：一天最多一次，保留上限由 BackupManager 统一处理；失败静默，绝不挡主流程
         lifecycleScope.launch {
+            kotlinx.coroutines.delay(2000)
             runCatching {
                 com.schedule.rachelding.data.backup.BackupManager(this@MainActivity).autoBackupIfNeeded()
             }
@@ -69,62 +64,6 @@ class MainActivity : ComponentActivity() {
                 AppRoot(viewModel)
             }
         }
-    }
-
-    /**
-     * 判断启动窗口该用深色还是浅色底。
-     *
-     * ★ 必须同步读持久化设置，不能用 ThemePreference.mode：
-     *   后者只由 MainViewModel 在启动后写入，冷启动那一刻还是默认值 System，
-     *   于是「App 内选浅色、系统是深色」时会错误地走深色分支 ——
-     *   表现就是 App 是浅色，启动画面却是黑的。
-     *
-     * 读 DataStore 的 preferences 文件（同步 IO，几十字节，可接受）。
-     * 读失败一律回退到系统设置。
-     */
-    private fun resolveDarkForWindow(): Boolean {
-        val appMode = runCatching { readThemeModeFromDisk() }.getOrNull()
-        return when (appMode) {
-            "light" -> false
-            "dark" -> true
-            else -> (resources.configuration.uiMode and
-                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
-        }
-    }
-
-    /**
-     * 同步读取 DataStore 里的 theme_mode。
-     *
-     * DataStore 的 preferences 是 protobuf 格式，这里不做完整解析，
-     * 只在字节里找 "theme_mode" 后面紧跟的取值 —— 对我们足够，
-     * 且不需要引入额外的同步 API 或阻塞协程。
-     */
-    private fun readThemeModeFromDisk(): String? {
-        val f = java.io.File(filesDir, "datastore/timetable_settings.preferences_pb")
-        if (!f.exists()) return null
-        val bytes = f.readBytes()
-        val key = "theme_mode".toByteArray()
-        val idx = indexOfBytes(bytes, key) ?: return null
-        // key 之后是长度前缀 + 值，直接在后面 32 字节里匹配已知枚举
-        val tail = String(bytes, idx, minOf(64, bytes.size - idx), Charsets.ISO_8859_1)
-        return when {
-            tail.contains("dark") -> "dark"
-            tail.contains("light") -> "light"
-            tail.contains("system") -> "system"
-            else -> null
-        }
-    }
-
-    private fun indexOfBytes(hay: ByteArray, needle: ByteArray): Int? {
-        if (needle.isEmpty() || hay.size < needle.size) return null
-        outer@ for (i in 0..hay.size - needle.size) {
-            for (j in needle.indices) {
-                if (hay[i + j] != needle[j]) continue@outer
-            }
-            return i
-        }
-        return null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -137,6 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // 打开 App 即回写桌面 Widget（数据可能因同步/设置变化而过期）
         WidgetUpdater.requestUpdateAll(this)
+        (application as TimetableApp).refreshForeground()
     }
 
     /** 桌面 Widget / 学习通通知深链 */

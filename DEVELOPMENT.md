@@ -12,7 +12,7 @@
 5. 构建与本地运行
 6. 发布流程（GitHub / Gitee）
 7. 核心业务模块
-8. Python 桥接层
+8. Kotlin 教务客户端
 9. 数据存储
 10. 设计系统 CDS 与动效
 11. 开发约定与最佳实践
@@ -28,7 +28,7 @@
 SchedR 是一个面向大学生的 Android 全能工具箱，围绕「课表」展开，聚合成绩、考试、学习通作业、图书馆座位预约、空闲教室、快递取件、宿舍电费、洗衣饮水（U净）、好友课表、考研/六级等。
 
 - **主要用户**：天津工业大学（URP 教务 / `jwxs.tiangong.edu.cn`）学生；同时支持梧州职业学院（金智 / KINGOSOFT）。
-- **技术定位**：Compose 原生 UI + 内嵌 CPython 处理各校私有协议；单 APK、单 Activity 承载多覆盖层页面。
+- Compose 原生 UI 与 Kotlin 数据层。
 - **设计基调**：Apple HIG 风格的「克制、分组清晰、原生感」；自建 CDS 设计系统统一白卡/圆角/字号/动效。
 
 ---
@@ -41,11 +41,10 @@ SchedR 是一个面向大学生的 Android 全能工具箱，围绕「课表」�
 | UI | Jetpack Compose（BOM `2025.12.01`）、Material3、material-icons-extended |
 | 架构 | 单 Activity + Compose 覆盖层；Repository + ViewModel/状态机 |
 | 异步 | Kotlin Coroutines / Flow；WorkManager 2.11.2（成绩轮询、保活） |
-| 内嵌脚本 | Chaquopy 17.0.0，CPython 3.12（用于 URP/金智/学习通私有协议、验证码 OCR） |
-| 网络 | OkHttp 4.12（部分）、Python `requests`（vendor 版）+ 标准库 urllib |
+| 网络 | OkHttp、jsoup |
 | 序列化 | kotlinx.serialization 1.11、org.json |
 | 存储 | DataStore Preferences（设置）+ 文件（JSON/lwp/缓存） |
-| 扫码 | ZXing embedded 4.3、CameraX + ML Kit |
+| 扫码 | CameraX + ZXing Core |
 | 支付宝 | alipaysdk-android 15.8.36（电费缴费跳转） |
 | 列表交互 | `sh.calvin.reorderable` 3.1（长按拖动排序） |
 | 玻璃材质 | `io.github.kyant0:backdrop` / `shapes`（液态玻璃折射） |
@@ -64,7 +63,6 @@ app/src/main/java/
 │  │  ├─ ScheduleRepository.kt       # 课表抓取与同步
 │  │  ├─ WzzyRepository.kt           # 梧州金智教务
 │  │  ├─ ScoreCache.kt / ScorePollWorker.kt / ScorePollLog.kt  # 成绩缓存/轮询/日志
-│  │  ├─ OcrAuth.kt                  # OCR 网关设备授权
 │  │  ├─ backup/ kaoyan/ model/ pickup/ ujing/ update/
 │  │  ├─ local/                      # 本地存储与常量（见 §9）
 │  │  └─ xuexitong/                  # 学习通：SeatRepository(座位) + homework/(作业)
@@ -82,19 +80,11 @@ app/src/main/java/
 │  ├─ app/{di,notify,sms,ui,update}
 │  ├─ core/{model,network,storage,webview}
 │  └─ platform/{api,jd,pdd,ryll,sf,taobao}   # 京东/拼多多/如云/顺丰/淘宝 平台适配
-app/src/main/python/                 # Chaquopy 内嵌 Python
-├─ urp_bridge.py    # URP 教务核心适配（登录/会话/成绩/考试/空闲教室）
-├─ wzzy_bridge.py   # 梧州金智教务
-├─ schedule_bridge.py
-├─ captcha_ocr.py / ocr_probe.py   # 验证码 OCR（走 de2 网关）
-├─ urp_json.py / kingo_des.py
-└─ requests.py      # vendor 的精简 requests（注意其 .post 缺陷，见 §8）
 docs/index.html                     # 官网（版本/下载/更新日志自动同步）
 .github/workflows/build.yml         # CI：构建 APK / 可选发 Release
 gradle.properties                   # 版本号、Gradle 调参
 ```
 
-> 约 **281 个 Kotlin 文件**、8 个 Python 模块。
 
 ---
 
@@ -108,12 +98,7 @@ ViewModel / 状态机 (如 UrpLoader, MainViewModel)
    │  调用
    ▼
 Repository (UrpRepository / SeatRepository / HomeworkRepository ...)
-   │  ①直接网络(OkHttp)  ②调用 Chaquopy：
-   ▼
-Python bridge (urp_bridge / wzzy_bridge ...)  ── cookie 落盘 files/urp/*.lwp
-   │
-   ▼
-各校私有协议 / OCR 网关(de2)
+   └─ Kotlin 客户端 → OkHttp → 对应学校
 ```
 
 要点：
@@ -128,7 +113,6 @@ Python bridge (urp_bridge / wzzy_bridge ...)  ── cookie 落盘 files/urp/*.l
 - JDK **21**（AGP 需要；太新的 JDK25 可能报 SDK 兼容问题）
 - Android SDK（compileSdk 36 / build-tools 36.0.0）
 - `local.properties` 写 `sdk.dir=<SDK 路径>`
-- Chaquopy：需 host 侧 **Python 3.12** 作为 `buildPython`（CI 用 `ubuntu-latest` 自带环境；本机可用 `CHAQUOPY_PYTHON` 指定）
 
 ### 5.2 版本号
 版本号写在 **`gradle.properties`**（不是 build.gradle）：
@@ -139,7 +123,7 @@ appVersionName=2.1.70
 原因：CI 的 Gradle 缓存 key 会 hash `*.gradle*`，版本一改缓存就失效；放 properties 里并单独 hash 只影响必要缓存。
 
 ### 5.3 ABI 策略
-- release 只打 `arm64-v8a`（省一份 Python 运行时 + OpenSSL，约 20MB）
+- Release 只打 arm64-v8a。
 - debug 含 `x86_64` 便于模拟器
 - 通过 task 名判断 Release 动态设 `abiFilters`（不能与 `splits.abi` 同时配置）
 
@@ -154,7 +138,6 @@ export ANDROID_HOME=/usr/lib/android-sdk
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew :app:assembleRelease      # 或 :app:compileReleaseKotlin 只做编译校验
 ```
-> 注意：本机 Chaquopy 需要 3.12；缺解释器时 assemble 会失败，可先只跑 `compileReleaseKotlin` 校验 Kotlin。
 
 ---
 
@@ -188,14 +171,14 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 ## 7. 核心业务模块
 
 ### 7.1 课表（URP / 金智）
-- 走 `ScheduleRepository`，URP 课表接口回调返回 `{xkxx,dateList,allUnits,...}`，Python 侧 `schedule_bridge/urp_bridge` 解析。
+- ScheduleRepository 调用 UrpClient，UrpCourseParser 解析课表。
 - 多学校：`AppSettings.baseUrl`（课表来源）与 `studyBaseUrl`（学习/成绩来源）分离，`SchoolPreset` 决定后端（URP / 金智）。
 - 手动课（`settings.customCourses`）与教务课合并用 `mergedCourses`（好友共同空闲必须用它，否则漏算）。
 
 ### 7.2 成绩 / 考试
 - `UrpRepository.fetchScores()/fetchExams()`，会话失效返回 `Result.needsLogin`。
 - UI 用 `UrpLoader` 状态机：`start()` 探会话→不可用弹 `CaptchaDialog`→登录成功 `doFetch` 重抓。
-- **登录态**：`urp_bridge.login()` 成功即 `_save_cookies` 落盘 `files/urp/urp_<md5>.lwp`；成绩/考试/空闲教室/后台保活共享同一会话。
+- 会话由 SchoolHttp 管理。失效后需要用户手动验证。
 - **后台保活**：`ScorePollWorker` 每约 1 小时探活+抓成绩，登录成功同样落盘，等于给会话续命（Spring Security 按「最后访问+超时」续期）。
 - 验证码：`CaptchaDialog`（白卡、24dp 圆角、自动聚焦、点图换张）；`UrpLoader.doFetch` 失败会**静默重试一次**。
 
@@ -220,8 +203,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
   - dayplus：0 今天 / 1 明天 / 2 后天。
 
 **实现要点**
-- 数据层：`UrpRepository.fetchFreeClassroom(campusNo,campusName,sections,dayplus,needSwitch)` → Python `free_classroom_fetch`。
-- **会话**：Python 侧直接用**登录后的内存会话**（`_SESSIONS`）的 cookie 发请求，不依赖磁盘、不先用课表接口探活（否则登录成功后仍会被判未登录→死循环）；同校区切换节次/日期时 `needSwitch=false` 省一次 POST。
+- UrpClient 在同一锁中完成教室筛选和查询。
 - **UI**：`ui/freeclassroom/FreeClassroomScreen.kt`
   - 顶栏（右上角刷新）+ 一行筛选胶囊（校区/日期/节次，点哪个弹对应 sheet）；
   - 节次：两节一组（1-2/3-4/5-6/7-8/9-10），**抄座位预约的「点开始组→点结束组」选连续区间**；
@@ -255,29 +237,12 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ---
 
-## 8. Python 桥接层
+## 8. Kotlin 教务客户端
 
-### 8.1 `urp_bridge.py`（URP 核心）
-职责：登录、会话保活、成绩/考试/空闲教室抓取。关键函数：
-- `configure(cookie_dir)`：注入 cookie 落盘目录（必须早于一切调用；启动时 `TimetableApp` 在后台线程调用 `UrpRepository.configureStorage()`）。
-- `_session()/restore_session()/heartbeat()`：建/恢复/续命会话（会话盘 `files/urp/urp_<md5>.lwp`）。
-- `fetch_captcha()/login()/login_auto()`：验证码与登录（URP 密码哈希：`md5(md5(pw+SALT)) * md5(md5(pw))`，SALT=`{Urp602019}`）。
-- `fetch_exams()/fetch_scores()`：抓取（先探菜单路径，再解析表格/JSON）。
-- `free_classroom_fetch(base,campus_no,campus_name,sections,dayplus,need_switch)`：见 §7.5。
-
-**重要结论/踩坑**
-- 教务 cookie 里 `student.urpSoft.cn` 等对 `jwxs.tiangong.edu.cn` 生效；**WebView 的 CookieManager 存不进带点域名**，所以走 Python 会话。
-- Spring Security 会话按「最后访问+超时」判过期，`heartbeat()` 定期访问即可续命。
-- **`_login_ok()` 用课表接口探活，对刚登录会话可能返回失败**——不要用它作为「能否请求」的唯一判据。空闲教室因此改为「直接用登录内存会话 + 真实 GET 判定」。
-- **vendor 的 `requests.py` 的 `sess.post(data=dict)` 不生效**（表单没送出）→ POST 切校区类请求改用标准库 `urllib`。
-
-### 8.2 其它模块
-- `wzzy_bridge.py`：梧州金智（KINGOSOFT）登录/成绩/课表，无验证码，密码用 `kingo_des.py`。
-- `captcha_ocr.py` / `ocr_probe.py`：验证码 OCR，走 **de2 网关**（见 §13）；设备授权、token、403 自愈。
-- `requests.py`：精简版 requests（注意 §8.1 的 POST 缺陷）；`urp_json.py`、`schedule_bridge.py`：解析辅助。
-
----
-
+- SchoolHttp 限制跳转来源，URP 会话由 Android Keystore 加密保存。手动验证，过期后后台任务记录需要登录。
+- UrpClient 与 WzzyClient 负责两校请求，SchoolReports 与 WzzyCourses 处理报表与课表差异。
+- 梧州使用学校原有的 HTTP 入口，会话仅存内存。学期参数沿用 2026 年秋季配置。
+- 旧运行时文件和旧教务会话不再参加备份与恢复。
 ## 9. 数据存储
 
 **DataStore（`AppSettings`，`data/local/SettingsStore.kt`）** 关键字段：
@@ -286,8 +251,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 **文件（`filesDir`）**
 | 文件 | 用途 |
 |---|---|
-| `urp/urp_<md5>.lwp` | URP 会话 cookie（成绩/考试/空闲教室/保活共享） |
-| `urp/ocr_token.json` | OCR 设备 token |
+| noBackupFilesDir/urp.enc | 加密的教务登录状态 |
 | `quick_apps.json` | 常用应用（首页宫格）配置 |
 | `sheet_tools.json` | 上滑工具面板配置（与常用应用不同步） |
 | `free_classroom_order_<校区>.txt` | 空闲教室楼栋拖动顺序 |
@@ -342,7 +306,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ### 12.2 新增一所学校（后端）
 1. `data/local/SettingsStore.kt` 的 `SCHOOL_PRESETS` 加 `SchoolPreset(name, baseUrl, note, short, english)`。
-2. 新建 `XxxRepository` + `xxx_bridge.py` 实现登录/成绩/考试/课表抓取（参照 `wzzy_bridge.py`）。
+2. 新建学校客户端与 Repository。
 3. `TimetableApp.AppContainer` 注入该仓库；`StudyScreen` 按 `SchoolPreset.short` 分发到对应 Section。
 4. 依赖学校专属的功能（如空闲教室）要用 `baseUrl` 判定是否支持，不支持就在 UI 层拦截。
 
@@ -355,19 +319,15 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 | URP 教务 | `https://jwxs.tiangong.edu.cn`（登录 `/j_spring_security_check`、成绩/考试/空闲教室见 §7） |
 | 梧州金智 | `http://222.217.195.24:805/wzzyjw` |
 | 学习通（座位/作业） | `student.xuexitong` 系（见 `SeatRepository`/`homework`） |
-| OCR 网关 de2 | `http://de2.nodaroo.fun:26020`（`/health /stats /metrics /token/issue /token/status /admin/devices /admin/approve /admin/resettoken`；strict 审批） |
 | 更新清单 | Gitee `A3238267611/SchedR` / GitHub `Alansmaolt/SchedR` Releases |
 
 ---
 
 ## 14. 常见问题与踩坑
 
-- **「不管切哪个校区都显示同一栋楼（机械学院楼）」**：POST 切校区没生效——vendor `requests.py` 的 `.post(data=dict)` 无效，改标准库 urllib 发 POST。
 - **「输完验证码仍反复弹验证码」**：登录成功但没落盘 / 用了课表接口探活误判 / 从磁盘读过期 cookie。正解：用登录后的**内存会话**取数、忽略探活、成功后落盘。
 - **「切筛选/输完验证码弹『读取失败』要点重试」**：把取消异常当失败 / 首次取数偶发失败。正解：忽略 CancellationException + 失败自动重试一次 + 成功清错误。
 - **「楼栋拖动乱跳/闪退」**：LazyColumn 里混入了非拖动 item 导致索引错位。正解：列表只放可拖动项，摘要/错误移出。
-- **WebView 存不进带点域名 cookie**：改用 Python 会话请求，不依赖 WebView CookieManager。
-- **本地 assemble 失败**：多为 Chaquopy 缺 Python 3.12；先 `compileReleaseKotlin` 校验 Kotlin。
 - **CI 卡在 pending**：runner 排队；`concurrency` 为排队（非取消），连续 push 会顺次构建。
 
 ---
@@ -384,7 +344,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 | 梧州 | `data/WzzyRepository.kt` |
 | 座位 | `data/xuexitong/SeatRepository.kt`、`ui/seat/SeatScreen.kt` |
 | 作业 | `data/xuexitong/homework/*`、`ui/homework/HomeworkHost.kt` |
-| 空闲教室 | `ui/freeclassroom/FreeClassroomScreen.kt`、`app/src/main/python/urp_bridge.py::free_classroom_fetch` |
+| 空闲教室 | FreeClassroomScreen.kt、UrpClient.kt |
 | 快递 | `com/aggapp/**` |
 | 电费/U净/好友/考研 | `ui/power`、`ui/ujing`、`ui/friends`、`data/kaoyan` |
 | 设计系统 | `ui/theme/cds/*`、`ui/common/EmilMotion.kt` |

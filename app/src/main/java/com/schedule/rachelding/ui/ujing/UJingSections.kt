@@ -534,13 +534,27 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     fun hasBlePerm(): Boolean = blePerms.all {
         ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED
     }
+    // 探测要先记住「探哪一侧」：授权弹窗回来时列表可能已经变了，
+    // 不能再靠 firstOrNull 去猜（猜错就一直探另一台）。
+    var pendingProbeId by remember(s.dryerHubId) { mutableStateOf("") }
     val blePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        if (grants.values.all { it }) {
-            model.probeDryerLocal(ctx)
+        val id = pendingProbeId
+        pendingProbeId = ""
+        if (id.isNotBlank() && grants.isNotEmpty() && grants.values.all { it }) {
+            model.probeDryerLocal(ctx, id)
         } else {
             android.widget.Toast.makeText(ctx, "没给蓝牙权限，探测做不了", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun probeUnit(unit: com.schedule.rachelding.ui.ujing.DryerUnit) {
+        if (s.dryerBusy) return
+        if (hasBlePerm()) {
+            model.probeDryerLocal(ctx, unit.subDeviceId)
+        } else {
+            pendingProbeId = unit.subDeviceId
+            blePermLauncher.launch(blePerms)
         }
     }
     if (!s.loggedIn) {
@@ -872,32 +886,30 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
 
         }   // end showDiag
 
-        // 说明只在「确实查到状态、且该子设备残留占用」时出现。
-        // 查不到状态（status==-1）不触发 —— 那种情况下这条说明纯属误导。
-        val stuckUnits = s.dryers.filter { it.stuckBusy && it.status != -1 }
-        if (stuckUnits.isNotEmpty()) {
+        // 左右机各自一个探测入口。原来只有一个「探测机柜」按钮，
+        // 内部靠 firstOrNull 选机 —— 想查右机却总在问左机，等于白探。
+        val probeTargets = s.dryers.filter { it.stuckBusy || it.status == -1 }
+        if (probeTargets.isNotEmpty()) {
             Spacer(Modifier.height(CdsSpace.sm))
             UJingHint(
-                stuckUnits.joinToString("、") { it.name } +
-                    " 在服务端仍记为占用，但没有对应订单 —— 这是机柜侧状态未复位，" +
-                    "不代表真有人在用。可以直接点它尝试启动；" +
-                    "若提示「运行中」，给机柜断电重启或稍后再试。"
+                probeTargets.joinToString("、") { it.name } +
+                    " 的服务端状态不可信（占用但无订单 / 查询失败）。" +
+                    "点下面的按钮分别探测：会先记下服务端状态，连机柜同步完再读一次，两个数写在提示里。"
             )
-            Spacer(Modifier.height(CdsSpace.xs))
-            // 刷新只是把服务端的旧记录再读一遍；这里直接问机柜自己
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(CdsRadius.panel))
-                    .clickable(enabled = !s.dryerBusy) {
-                        if (hasBlePerm()) model.probeDryerLocal(ctx) else blePermLauncher.launch(blePerms)
-                    }
-                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
-            ) {
-                Text(
-                    if (s.dryerBusy) "探测中…" else "蓝牙探测机柜（看它到底活没活）",
-                    fontSize = CdsType.caption,
-                    color = UJingInk,
-                )
+            probeTargets.forEach { unit ->
+                Spacer(Modifier.height(CdsSpace.xs))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(CdsRadius.panel))
+                        .clickable(enabled = !s.dryerBusy) { probeUnit(unit) }
+                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+                ) {
+                    Text(
+                        if (s.dryerBusy) "探测中…" else "蓝牙探测${unit.name}",
+                        fontSize = CdsType.caption,
+                        color = UJingInk,
+                    )
+                }
             }
         }
     }

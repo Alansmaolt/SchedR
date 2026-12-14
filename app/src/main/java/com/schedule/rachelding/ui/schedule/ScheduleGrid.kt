@@ -133,6 +133,45 @@ private fun nowLineY(
     return null
 }
 
+internal data class CardPosition(val course: CourseBlock, val top: Float, val bottom: Float,
+                             val lane: Int = 0, val lanes: Int = 1)
+
+/** 考试与时间线共用行内比例。冲突组并排展示，不覆盖原课程。 */
+internal fun cardPositions(courses: List<CourseBlock>, periods: List<PeriodTime>): List<CardPosition> {
+    if (courses.none { it.exam != null }) return courses.map {
+        CardPosition(it, (it.startPeriod - 1).toFloat(), it.endPeriod.toFloat())
+    }
+    val cards = courses.map { c ->
+        val first = (c.startPeriod - 1).toFloat()
+        val last = c.endPeriod.toFloat()
+        val exam = c.exam
+        if (exam == null) CardPosition(c, first, last) else {
+            val start = nowLineY(periods, 1f, exam.start)?.coerceIn(first, last) ?: first
+            val end = nowLineY(periods, 1f, exam.end)?.coerceIn(first, last) ?: last
+            // 很短或完全位于课间的考试也要留出可点击的面积。
+            val top = minOf(start, last - 0.65f)
+            CardPosition(c, top, maxOf(top + 0.65f, end))
+        }
+    }.sortedBy { it.top }
+    val result = mutableListOf<CardPosition>()
+    val group = mutableListOf<CardPosition>()
+    val ends = mutableListOf<Float>()
+    fun flush() {
+        group.forEach { result += it.copy(lanes = ends.size) }
+        group.clear()
+        ends.clear()
+    }
+    for (card in cards) {
+        if (ends.all { it <= card.top }) flush()
+        val free = ends.indexOfFirst { it <= card.top }
+        val lane = if (free < 0) ends.size else free
+        if (free < 0) ends.add(card.bottom) else ends[lane] = card.bottom
+        group.add(card.copy(lane = lane))
+    }
+    flush()
+    return result
+}
+
 /**
  * 当前时间线：只画在「今天」那一列里的横线 + 左端圆点。
  *
@@ -466,26 +505,27 @@ fun ScheduleGrid(
                             }
                         }
                         // 课程卡：位置与高度严格由节次决定
-                        weekCourses
-                            .filter { it.dayOfWeek == day }
-                            .forEach { course ->
-                                val top = ((course.startPeriod - 1) * RowHeight.value).dp + 3.dp
-                                val cardHeight =
-                                    ((course.endPeriod - course.startPeriod + 1) * RowHeight.value).dp - 6.dp
+                        val dayCards = weekCourses.filter { it.dayOfWeek == day }
+                        val positions = remember(dayCards, periodTimes) { cardPositions(dayCards, periodTimes) }
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            positions.forEach { pos ->
+                                val cellWidth = maxWidth / pos.lanes
                                 CourseCard(
-                                    course = course,
-                                    narrow = narrow,
+                                    course = pos.course,
+                                    narrow = narrow || pos.lanes > 1,
                                     paletteMap = paletteMap,
                                     modifier = Modifier
-                                        .offset(y = top)
-                                        .height(cardHeight)
+                                        .offset(x = cellWidth * pos.lane, y = RowHeight * pos.top + 3.dp)
+                                        .width(cellWidth)
+                                        .height(RowHeight * (pos.bottom - pos.top) - 6.dp)
                                         .padding(horizontal = CdsSpace.hairline),
-                                    onClick = { onCourseClick(course) },
-                                    onLongClick = { onCourseLongClick(course) },
-                                    placeholderNote = placeholderNotes[course.stableKey],
+                                    onClick = { onCourseClick(pos.course) },
+                                    onLongClick = { onCourseLongClick(pos.course) },
+                                    placeholderNote = placeholderNotes[pos.course.stableKey],
                                 )
                             }
-                        // 排课草稿：半透明幽灵卡，压在真课程上面才看得见冲突
+                        }
+
                         draft?.slots?.forEachIndexed { index, slot ->
                             if (slot.day != day) return@forEachIndexed
                             val top = ((slot.start - 1) * RowHeight.value).dp + 3.dp
@@ -848,7 +888,7 @@ private fun CourseCard(
             }
         }
         // 底部浅色遮罩：教师 + 教室（居中）
-        if (!isPh && (course.teacher.isNotBlank() || course.place.isNotBlank())) {
+        if (!isPh && (course.exam != null || course.teacher.isNotBlank() || course.place.isNotBlank())) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -862,13 +902,13 @@ private fun CourseCard(
                     .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (course.teacher.isNotBlank()) {
+                if (course.exam != null || course.teacher.isNotBlank()) {
                     Text(
-                        course.teacher,
+                        course.exam?.time?.replace("–", "–\n") ?: course.teacher,
                         fontSize = 9.sp,
                         lineHeight = 10.sp,
                         color = pal.body,
-                        maxLines = 1,
+                        maxLines = if (course.exam != null) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )

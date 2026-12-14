@@ -274,7 +274,7 @@
 
         <!--
             全 App 唯一扫码页（座位签到 / U净 设备码共用）。
-            自绘界面 + CameraX + ML Kit，锁竖屏；样式只在 ui/scan 里改一处。
+            自绘界面 + CameraX + ZXing Core，锁竖屏；样式只在 ui/scan 里改一处。
         -->
         <activity
             android:name=".ui.scan.ScannerActivity"

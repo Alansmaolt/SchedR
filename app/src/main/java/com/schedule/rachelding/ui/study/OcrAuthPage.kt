@@ -21,15 +21,7 @@ import com.schedule.rachelding.ui.common.AppAlertDialog
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
-/**
- * 「后台保持登录」不可用说明。
- *
- * ★ 原先是设备授权弹窗（设备编码 + 赞赏审核 + 状态查询）。
- *   授权服务端已不可达（de2.nodaroo.fun:26020 连不上，8s 超时），
- *   且该功能本身已下线，故改为纯说明页：不再请求网络、不再展示设备编码与状态。
- *   恢复时把本函数的 state/onRefresh 参数加回来，并在 StudySections 里恢复
- *   LaunchedEffect { authState = OcrAuth.query(appCtx) } 即可，data/OcrAuth.kt 未改动。
- */
+/** 手动验证说明。 */
 @Composable
 fun OcrAuthDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -39,11 +31,11 @@ fun OcrAuthDialog(onClose: () -> Unit) {
     }
     AppAlertDialog(
         onDismissRequest = onClose,
-        title = { Text("此功能暂不可用", fontWeight = FontWeight.SemiBold) },
+        title = { Text("教务登录说明", fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 Text(
-                    "后台保持登录（成绩自动刷新）暂不可用。\n对此 App 满意的话，欢迎赞助。",
+                    "会话过期后，请在教务页面手动输入验证码重新登录。\n对此 App 满意的话，欢迎赞助。",
                     fontSize = 13.sp,
                     lineHeight = 20.sp,
                 )

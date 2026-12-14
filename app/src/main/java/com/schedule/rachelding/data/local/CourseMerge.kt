@@ -2,6 +2,11 @@ package com.schedule.rachelding.data.local
 
 import com.schedule.rachelding.data.model.CachedSchedule
 import com.schedule.rachelding.data.model.CourseBlock
+import com.schedule.rachelding.data.model.asCourse
+import com.schedule.rachelding.data.model.forSchool
+import com.schedule.rachelding.data.TermCalculator
+import com.schedule.rachelding.data.TermSpec
+import java.time.LocalDate
 
 /**
  * 「教务课表 + 用户手动添加的课程 / 用户对教务课的覆盖」统一合并入口。
@@ -39,7 +44,26 @@ import com.schedule.rachelding.data.model.CourseBlock
  * @param schedule 教务课表缓存，可为 null（还没同步过）
  * @param settings 本地设置，里面带着手动课程（含编辑产生的覆盖版）
  */
-fun mergedCourses(schedule: CachedSchedule?, settings: AppSettings): List<CourseBlock> {
+fun mergedCourses(schedule: CachedSchedule?, settings: AppSettings, termStart: LocalDate? = null): List<CourseBlock> {
+    val courses = ordinaryCourses(schedule, settings)
+    if (settings.manualExams.isEmpty() && settings.schoolExams.isEmpty()) return courses
+    val start = termStart ?: settings.termStartFor(schedule?.takeIf { it.xnm > 0 }?.let { TermSpec(it.xnm, it.term) }
+        ?: if (settings.lastXnm > 0 && settings.lastTerm > 0) TermSpec(settings.lastXnm, settings.lastTerm)
+        else TermCalculator.autoTerm())
+    val periods = settings.periodTimes()
+    // 手动补录的考试后来在教务发布时只提醒一次，保留本地座位和考场。
+    val exams = (settings.manualExams.forSchool(settings.baseUrl) + settings.schoolExams).distinctBy {
+        Triple(it.course.filterNot(Char::isWhitespace), it.day, it.start)
+    }
+    return courses + exams.map { it.asCourse(start, periods) }
+}
+
+/** 期末考试可能排在最后一周教学周之后，只延长可选周，不延长常规课程。 */
+fun AppSettings.displayWeeks(start: LocalDate): Int = (manualExams.forSchool(baseUrl) + schoolExams).mapNotNull {
+    TermCalculator.weekOf(start, it.date).takeIf { w -> w in 1..26 }
+}.maxOrNull()?.coerceAtLeast(termWeeks) ?: termWeeks
+
+private fun ordinaryCourses(schedule: CachedSchedule?, settings: AppSettings): List<CourseBlock> {
     val official = schedule?.courses.orEmpty()
     // 没有手动课程时直接返回原列表，不额外拷一份，保持原来的快路径
     if (settings.customCourses.isEmpty()) return official

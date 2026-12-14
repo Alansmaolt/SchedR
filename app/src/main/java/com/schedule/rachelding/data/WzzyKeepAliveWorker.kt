@@ -157,9 +157,8 @@ class WzzyKeepAliveWorker(
 
     /** 课名 → 成绩，用来和上一轮比 */
     private fun fingerprintOf(headers: List<String>, rows: List<List<String>>): Map<String, String> {
-        fun col(vararg keys: String) = headers.indexOfFirst { h -> keys.any { h.contains(it) } }
-        val ci = col("课程名", "课程", "科目").takeIf { it >= 0 } ?: 0
-        val si = col("成绩", "分数").takeIf { it >= 0 } ?: (headers.size - 1).coerceAtLeast(0)
+        val ci = SchoolReports.courseIndex(headers)
+        val si = SchoolReports.scoreIndex(headers)
         val out = LinkedHashMap<String, String>()
         for (r in rows) {
             val name = r.getOrNull(ci)?.trim().orEmpty()

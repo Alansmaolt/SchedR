@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 校园卡认证码（私有版独占）。
+ * 校园卡认证码。
  *
  * 卡面按官方 /plat/cardcode 抄：渐变头部（有效期 + 状态）、头像 + 姓名 + 学号 + 卡类型、
  * 分隔线、二维码、倒计时。

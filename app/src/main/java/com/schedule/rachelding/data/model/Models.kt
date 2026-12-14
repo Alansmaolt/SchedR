@@ -27,12 +27,14 @@ data class CourseBlock(
      * 该字段不参与 [stableKey]，加它不会让已有的隐藏 / 调课规则失效。
      */
     val isOneOff: Boolean = false,
+    /** 仅用于合并后的单次考试。节次只决定格子位置，计时按考试原始时刻。 */
+    val exam: ManualExam? = null,
 ) {
     fun coversWeek(week: Int): Boolean = week in weeks
 
     /** 本地管理（隐藏/恢复）用的稳定标识：同一门课的同一格子 */
     val stableKey: String
-        get() = listOf(name, dayOfWeek, startPeriod, endPeriod, teacher, className).joinToString("|")
+        get() = exam?.let { "exam|${it.id}" } ?: listOf(name, dayOfWeek, startPeriod, endPeriod, teacher, className).joinToString("|")
 }
 
 @Serializable

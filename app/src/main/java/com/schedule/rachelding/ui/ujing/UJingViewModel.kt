@@ -1370,16 +1370,32 @@ class UJingViewModel(
      * 用途：界面显示「状态待确认」时，光刷新服务端没用 —— 那只是把服务端的旧记录再读一遍。
      * 这里直接蓝牙连机柜问一句，用机柜自己的回答来判断它到底活没活。
      */
-    fun probeDryerLocal(ctx: android.content.Context) {
+    fun probeDryerLocal(ctx: android.content.Context, subDeviceId: String) {
+        // ★ 必须显式指定探哪一侧。
+        //   原实现 `firstOrNull { it.idle || it.stuckBusy }` —— 想查右机却优先
+        //   挑到空闲的左机，于是「右机占用」永远得不到验证：程序一直在问左机，
+        //   左机好好回答，服务端也就一直记着右机占用。
+        //   这里按 subDeviceId 精确锁定，锁不到就报错，绝不回退到另一侧。
         val st = _state.value
-        if (st.dryerBusy) return
-        val mac = st.dryerMac.ifBlank { "ECC57F0F1315" }
-        val unit = st.dryers.firstOrNull { it.idle || it.stuckBusy } ?: st.dryers.firstOrNull()
-        val idx = unit?.index ?: 1
+        if (st.dryerBusy || token.isBlank()) return
+        val unit = st.dryers.firstOrNull {
+            subDeviceId.isNotBlank() && it.subDeviceId == subDeviceId
+        }
+        if (unit == null) {
+            _state.update { it.copy(message = "找不到这台机位，请重新扫码") }
+            return
+        }
+        val mac = st.dryerMac
+        if (mac.isBlank()) {
+            // 不再回退到写死的测试机柜地址：换楼换柜会连到别人那台
+            _state.update { it.copy(message = "机柜蓝牙地址缺失，请重新扫码绑定") }
+            return
+        }
 
         val appCtx = ctx.applicationContext
+        val name = unit.name
         _state.update {
-            it.copy(dryerBusy = true, dryerLaunchLog = "", message = "正在蓝牙探测机柜…")
+            it.copy(dryerBusy = true, dryerLaunchLog = "", message = "正在探测${name}…")
         }
         viewModelScope.launch {
             val launcher = DryerLauncher(appCtx, api, token)
@@ -1388,12 +1404,27 @@ class UJingViewModel(
                     it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000))
                 }
             }
-            val (ok, text) = runCatching { launcher.probe(mac, idx) }
-                .getOrElse { false to "探测异常：${it.message}" }
-            _state.update {
-                it.copy(message = if (ok) "✅ $text" else "❌ $text", dryerBusy = false)
+            // 两次状态读取都要走 IO：ViewModel 的 launch 默认在主线程
+            val beforeSt = withContext(Dispatchers.IO) {
+                runCatching { api.dryerStatus(token, unit.subDeviceId) }
+                    .getOrNull()?.obj?.optInt("status", -99) ?: -99
             }
-            loadDryers()
+            val (ok, text) = runCatching { launcher.probe(mac, unit.index) }
+                .getOrElse { false to "探测异常：${it.message}" }
+            val afterSt = withContext(Dispatchers.IO) {
+                runCatching { api.dryerStatus(token, unit.subDeviceId) }
+                    .getOrNull()?.obj?.optInt("status", -99) ?: -99
+            }
+            val reset = if (beforeSt == 3 && afterSt in 0..2) "（已复位）" else ""
+            _state.update {
+                it.copy(
+                    message = "${if (ok) "✓" else "✗"} $name：$text\n" +
+                        "服务端状态 探测前=$beforeSt 探测后=$afterSt$reset",
+                    dryerBusy = false,
+                )
+            }
+            // 只刷状态，不重扫 hub —— 重扫会把刚拿到的探测结论盖掉
+            refreshDryerStatuses()
         }
     }
 
@@ -1558,7 +1589,12 @@ class UJingViewModel(
             _state.update { it.copy(bleLog = "蓝牙不可用：$why") }
             return
         }
-        val mac = _state.value.dryerMac.ifBlank { "ECC57F0F1315" }
+        // 诊断也只用真实机柜地址：写死的测试 MAC 会让我们去看别人那台
+        val mac = _state.value.dryerMac
+        if (mac.isBlank()) {
+            _state.update { it.copy(bleLog = "机柜蓝牙地址缺失，请先扫码绑定机柜") }
+            return
+        }
         viewModelScope.launch {
             val log = StringBuilder()
             fun append(s: String) {
@@ -1639,10 +1675,10 @@ class UJingViewModel(
                     val sent = client.sendFrames(frames, 8000)
                     append(if (sent) "  ✅ 设备已响应" else "  ⚠️ 等 ACK 超时")
 
-                    // 顺手上报服务端
-                    runCatching {
-                        withContext(Dispatchers.IO) { api.dryerBleReport(token, mac, frames) }
-                    }
+                    // ★ 这里原来把 frames（我们自己发给设备的查询指令）当成
+                    //   「设备回包」上报给服务端 —— 等于伪造了一次设备应答。
+                    //   真实回包已经由 onPacketsBeforeAck 上报过，那才是服务端
+                    //   认可的数据源。诊断只保留读取，不再额外上报。
                 }
                 append("=== 诊断结束 ===")
             } catch (e: Throwable) {
@@ -1693,7 +1729,12 @@ class UJingViewModel(
                 return@launch
             }
             // 优先按当前机柜 MAC 精确匹配（下发给 /info 的 macAddress）
-            val mac = _state.value.dryerMac.ifBlank { "ECC57F0F1315" }
+            // 不再回退写死 MAC：那会把「没绑定机柜」伪装成「匹配到了别处的机柜」
+            val mac = _state.value.dryerMac
+            if (mac.isBlank()) {
+                _state.update { it.copy(message = "请先扫码绑定机柜", bleScanResult = "未绑定机柜") }
+                return@launch
+            }
             val hit = UJingBle.matchByMac(found, mac)
             val text = buildString {
                 if (hit != null) {
@@ -1842,7 +1883,14 @@ class UJingViewModel(
 
         val appCtx = context.applicationContext
         val st = _state.value
-        val mac = st.dryerMac.ifBlank { "ECC57F0F1315" }
+        // 不再回退到写死的测试机柜 MAC：换楼换柜时会去连别人那台
+        val mac = st.dryerMac
+        if (mac.isBlank()) {
+            _state.update {
+                it.copy(message = "机柜蓝牙地址缺失，请重新扫码后再启动（已付款订单可在「未完成订单」里查看）")
+            }
+            return
+        }
         val unit = st.dryers.firstOrNull { it.subDeviceId == st.dryerPendingSubId }
             ?: st.dryers.firstOrNull()
         val idx = unit?.index ?: 1
@@ -2189,6 +2237,28 @@ class UJingViewModel(
         return all
     }
 
+    /**
+     * 吹风机订单状态文本。
+     *
+     * 服务端 status 是**两位码**（官方 HAR 实测）：10 已预约 / 20 已支付 /
+     * 25 启动中 / 30 使用中 / 40 已完成 / 50 已结算 / 51 超时 / 53 已取消。
+     * 平时被中文 statusRemark 盖住，remark 一空原来列表就显示空白状态；
+     * 这里 remark 优先，remark 空才退回数字并翻译。
+     */
+    private fun dryerStatusText(status: String, remark: String): String {
+        if (remark.isNotBlank()) return remark
+        return when (status.trim()) {
+            "10" -> "已预约"
+            "20" -> "已支付"
+            "25" -> "启动中"
+            "30" -> "使用中"
+            "40", "50" -> "已完成"
+            "51" -> "已超时"
+            "53" -> "已取消"
+            else -> status.trim()
+        }
+    }
+
     private fun loadDryerOrders(): List<UJingOrder> {
         val r = api.dryerHistory(token)
         if (!r.ok) throw IllegalStateException(r.message.ifBlank { "吹风机订单加载失败（${r.code}）" })
@@ -2204,7 +2274,7 @@ class UJingViewModel(
                 timeText = UJingTime.format(o.optString("createAt")),
                 // 列表 payPrice 恒为 0，不查详情所以不给金额
                 amountText = "",
-                statusText = o.optString("statusRemark"),
+                statusText = dryerStatusText(o.optString("status"), o.optString("statusRemark")),
             )
         }
     }

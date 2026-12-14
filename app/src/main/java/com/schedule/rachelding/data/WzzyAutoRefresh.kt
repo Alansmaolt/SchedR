@@ -9,7 +9,7 @@ import com.schedule.rachelding.notify.CourseChangeNotifier
 /**
  * 打开 App 时自动刷新课表（仅梧州后端）。
  *
- * 触发点：TimetableApp.onCreate 里的后台线程，以及用户回到前台时。
+ * 触发点：主界面首次显示或回到前台时。
  * 行为：
  *   1. 判断当前是不是梧州后端，不是就直接返回；
  *   2. 拉最新课表，与缓存快照比对；
@@ -25,7 +25,7 @@ object WzzyAutoRefresh {
     /** 两次自动刷新之间的最小间隔，防止频繁切后台/前台反复请求教务 */
     private const val MIN_INTERVAL_MS = 10 * 60 * 1000L
     @Volatile private var lastRunAt = 0L
-    @Volatile private var running = false
+    private val running = java.util.concurrent.atomic.AtomicBoolean()
 
     /**
      * 执行一次刷新。可安全重复调用（内部有间隔与并发保护）。
@@ -40,16 +40,14 @@ object WzzyAutoRefresh {
         force: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
-        if (!force && (running || now - lastRunAt < MIN_INTERVAL_MS)) return
-        if (running) return
-        running = true
+        if (!running.compareAndSet(false, true)) return
         try {
+            if (!force && now - lastRunAt in 0 until MIN_INTERVAL_MS) return
             val s = settings.first()
             if (s.account.isBlank() || s.passwordEnc.isBlank()) return
 
             val wzzy = WzzyRepository(context, settings)
             if (wzzy.backendOf(s.baseUrl) != "wzzy") return
-            wzzy.configureStorage(s.baseUrl)
 
             lastRunAt = now
 
@@ -57,7 +55,7 @@ object WzzyAutoRefresh {
             val cached = cache.load()
             val oldCached = cached?.takeIf { it.courses.isNotEmpty() }
 
-            // refreshAndDiff 传入旧快照 JSON，Python 侧一次算完，避免抓两遍
+            // refreshAndDiff 传入旧快照 JSON，Kotlin 端一次算完，避免抓两遍
             val oldJson = oldCached?.toJsonForDiff().orEmpty()
             val result = wzzy.refreshAndDiff(oldJson).getOrNull() ?: return
             val sch = result.schedule
@@ -76,7 +74,7 @@ object WzzyAutoRefresh {
         } catch (_: Throwable) {
             // 自动刷新失败静默处理：不打断用户，也不弹错误
         } finally {
-            running = false
+            running.set(false)
         }
     }
 

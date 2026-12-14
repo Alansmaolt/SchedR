@@ -1,7 +1,6 @@
 package com.schedule.rachelding.data
 
 import android.content.Context
-import com.chaquo.python.Python
 import com.schedule.rachelding.data.local.Crypto
 import com.schedule.rachelding.data.local.Friend
 import com.schedule.rachelding.data.model.CourseBlock
@@ -38,31 +37,8 @@ object FriendFetcher {
         nickname: String = "",
     ): Result<Friend> = withContext(Dispatchers.IO) {
         runCatching {
-            // ★ 先注入会话目录与后端地址。
-            //   wzzy_bridge 是模块级状态（BASE / ROOT / _COOKIE_DIR），
-            //   不 configure 就会沿用上一次调用留下的值 —— 用户在多所学校之间切过之后，
-            //   这里可能拿着上一所的地址去请求，表现就是「登录页里找不到 _sessionid」。
-            runCatching {
-                Python.getInstance().getModule("wzzy_bridge").callAttr(
-                    "configure",
-                    java.io.File(context.applicationContext.filesDir, "wzzy").absolutePath,
-                    baseUrl,
-                )
-            }
-
-            val bridge = Python.getInstance().getModule("schedule_bridge")
-            val raw = bridge.callAttr(
-                "fetch_schedule",
-                account,
-                password,
-                0,      // year：教务自己决定当前学期
-                0,      // term
-                false,  // want_term_start
-                baseUrl,
-                "",     // captcha
-            ).toString()
-
-            val root = JSONObject(raw)
+            require(SchoolBackend.detect(baseUrl) == "wzzy") { "此学校需要本人手动验证" }
+            val root = WzzyClient().schedule(account, password)
             val items = root.optJSONArray("courses") ?: JSONArray()
             val courses = buildList {
                 for (i in 0 until items.length()) {

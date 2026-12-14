@@ -58,13 +58,16 @@ internal fun BackupPage() {
     var busy by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf("") }
     var includeAccounts by remember { mutableStateOf(true) }
-    var autoEnabled by remember { mutableStateOf(manager.autoBackupEnabled()) }
+    var autoEnabled by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<BackupManager.Entry?>(null) }
     var pendingDelete by remember { mutableStateOf<BackupManager.Entry?>(null) }
     var needRestart by remember { mutableStateOf(false) }
 
     suspend fun reload() {
         entries = withContext(Dispatchers.IO) { manager.list() }
+        autoEnabled = manager.autoBackupEnabled()
+        loaded = true
     }
 
     LaunchedEffect(Unit) { reload() }
@@ -78,13 +81,17 @@ internal fun BackupPage() {
             scope.launch {
                 val r = withContext(Dispatchers.IO) {
                     runCatching {
-                        val tmp = java.io.File(ctx.cacheDir, "import_backup.zip")
-                        ctx.contentResolver.openInputStream(uri)?.use { input ->
-                            tmp.outputStream().use { out -> input.copyTo(out) }
-                        } ?: error("读不到这个文件，可能没有访问权限")
-                        val res = manager.restore(tmp)
-                        tmp.delete()
-                        res
+                        val tmp = java.io.File.createTempFile("import_backup-", ".zip", ctx.cacheDir)
+                        try {
+                            ctx.contentResolver.openInputStream(uri)?.use { input ->
+                                tmp.outputStream().use { out ->
+                                    com.schedule.rachelding.data.backup.ArchiveIO.run { copy(input, out, IMPORT_LIMIT) }
+                                }
+                            } ?: error("读不到这个文件，可能没有访问权限")
+                            manager.restore(tmp)
+                        } finally {
+                            tmp.delete()
+                        }
                     }.getOrElse { BackupManager.Result(false, "导入失败：${it.message}") }
                 }
                 hint = r.message
@@ -127,13 +134,17 @@ internal fun BackupPage() {
             SettingsSwitchItem(
                 "每天自动备份",
                 CdsIcons.Archive,
-                "打开 App 时检查，一天最多留一份，只保留最近 8 份",
+                "每天最多自动备份一次，手动和自动备份合计只保留最近 ${BackupManager.KEEP} 份",
                 autoEnabled,
                 { on ->
-                    autoEnabled = on
-                    manager.setAutoBackupEnabled(on)
+                    busy = true
+                    scope.launch {
+                        if (manager.setAutoBackupEnabled(on)) autoEnabled = on
+                        else hint = "无法保存备份设置"
+                        busy = false
+                    }
                 },
-                enabled = !busy,
+                enabled = loaded && !busy,
                 divider = true,
             )
             SettingsSwitchItem(
@@ -148,7 +159,7 @@ internal fun BackupPage() {
 
         if (hint.isNotBlank()) SettingsHint(hint)
 
-        SettingsSection("备份文件") {
+        SettingsSection("备份文件 · ${entries.size} 份 · ${BackupManager.formatSize(entries.sumOf { it.sizeBytes })}") {
             if (entries.isEmpty()) {
                 SettingsItem(
                     "还没有备份",
@@ -179,8 +190,8 @@ internal fun BackupPage() {
 
         SettingsHint(
             "恢复会覆盖当前数据，恢复前 App 会自动先把现状打一份包；恢复完成后需要重启 App 才会生效。" +
-                "备份包含课表、设置、笔记、收藏，以及教务 / 学习通 / U净 的登录态；" +
-                "但凭据是用本机 Keystore 加密的，换到别的设备解不开，恢复后需要重新登录一次。"
+                "备份包含课表、笔记和收藏。手动备份可选择包含账户与设置，自动备份默认包含。" +
+                "原始数据上限 512 MiB，超限会取消备份并保留旧包。换设备或教务会话过期后需要重新登录。"
         )
         Spacer(Modifier.height(CdsSpace.sm))
     }

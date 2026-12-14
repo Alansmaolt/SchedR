@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.schedule.rachelding.data.local.AppSettings
 import com.schedule.rachelding.data.local.SCHOOL_PRESETS
+import com.schedule.rachelding.data.model.forSchool
 import com.schedule.rachelding.data.local.SchoolPreset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.TextButton
@@ -130,6 +131,7 @@ fun StudyScreen(
     /** 当前设置：学习页校名/英文名都跟随它反查，和教务登录保持一致 */
     settings: com.schedule.rachelding.data.local.AppSettings =
         com.schedule.rachelding.data.local.AppSettings(),
+    onChangeExam: suspend (com.schedule.rachelding.data.model.ManualExam, Boolean) -> Unit,
     /** 点了校名里的学校：切换教务地址，与登录页同一个动作 */
     onPickSchool: (String) -> Unit = {},
     /**
@@ -337,9 +339,15 @@ fun StudyScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
-            // 成绩 / 考试目前只有 URP 那套接口（天津工业大学）。
-            // 金智（梧州）还没适配，这里保留页壳但不去抓 —— 抓了只会失败，
-            // 而且「保持登录」那个前台服务也只服务于 URP 会话，不该出现。
+            if (selected == 1) {
+                androidx.compose.runtime.key(effectiveStudyBase) {
+                    ManualExamSection(settings.manualExams.forSchool(effectiveStudyBase), settings.periodTimes(),
+                        studyDiffersFromSchedule) { exam, remove ->
+                        onChangeExam(exam.copy(manualSchool = school?.baseUrl ?: effectiveStudyBase), remove)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
             val urpSchool = school?.short == "URP"
             val jzSchool = school?.short == "金智"
             when (selected) {

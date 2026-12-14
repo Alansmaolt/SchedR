@@ -1,8 +1,6 @@
 package com.schedule.rachelding.data
 
 import android.content.Context
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
 import com.schedule.rachelding.data.local.CourseChangeStore
 import com.schedule.rachelding.data.local.Crypto
 import com.schedule.rachelding.data.local.ScheduleCache
@@ -21,7 +19,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 课表仓库：通过 Chaquopy 调用 Python 桥完成「登录 → 拉取课表」，解析后写入本地缓存。
+ * 课表仓库：通过 Kotlin 客户端完成「登录 → 拉取课表」，解析后写入本地缓存。
  *
  * 当前适配 URP 教务系统（urpSoft），登录需要图形验证码：
  * 首次调用会以 NEED_CAPTCHA 结束，由 UI 取图、用户输入后再带 captcha 重试。
@@ -31,14 +29,12 @@ class ScheduleRepository(
     private val settings: SettingsStore,
     private val cache: ScheduleCache,
     private val changes: CourseChangeStore,
-    /** 惰性取 Python 实例：容器构造时 Chaquopy 可能还没 start */
-    private val pyProvider: () -> Python = { Python.getInstance() },
 ) {
-    private val py: Python get() = pyProvider()
+    private val urp get() = SchoolServices.urp(context)
     private val fetchMutex = Mutex()
 
     /** 梧州金智仓库：只在 baseUrl 命中梧州时才真正用到 */
-    private val wzzy = WzzyRepository(context, settings, pyProvider)
+    private val wzzy = WzzyRepository(context, settings)
 
     sealed interface SyncOutcome {
         data class Success(val schedule: CachedSchedule) : SyncOutcome
@@ -54,22 +50,21 @@ class ScheduleRepository(
     suspend fun sync(
         requested: TermSpec? = null,
         captcha: String? = null,
+        inputPassword: String? = null,
         onLog: (String) -> Unit = {},
     ): SyncOutcome = withContext(Dispatchers.IO) {
         val s = settings.first()
         if (s.account.isBlank()) return@withContext SyncOutcome.Failure("尚未绑定账号")
-        val password = runCatching { Crypto.decrypt(s.passwordEnc) }.getOrNull()
+        val password = inputPassword ?: runCatching { Crypto.decrypt(s.passwordEnc) }.getOrNull()
             ?: return@withContext SyncOutcome.Failure("本地密码解密失败，请重新登录")
 
         onLog("启动获取引擎…")
-        ensurePython()
 
         // 梧州金智：无验证码，且课表接口不走学期参数（固定 xnxq=2026,0）
         if (wzzy.backendOf(s.baseUrl) == "wzzy") {
-            return@withContext syncWzzy(onLog)
+            return@withContext syncWzzy(password, onLog)
         }
 
-        val bridge = Python.getInstance().getModule("schedule_bridge")
 
         // Saved lastXnm is the last *successful* semester, not the current one. A stale
         // value must never redirect automatic sync to a previous semester.
@@ -87,10 +82,7 @@ class ScheduleRepository(
             onLog("获取 ${candidate.xnm}-${candidate.xnm + 1} 学年第 ${candidate.term} 学期课表…")
             try {
                 val raw = fetchMutex.withLock {
-                    bridge.callAttr(
-                        "fetch_schedule", s.account, password, candidate.xnm, candidate.term,
-                        wantTermStart, s.baseUrl, captcha ?: "",
-                    ).toJava(String::class.java)
+                    urp.schedule(s.account, password, captcha.orEmpty()).toString()
                 }
                 if (raw.isBlank()) throw IllegalStateException("教务系统返回了空课表")
                 onLog("解析课程数据…")
@@ -139,7 +131,6 @@ class ScheduleRepository(
                 return@withContext SyncOutcome.Success(schedule)
             } catch (e: Exception) {
                 val message = e.message ?: e.javaClass.simpleName
-                // Chaquopy 把 Python 异常包成 PyException，原始文案在 message 里
                 if (message.contains("NEED_CAPTCHA")) {
                     onLog("该教务系统需要图形验证码")
                     return@withContext SyncOutcome.NeedsCaptcha
@@ -159,14 +150,11 @@ class ScheduleRepository(
      *   · 课表接口固定 xnxq=2026,0（2026-2027 学年第一学期），不按 year/term 请求；
      *   · 已调课的课在教务侧 skzs 就是单周值，解析阶段已标 is_one_off。
      */
-    private suspend fun syncWzzy(onLog: (String) -> Unit): SyncOutcome {
+    private suspend fun syncWzzy(password: String, onLog: (String) -> Unit): SyncOutcome {
         return try {
             onLog("连接梧州职业学院教务…")
             val s = settings.first()
-            wzzy.configureStorage(s.baseUrl)
             val account = s.account
-            val password = Crypto.decryptOrNull(s.passwordEnc)
-                ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
 
             onLog("登录教务系统…")
             val loginRaw = wzzy.loginRaw(account, password)
@@ -176,7 +164,7 @@ class ScheduleRepository(
             onLog("已登录：${loginRaw.optString("userName")}（${loginRaw.optString("termDesc")}）")
 
             onLog("拉取全学期课表…")
-            val raw = wzzy.fetchSchedule(0).getOrElse { e ->
+            val raw = wzzy.fetchSchedule(0, password).getOrElse { e ->
                 val msg = e.message ?: e.javaClass.simpleName
                 return SyncOutcome.Failure(msg)
             }
@@ -223,23 +211,12 @@ class ScheduleRepository(
         }
     }
 
-    /** 会话校验：直接尝试一次课表同步即可（登录包含在同步流程内） */
-    private val pyLock = Any()
-
-    private fun ensurePython() {
-        if (Python.isStarted()) return
-        // Widget 刷新与 App 同步可能并发到达，Chaquopy 双重 start 会抛 IllegalStateException
-        synchronized(pyLock) {
-            if (!Python.isStarted()) Python.start(AndroidPlatform(context))
-        }
-    }
-
     /**
      * SDK 归一化字段：course/place/teacher/campus/weeks_text/week_day/section/weeks_arr
      */
     private fun parseBridgeJson(raw: String, account: String, term: TermSpec): CachedSchedule? {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        val items = root.optJSONArray("courses") ?: JSONArray()
+        val items = UrpCourseParser.coursesFromEnvelope(root)
         val courses = buildList {
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
@@ -339,39 +316,12 @@ class ScheduleRepository(
         return out.sortedWith(compareBy({ order[it.type] ?: 3 }, { it.course }))
     }
 
-    /** 返回教务后端类型；当前固定 urp。UI 用它决定是否显示验证码输入。 */
-    fun backendOf(baseUrl: String): String = runCatching {
-        ensurePython()
-        Python.getInstance().getModule("schedule_bridge")
-            .callAttr("backend_of", baseUrl)
-            .toJava(String::class.java)
-    }.getOrDefault("urp")
+    /** 按配置识别学校。UI 用它决定是否显示验证码输入。 */
+    fun backendOf(baseUrl: String): String = SchoolBackend.detect(baseUrl)
 
-    /** 取一张验证码图片（JPEG 字节）。失败返回 null。 */
-    fun fetchCaptcha(baseUrl: String): ByteArray? = runCatching {
-        ensurePython()
-        Python.getInstance().getModule("schedule_bridge")
-            .callAttr("urp_captcha", baseUrl)
-            .toJava(ByteArray::class.java)
-    }.getOrNull()
+    fun fetchCaptcha(baseUrl: String): ByteArray? = runCatching { urp.captcha() }.getOrNull()
 
-    /** 「换一张」：重置 Python 侧会话，避免验证码与会话错配。 */
-    fun resetCaptcha(baseUrl: String) {
-        runCatching {
-            ensurePython()
-            Python.getInstance().getModule("schedule_bridge").callAttr("urp_reset", baseUrl)
-        }
-    }
-
-    /** 排障：返回原始课表 JSON 片段，用于核对字段名。 */
-    fun diagnose(account: String, password: String, baseUrl: String, captcha: String): String =
-        runCatching {
-            ensurePython()
-            Python.getInstance().getModule("schedule_bridge")
-                .callAttr("urp_diagnose", account, password, baseUrl, captcha)
-                .toJava(String::class.java)
-        }.getOrDefault("")
-
+    fun resetCaptcha(baseUrl: String) = urp.clear()
     /** "1-2" → (1,2)；"3" → (3,3)；"1-2,5-6" 取第一段 */
     private fun parseSection(section: String): Pair<Int, Int> {
         val first = section.split(",", "，").firstOrNull { it.isNotBlank() } ?: "1"

@@ -61,18 +61,14 @@ class WzzyScoreCacheStore(context: Context) {
         }
     }
 
-    /** 命中且未过期才返回 */
-    fun get(key: String): Pair<List<String>, List<List<String>>>? {
-        val e = load().entries[key] ?: return null
-        if (System.currentTimeMillis() - e.at > WzzyScoreCacheConfig.TTL_MS) return null
-        return e.headers to e.rows
-    }
+    /** 保留原始抓取时间。过期时先显示上次结果，同时由页面联网更新。 */
+    fun get(key: String): WzzyScoreCacheConfig.Entry? = load().entries[key]?.takeIf { it.at > 0L }
 
-    fun put(key: String, headers: List<String>, rows: List<List<String>>) {
+    fun put(key: String, headers: List<String>, rows: List<List<String>>, now: Long) {
         val cfg = load()
-        // 顺手清掉过期项，文件不会越攒越大
-        val now = System.currentTimeMillis()
-        val kept = cfg.entries.filterValues { now - it.at <= WzzyScoreCacheConfig.TTL_MS }
+        // 保留同一账号的另一份报表，避免刷新成绩后丢失考试的上次成功时间。
+        val accountPrefix = key.substringBeforeLast('|').substringBeforeLast('|') + "|"
+        val kept = cfg.entries.filter { (k, v) -> k.startsWith(accountPrefix) || now - v.at <= WzzyScoreCacheConfig.TTL_MS }
         write(
             WzzyScoreCacheConfig(
                 kept + (key to WzzyScoreCacheConfig.Entry(now, headers, rows)),

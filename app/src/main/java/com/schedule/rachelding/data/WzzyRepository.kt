@@ -1,8 +1,6 @@
 package com.schedule.rachelding.data
 
 import android.content.Context
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
 import com.schedule.rachelding.data.local.Crypto
 import com.schedule.rachelding.data.local.SettingsStore
 import com.schedule.rachelding.data.model.CachedSchedule
@@ -22,25 +20,15 @@ import java.io.File
  *   URP 登录要图形验证码，梧州这套**不需要**——账号密码直接换 CAS 会话，
  *   所以这里没有验证码相关流程，登录和抓课表可以一次做完。
  *
- * 加密特点（为什么必须走 Python）：
- *   金智的 strEnc 是魔改 DES（自定义 PC1 + 4 字符分块），标准 DES 库算不出来。
- *   已用纯 Python 逐位对齐 JS 原版（见 kingo_des.py，无 node 依赖）。
- *
- * 会话：
- *   登录后 cookie 落在 filesDir/wzzy/session.json，冷启动可直接复活。
- *   但梧州这套每次抓课表都会新建 CAS 会话，落盘主要为了「判断是否还需要重登」。
+ * 表单编码由 KingoCodec 处理。会话仅保存在内存中。
  */
 class WzzyRepository(
     context: Context,
     private val settings: SettingsStore,
-    /** 惰性取 Python 实例：容器构造时 Chaquopy 可能还没 start */
-    private val pyProvider: () -> Python = { Python.getInstance() },
 ) {
-    private val py: Python get() = pyProvider()
+    private val client get() = SchoolServices.wzzy(appContext)
 
     private val appContext = context.applicationContext
-    private val cookieDir = File(appContext.filesDir, "wzzy")
-    private val pyLock = Any()
 
     /** 课表同步结果 */
     sealed interface SyncOutcome {
@@ -56,19 +44,8 @@ class WzzyRepository(
         val hasChange: Boolean,
     )
 
-    private fun ensurePython() {
-        if (Python.isStarted()) return
-        synchronized(pyLock) {
-            if (!Python.isStarted()) Python.start(AndroidPlatform(appContext))
-        }
-    }
-
     /** 后端判定：梧州教务特征命中则返回 "wzzy" */
-    fun backendOf(baseUrl: String): String = runCatching {
-        ensurePython()
-        py.getModule("schedule_bridge").callAttr("backend_of", baseUrl)
-            .toJava(String::class.java)
-    }.getOrDefault("urp")
+    fun backendOf(baseUrl: String): String = SchoolBackend.detect(baseUrl)
 
     /**
      * 登录并返回详细信息（含 ok / message / userName / termDesc）。
@@ -81,31 +58,13 @@ class WzzyRepository(
     ): JSONObject =
         withContext(Dispatchers.IO) {
             runCatching {
-                ensurePython()
-                baseUrl?.takeIf { it.isNotBlank() }?.let { configureStorage(it) }
-                val raw = py.getModule("wzzy_bridge")
-                    .callAttr("login", account, password, baseUrl.orEmpty())
-                    .toJava(String::class.java)
-                JSONObject(raw)
+                client.login(account, password)
             }.getOrElse { e ->
                 JSONObject()
                     .put("ok", false)
                     .put("message", e.message ?: e.javaClass.simpleName)
             }
         }
-
-    /**
-     * 启动时注入会话目录与服务器地址，必须早于任何 Python 调用。
-     *
-     * baseUrl 允许用户覆盖默认梧州服务器，同一套金智系统的其他学校也能用。
-     */
-    fun configureStorage(baseUrl: String = "") {
-        runCatching {
-            ensurePython()
-            py.getModule("wzzy_bridge")
-                .callAttr("configure", cookieDir.absolutePath, baseUrl)
-        }
-    }
 
     /**
      * 确保有一个可用会话：能用就用，不能用就**替用户登录一次**。
@@ -124,8 +83,7 @@ class WzzyRepository(
         if (account.isBlank() || password.isBlank()) {
             return@withContext Result.failure(IllegalStateException("没有可用的账号密码"))
         }
-        configureStorage(baseUrl)
-        if (runCatching { sessionAlive(baseUrl) }.getOrDefault(false)) {
+        if (runCatching { client.alive(account) }.getOrDefault(false)) {
             return@withContext Result.success(Unit)
         }
         val raw = loginRaw(account, password, baseUrl)
@@ -141,10 +99,7 @@ class WzzyRepository(
     /** 本地会话是否还活着（不重新登录） */
     suspend fun sessionAlive(baseUrl: String? = null): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            ensurePython()
-            py.getModule("wzzy_bridge")
-                .callAttr("session_alive", baseUrl.orEmpty())
-                .toJava(Boolean::class.java)
+            client.alive(settings.first().account)
         }.getOrDefault(false)
     }
 
@@ -157,10 +112,7 @@ class WzzyRepository(
             val s = settings.first()
             val password = Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-            ensurePython()
-            py.getModule("wzzy_bridge")
-                .callAttr("login", s.account, password)
-                .toJava(String::class.java)
+            client.login(s.account, password).toString()
         }
     }
 
@@ -168,18 +120,12 @@ class WzzyRepository(
      * 拉课表。week=0 表示全学期。
      * 返回原始 JSON（归一化格式：course/place/teacher/week_day/section/weeks_arr/weeks_text）
      */
-    suspend fun fetchSchedule(week: Int = 0): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchSchedule(week: Int = 0, inputPassword: String? = null): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val s = settings.first()
-            val password = Crypto.decryptOrNull(s.passwordEnc)
+            val password = inputPassword ?: Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-            ensurePython()
-            py.getModule("wzzy_bridge")
-                .callAttr(
-                    "fetch_schedule", s.account, password, week,
-                    cookieDir.absolutePath,
-                )
-                .toJava(String::class.java)
+            client.schedule(s.account, password, week).toString()
         }
     }
 
@@ -195,21 +141,14 @@ class WzzyRepository(
                 val s = settings.first()
                 val password = Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-                ensurePython()
-                val raw = py.getModule("wzzy_bridge")
-                    .callAttr(
-                        "refresh_and_diff", s.account, password,
-                        oldJson, cookieDir.absolutePath,
-                    )
-                    .toJava(String::class.java)
-                val root = JSONObject(raw)
-                val sch = parseSchedule(root.getJSONObject("schedule"), s.account)
-                val changes = parseChanges(root.optJSONArray("changes"))
+                val snapshot = client.schedule(s.account, password)
+                val sch = parseSchedule(snapshot, s.account)
+                val changes = parseChanges(WzzyCourses.diff(oldJson, snapshot.toString()))
                 RefreshResult(
                     schedule = sch,
                     changes = changes,
-                    summary = root.optString("summary"),
-                    hasChange = root.optBoolean("hasChange"),
+                    summary = if (changes.isEmpty()) "无变化" else "课表有" + changes.size + "处变化",
+                    hasChange = changes.isNotEmpty(),
                 )
             }
         }
@@ -218,14 +157,7 @@ class WzzyRepository(
     suspend fun diffOnly(oldJson: String, newJson: String): List<CourseChange> =
         withContext(Dispatchers.IO) {
             runCatching {
-                ensurePython()
-                val raw = py.getModule("wzzy_bridge")
-                    .callAttr("diff_schedules", oldJson, newJson)
-                    .toJava(String::class.java)
-                val chJson = py.getModule("wzzy_bridge")
-                    .callAttr("to_course_changes", raw)
-                    .toJava(String::class.java)
-                parseChanges(JSONArray(chJson))
+                parseChanges(WzzyCourses.diff(oldJson, newJson))
             }.getOrDefault(emptyList())
         }
 
@@ -251,17 +183,11 @@ class WzzyRepository(
     ): Result<Pair<List<String>, List<List<String>>>> = withContext(Dispatchers.IO) {
         runCatching {
             val s = settings.first()
-            // 学习页换了学校：先把 wzzy_bridge 的模块级 BASE 拨过去，
-            // 否则它会拿着上一所学校的地址去 /cas/login.action 找 _sessionid。
-            baseUrl?.takeIf { it.isNotBlank() }?.let { configureStorage(it) }
             val acct = account?.takeIf { it.isNotBlank() } ?: s.account
             val pwd = password?.takeIf { it.isNotBlank() } ?: Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-            ensurePython()
-            val raw = py.getModule("wzzy_bridge")
-                .callAttr("fetch_scores", acct, pwd, xn, xq, mode, baseUrl.orEmpty())
-                .toJava(String::class.java)
-            val root = JSONObject(raw)
+            val source = if (acct == s.account) client else WzzyClient()
+            val root = source.scores(acct, pwd, xn, xq, mode)
             if (!root.optBoolean("ok", false)) {
                 throw IllegalStateException(root.optString("message").ifBlank { "查成绩失败" })
             }
@@ -293,15 +219,11 @@ class WzzyRepository(
         withContext(Dispatchers.IO) {
             runCatching {
                 val s = settings.first()
-                baseUrl?.takeIf { it.isNotBlank() }?.let { configureStorage(it) }
                 val acct = account?.takeIf { it.isNotBlank() } ?: s.account
                 val pwd = password?.takeIf { it.isNotBlank() } ?: Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-                ensurePython()
-                val raw = py.getModule("wzzy_bridge")
-                    .callAttr("fetch_exams", acct, pwd, xnxq, "1", baseUrl.orEmpty())
-                    .toJava(String::class.java)
-                val root = JSONObject(raw)
+                val source = if (acct == s.account) client else WzzyClient()
+                val root = source.exams(acct, pwd, xnxq)
                 if (!root.optBoolean("ok", false)) {
                     throw IllegalStateException(root.optString("message").ifBlank { "查考试失败" })
                 }
@@ -312,6 +234,8 @@ class WzzyRepository(
                     val r = rows.optJSONArray(i) ?: org.json.JSONArray()
                     (0 until r.length()).map { r.optString(it) }
                 }
+                settings.replaceSchoolExams(com.schedule.rachelding.data.local.WZZY_BASE_URL, acct,
+                    com.schedule.rachelding.data.model.ExamSchedule.fromTable(head, body))
                 head to body
             }
         }
@@ -351,11 +275,7 @@ class WzzyRepository(
                 val s = settings.first()
                 val password = Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-                ensurePython()
-                val raw = py.getModule("wzzy_bridge")
-                    .callAttr("fetch_lesson_changes", s.account, password)
-                    .toJava(String::class.java)
-                val root = JSONObject(raw)
+                val root = client.changes(s.account, password)
                 if (!root.optBoolean("ok", false)) {
                     throw IllegalStateException(root.optString("message").ifBlank { "查调课失败" })
                 }

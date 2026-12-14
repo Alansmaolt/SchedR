@@ -18,8 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -161,6 +159,12 @@ internal fun StickyNoteWall(
     title: String,
     hint: String,
 ) {
+    val app = LocalContext.current.applicationContext
+    fun saved(success: Boolean?): Boolean {
+        if (success == true) return true
+        android.widget.Toast.makeText(app, "未能保存，请检查存储空间后重试", android.widget.Toast.LENGTH_SHORT).show()
+        return false
+    }
     var list by remember(section) { mutableStateOf(notes?.forSection(section).orEmpty()) }
     /** 打开中的笔记；null 表示没开 */
     var opening by remember { mutableStateOf<StudyNote?>(null) }
@@ -266,7 +270,7 @@ internal fun StickyNoteWall(
             onSave = { titleText, newBlocks ->
                 // 去掉末尾那些空文字块，避免存一堆空段
                 val cleaned = trimTrailingEmptyParas(newBlocks)
-                if (titleText.isBlank() && cleaned.isEmpty()) {
+                val ok = if (titleText.isBlank() && cleaned.isEmpty()) {
                     notes?.delete(note.id)
                 } else {
                     notes?.upsert(
@@ -282,13 +286,16 @@ internal fun StickyNoteWall(
                         )
                     )
                 }
-                refresh()
-                opening = null
+                if (saved(ok)) {
+                    refresh()
+                    opening = null
+                }
             },
             onDelete = {
-                notes?.delete(note.id)
-                refresh()
-                opening = null
+                if (saved(notes?.delete(note.id))) {
+                    refresh()
+                    opening = null
+                }
             },
             noteStore = notes,
         )
@@ -304,7 +311,7 @@ internal fun StickyNoteWall(
             onSave = { titleText, newBlocks ->
                 val cleaned = trimTrailingEmptyParas(newBlocks)
                 if (titleText.isNotBlank() || cleaned.isNotEmpty()) {
-                    notes?.upsert(
+                    val ok = notes?.upsert(
                         StudyNote(
                             section = section,
                             title = titleText,
@@ -315,6 +322,7 @@ internal fun StickyNoteWall(
                                 .map { it.path },
                         )
                     )
+                    if (!saved(ok)) return@NoteScreen
                     refresh()
                 }
                 creatingNew = false
@@ -414,26 +422,32 @@ private fun NoteScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // 系统图片选择器。选中后立刻把字节复制进 files/study_notes/：
-    // content:// 是临时授权，进程重启或原图被删就会失效，存 URI 会把图变成破图。
+    val draft = remember(noteStore) { noteStore?.Draft() }
+    androidx.compose.runtime.DisposableEffect(draft) {
+        onDispose { draft?.close() }
+    }
     val pickImage = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || draft == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
+            val path = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    val resolver = context.contentResolver
+                    val ext = when (resolver.getType(uri)) {
+                        "image/png" -> "png"
+                        "image/webp" -> "webp"
+                        "image/gif" -> "gif"
+                        "image/heic", "image/heif" -> "heic"
+                        else -> "jpg"
+                    }
+                    resolver.openInputStream(uri)?.use { draft.add(it, ext) }
                 }.getOrNull()
-            } ?: return@launch
-            val mime = context.contentResolver.getType(uri).orEmpty()
-            val ext = when {
-                mime.contains("png") -> "png"
-                mime.contains("webp") -> "webp"
-                else -> "jpg"
             }
-            val path = withContext(Dispatchers.IO) { noteStore?.addImageBytes(bytes, ext) }
-                ?: return@launch
+            if (path == null) {
+                android.widget.Toast.makeText(context, "图片导入失败，请重试", android.widget.Toast.LENGTH_SHORT).show()
+                return@launch
+            }
             // 插到末尾文字块之前，并在后面补一个新的空文字块，
             // 这样「选完图 → 立刻能在图下面接着写」
             val last = blocks.lastOrNull()
@@ -722,8 +736,8 @@ private fun NoteScreen(
                                         .fillMaxWidth()
                                         .heightIn(max = 420.dp)
                                 ) {
-                                    androidx.compose.foundation.Image(
-                                        bitmap = remember(block.path) { decodeBitmap(block.path) },
+                                    coil.compose.AsyncImage(
+                                        model = java.io.File(block.path),
                                         contentDescription = "便签配图",
                                         contentScale = ContentScale.FillWidth,
                                         modifier = Modifier
@@ -745,7 +759,6 @@ private fun NoteScreen(
                                                 .clickable {
                                                     haptic()
                                                     blocks.removeAt(index)
-                                                    runCatching { java.io.File(block.path).delete() }
                                                 },
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -1164,8 +1177,8 @@ private fun NoteImageThumb(
     Box(modifier) {
         // 直接用文件路径加载：这些图已经复制进 files/study_notes/，
         // 不依赖 content:// 的临时授权，进程重启后也还能显示。
-        androidx.compose.foundation.Image(
-            bitmap = remember(path) { decodeBitmap(path) },
+        coil.compose.AsyncImage(
+            model = java.io.File(path),
             contentDescription = "便签配图",
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -1306,8 +1319,8 @@ private fun FullScreenImage(path: String, onDismiss: () -> Unit) {
             val maxX = with(density) { (maxWidth.toPx() * (scale - 1f)) / 2f }
             val maxY = with(density) { (maxHeight.toPx() * (scale - 1f)) / 2f }
 
-            androidx.compose.foundation.Image(
-                bitmap = remember(path) { decodeBitmap(path) },
+            coil.compose.AsyncImage(
+                model = java.io.File(path),
                 contentDescription = "查看大图",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -1321,21 +1334,6 @@ private fun FullScreenImage(path: String, onDismiss: () -> Unit) {
             )
         }
     }
-}
-
-/** 按降采样解码，避免大图直接进内存导致 OOM */
-private fun decodeBitmap(path: String): ImageBitmap {
-    return runCatching {
-        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeFile(path, bounds)
-        // 按最长边 1600px 采样，够清晰又不吃内存
-        var sample = 1
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        while (longest / sample > 1600) sample *= 2
-        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-        android.graphics.BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
-            ?: ImageBitmap(1, 1)
-    }.getOrDefault(ImageBitmap(1, 1))
 }
 
 /** 可编辑标题：无边框大字，与阅读态视觉一致，切换时版面不跳 */

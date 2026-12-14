@@ -350,8 +350,18 @@ fun CourseAdjustDialog(
                 variant = CdsButtonVariant.Primary,
                 onClick = {
                     // 只有真的动过表单才当成“新增”；单纯点撤销/删除，不要凭空多出一条停课
-                    val candidate = if (dirty) build() else null
-                    if (dirty && candidate == null) return@CdsDialogButton
+                    //
+                    // ★ 例外（实测踩到的坑）：弹窗一打开「停课」本来就是选中态，
+                    //   用户不点那个 chip、直接按「确认」时 dirty 仍是 false，
+                    //   于是 candidate=null → 直接关窗：一条规则都没写，也没有任何提示，
+                    //   表现就是「停课设置了但课表没变化、也没报错」。
+                    //   本周还没有任何规则、也没有正在撤销的东西、模式又是停课，
+                    //   说明用户就是要停这一周 —— 这种情况把表单当成明确意图提交。
+                    val implicitSuspend = !dirty && removed.isEmpty() && !isMove &&
+                        pendingExisting.none { it.week == week }
+                    val submit = dirty || implicitSuspend
+                    val candidate = if (submit) build() else null
+                    if (submit && candidate == null) return@CdsDialogButton
                     removed.forEach(onRemove)
                     if (candidate == null) {
                         onDismiss()

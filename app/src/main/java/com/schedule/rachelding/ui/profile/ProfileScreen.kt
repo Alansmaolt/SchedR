@@ -322,6 +322,7 @@ fun ProfileScreen(
                 }
                 ProfilePage.XUEXITONG -> XuexitongAccountPage(xuexitong, xuexitongModel)
                 ProfilePage.BACKUP -> BackupPage()
+                ProfilePage.STORAGE -> StoragePage()
                 ProfilePage.APP -> {
                     SettingsSection {
                         SettingsItem("外观", CdsIcons.DarkMode, value = ThemeMode.of(s.themeMode).label + " · " +
@@ -359,6 +360,9 @@ fun ProfileScreen(
                             "课表、设置、收藏整包导出 / 还原，换机不怕",
                             divider = true,
                         ) { go(ProfilePage.BACKUP) }
+                        SettingsItem("存储空间管理", CdsIcons.Archive, "查看占用、清理缓存和旧版残留", divider = true) {
+                            go(ProfilePage.STORAGE)
+                        }
                         SettingsItem("高级设置", CdsIcons.Settings) { go(ProfilePage.ADVANCED) }
                     }
                 }

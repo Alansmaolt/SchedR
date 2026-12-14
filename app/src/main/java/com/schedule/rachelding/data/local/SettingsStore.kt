@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.schedule.rachelding.data.model.ManualExam
+import com.schedule.rachelding.data.model.changed
 import com.schedule.rachelding.data.model.BusyBlock
 import com.schedule.rachelding.data.TermSpec
 import com.schedule.rachelding.data.TermCalculator
@@ -28,7 +30,7 @@ import java.time.LocalDate
 const val URP_BASE_URL = "https://jwxs.tiangong.edu.cn"
 const val DEFAULT_BASE_URL = URP_BASE_URL
 
-/** 梧州职业学院金智教务入口（无验证码，纯 Python 签名）。 */
+/** 梧州职业学院金智教务入口（无验证码，Kotlin 表单编码）。 */
 const val WZZY_BASE_URL = "http://222.217.195.24:805/wzzyjw"
 
 /**
@@ -37,7 +39,7 @@ const val WZZY_BASE_URL = "http://222.217.195.24:805/wzzyjw"
  * 每个学校对应一套完全不同的教务协议，所以这里把「地址 + 后端类型」绑在一起，
  * 用户选学校就等于选定后端，不需要自己理解 URL 与协议的关系。
  *
- * backend 由 Python 侧 detect_backend() 依据地址特征判定，
+ * backend 由 SchoolBackend.detect() 依据地址特征判定，
  * 这里的字段只用于 UI 展示与默认值填充。
  */
 data class SchoolPreset(
@@ -210,6 +212,8 @@ data class AppSettings(
     val courseMeta: Map<String, CourseMeta> = emptyMap(),
     /** 总学费（元），用于学费回本统计 */
     val tuitionFee: Int = 6000,
+    val manualExams: List<ManualExam> = emptyList(),
+    val schoolExams: List<ManualExam> = emptyList(),
     /** 用户手动添加的课程（本地，与教务课表合并显示） */
     val customCourses: List<com.schedule.rachelding.data.model.CustomCourse> = emptyList(),
     /** 统计页「空闲时间块分析」：用户手动添加的每周重复事务占用 */
@@ -365,6 +369,9 @@ class SettingsStore(private val context: Context) {
         val nameOverrides = stringPreferencesKey("name_overrides_json")
         val courseMeta = stringPreferencesKey("course_meta_json")
         val tuitionFee = intPreferencesKey("tuition_fee")
+        val schoolExams = stringPreferencesKey("school_exams_json")
+        val schoolExamScope = stringPreferencesKey("school_exams_scope")
+        val manualExams = stringPreferencesKey("manual_exams_json")
         val customCourses = stringPreferencesKey("custom_courses_json")
         val busyBlocks = stringPreferencesKey("busy_blocks_json")
         val skippedUpdateVersion = stringPreferencesKey("skipped_update_version")
@@ -432,6 +439,15 @@ class SettingsStore(private val context: Context) {
                 }
                 ?: emptyMap(),
             tuitionFee = p[Keys.tuitionFee] ?: 6000,
+            schoolExams = p[Keys.schoolExams]?.takeIf {
+                p[Keys.schoolExamScope] == com.schedule.rachelding.data.ScoreCache.scopeOf(
+                    p[Keys.baseUrl].orEmpty().ifBlank { DEFAULT_BASE_URL }, p[Keys.account].orEmpty())
+            }?.let { raw ->
+                runCatching { json.decodeFromString(ListSerializer(ManualExam.serializer()), raw) }.getOrNull()
+            }.orEmpty(),
+            manualExams = p[Keys.manualExams]?.let { raw ->
+                runCatching { json.decodeFromString(ListSerializer(ManualExam.serializer()), raw) }.getOrNull()
+            }.orEmpty(),
             customCourses = p[Keys.customCourses]
                 ?.let { raw ->
                     runCatching {
@@ -712,6 +728,28 @@ class SettingsStore(private val context: Context) {
 
             p[Keys.customCourses] = json.encodeToString(ser, next)
         }
+
+    /** 只更新当前课表账号的考试。查询失败不调用，明确空结果只清教务部分。 */
+    suspend fun replaceSchoolExams(base: String, account: String, exams: List<ManualExam>) {
+        if (account.isBlank()) return
+        context.dataStore.edit { p ->
+            val scope = com.schedule.rachelding.data.ScoreCache.scopeOf(base, account)
+            if (scope != com.schedule.rachelding.data.ScoreCache.scopeOf(
+                    p[Keys.baseUrl].orEmpty().ifBlank { DEFAULT_BASE_URL }, p[Keys.account].orEmpty())) return@edit
+            p[Keys.schoolExamScope] = scope
+            p[Keys.schoolExams] = json.encodeToString(ListSerializer(ManualExam.serializer()), exams)
+        }
+    }
+
+    suspend fun changeManualExam(exam: ManualExam, remove: Boolean) {
+        context.dataStore.edit { p ->
+            val codec = ListSerializer(ManualExam.serializer())
+            val current = json.decodeFromString(codec, p[Keys.manualExams] ?: "[]")
+            val next = current.changed(exam, remove)
+            if (next.isEmpty()) p.remove(Keys.manualExams)
+            else p[Keys.manualExams] = json.encodeToString(codec, next)
+        }
+    }
 
     /** 添加/删除用户手动课程 */
     suspend fun addCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = context.dataStore.edit { p ->

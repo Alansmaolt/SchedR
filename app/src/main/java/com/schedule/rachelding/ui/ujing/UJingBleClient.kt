@@ -15,6 +15,7 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -376,15 +377,11 @@ class UJingBleClient(private val ctx: Context) {
         var attempt = 0
         while (!handshakeOk && attempt < 3) {
             attempt++
-            write(appData, hexToBytes(READ_RANDOM))
-            onRawLog?.invoke("发送握手包（第 " + attempt + " 次）" + READ_RANDOM)
-            handshakeOk = try {
-                withTimeout(2500) { waitPackets() }
-                true
-            } catch (e: TimeoutCancellationException) {
-                onRawLog?.invoke("  2.5 秒无响应")
-                false
+            handshakeOk = expectReply(2500) {
+                write(appData, hexToBytes(READ_RANDOM))
+                onRawLog?.invoke("发送握手包（第 $attempt 次）")
             }
+            if (!handshakeOk) onRawLog?.invoke("  2.5 秒无响应")
         }
 
         if (!handshakeOk) {
@@ -394,11 +391,37 @@ class UJingBleClient(private val ctx: Context) {
         return true
     }
 
-    /** 等待一批分包收齐（由 handleNotify 触发）。 */
-    private suspend fun waitPackets(): List<Pkg> {
+    /**
+     * 先挂好等待器，再执行发送，然后等这一批分包收齐。
+     *
+     * ★ 顺序不能反。原实现是「write → delay(120) → waitPackets()」，
+     *   而 waitPackets() 里才创建 CompletableDeferred —— 设备如果 30ms
+     *   就把回包吐回来了，那时等待器还不存在，包被 handleNotify 丢掉，
+     *   接着 8 秒超时判「无响应」。日志里明明有回包、程序却说没回，就是它。
+     *
+     * 并发时返回 false 而不是抛异常：上层 sendFrames 只 catch 超时，
+     * 抛出去的 IllegalStateException 会直接冒到协程外面把 App 带崩。
+     */
+    private suspend fun expectReply(
+        timeoutMs: Long,
+        send: suspend () -> Unit,
+    ): Boolean {
+        if (ackWaiter != null) return false          // 已有请求在等，不做并发
         val d = CompletableDeferred<List<Pkg>>()
         ackWaiter = d
-        return d.await()
+        return try {
+            send()
+            withTimeout(timeoutMs) { d.await() }
+            true
+        } catch (e: TimeoutCancellationException) {
+            false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        } finally {
+            ackWaiter = null
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -464,23 +487,18 @@ class UJingBleClient(private val ctx: Context) {
         }
     }
 
-    /** 按服务端下发的帧数组逐条写入，并等设备 ACK。 */
+    /** 按服务端下发的帧数组逐条写入，并等设备这一批回包。 */
     @SuppressLint("MissingPermission")
     suspend fun sendFrames(frames: List<String>, timeoutMs: Long = 8000): Boolean {
         val ch = gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_DATA) ?: return false
-        var ok = false
-        frames.forEach { hex ->
-            write(ch, hexToBytes(hex))
-            onRawLog?.invoke("DATA → $hex")
-            delay(120)
+        if (frames.isEmpty()) return false
+        return expectReply(timeoutMs) {
+            frames.forEach { hex ->
+                write(ch, hexToBytes(hex))
+                onRawLog?.invoke("DATA → $hex")
+                delay(120)
+            }
         }
-        ok = try {
-            withTimeout(timeoutMs) { waitPackets() }
-            true
-        } catch (e: TimeoutCancellationException) {
-            false
-        }
-        return ok
     }
 
     @SuppressLint("MissingPermission")

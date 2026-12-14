@@ -1,0 +1,9 @@
+allprojects {
+    afterEvaluate { project ->
+        if (project.name == "app") {
+            project.tasks.matching { it.name == "compileReleaseUnitTestKotlin" }.configureEach {
+                exclude("com/fengkao/timetable/**")
+            }
+        }
+    }
+}

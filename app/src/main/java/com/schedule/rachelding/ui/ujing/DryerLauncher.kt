@@ -137,13 +137,26 @@ class DryerLauncher(
         var frames = fetchStartFrames(mac, deviceIndex, orderId)
         // 服务端有时第一次仍是空帧（MQTT 状态还没同步到），重试几次
         var retry = 0
-        while (frames.first.isEmpty() && frames.second.isEmpty() && retry < 3) {
+        // ★ 1223 = 服务端已受理过这一单，不再下发；这时不需要「等空帧重试」
+        while (!frames.alreadyStarted && frames.first.isEmpty() && frames.second.isEmpty() && retry < 3) {
             retry++
             log("指令为空，${retry * 2} 秒后重试（$retry/3）…")
             delay(2000)
             // 重试前再同步一次状态，帮助服务端刷新在线标记
             syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
             frames = fetchStartFrames(mac, deviceIndex, orderId)
+        }
+
+        // 服务端已经受理过这一单：官方 HAR 实测，第一次 startWash 正常返回
+        // orderCommand + washCommand，8 秒后再调就返回 1223「订单已启动，无法下发启动指令」，
+        // 紧接着 detail 的 status 变成 25（启动中）。
+        // 原来把 1223 当成「拿不到帧」，会空帧重试 3 次、最后报
+        // 「设备可能未在服务端上线」——而机器其实已经在转了。
+        if (frames.alreadyStarted) {
+            log("服务端返回 1223：订单已启动，不再重复下发")
+            delay(1500)
+            ble.close()
+            return true to "订单已在启动中（服务端已受理），无需重复下发指令"
         }
 
         if (frames.first.isEmpty() && frames.second.isEmpty()) {
@@ -245,7 +258,10 @@ class DryerLauncher(
         return if (devOk || orderOk) {
             true to "机柜有应答（订单=$orderOk 设备=$devOk）——机柜是活的，回包内容见日志"
         } else {
-            false to "机柜无应答 —— 大概率离线或卡死，断电重启最快"
+            // ★ 能走到这里，说明前面的握手已经成功收到回包（握手失败会提前 return），
+            //   机柜蓝牙通道是通的、一定在线。订单/设备状态查询没回包，多半是当前
+            //   没有对应订单、或该查询帧设备不响应，并不代表离线/卡死。
+            true to "机柜在线（握手已回包）；订单/设备状态查询未回 —— 可能当前无订单或该查询不受支持，不代表离线"
         }
     }
 
@@ -328,22 +344,45 @@ class DryerLauncher(
         return h2(frameNum) + h2(total) + seqByte + lenByte + payload.uppercase()
     }
 
+    /**
+     * startWash 的取帧结果。
+     *
+     * [first] / [second] 沿用原来的命名，免得上层到处改：
+     *   first  = orderCommand（订单号帧）
+     *   second = washCommand（启动帧）
+     */
+    private class StartFrames(
+        val order: List<String>,
+        val wash: List<String>,
+        /** 服务端 code=1223：订单已启动、拒绝重复下发 —— 这是「成功」，不是失败 */
+        val alreadyStarted: Boolean = false,
+    ) {
+        val first: List<String> get() = order
+        val second: List<String> get() = wash
+    }
+
     /** 解析 startWash 返回的两个指令帧数组。 */
     private suspend fun fetchStartFrames(
         mac: String,
         deviceIndex: Int,
         orderId: String,
-    ): Pair<List<String>, List<String>> = withContext(Dispatchers.IO) {
+    ): StartFrames = withContext(Dispatchers.IO) {
         val r = runCatching {
             api.dryerStartWash(token, mac, deviceIndex, orderId)
-        }.getOrNull() ?: return@withContext emptyList<String>() to emptyList()
+        }.getOrNull() ?: return@withContext StartFrames(emptyList(), emptyList())
 
-        if (!r.ok) return@withContext emptyList<String>() to emptyList()
+        // ★ 1223「订单已启动，无法下发启动指令」：服务端已受理，不是失败。
+        //   见官方 HAR：startWash 首调返回双帧，8 秒后再调即 1223。
+        if (r.code == CODE_ORDER_ALREADY_STARTED || r.message.contains("已启动")) {
+            return@withContext StartFrames(emptyList(), emptyList(), alreadyStarted = true)
+        }
 
-        val data = r.obj ?: return@withContext emptyList<String>() to emptyList()
+        if (!r.ok) return@withContext StartFrames(emptyList(), emptyList())
+
+        val data = r.obj ?: return@withContext StartFrames(emptyList(), emptyList())
         val orderCmd = parseFrameList(data.optJSONObject("orderCommand"))
         val washCmd = parseFrameList(data.optJSONObject("washCommand"))
-        orderCmd to washCmd
+        StartFrames(orderCmd, washCmd)
     }
 
     /**
@@ -369,5 +408,10 @@ class DryerLauncher(
     fun cancel() {
         runCatching { client?.close() }
         client = null
+    }
+
+    private companion object {
+        /** startWash 的「订单已启动，无法下发启动指令」业务码（官方 HAR 实测） */
+        const val CODE_ORDER_ALREADY_STARTED = 1223
     }
 }

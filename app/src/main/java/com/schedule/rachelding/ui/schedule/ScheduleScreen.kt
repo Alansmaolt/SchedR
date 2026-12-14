@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
+import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
 import android.widget.Toast
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -25,6 +27,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.schedule.rachelding.data.local.displayWeeks
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -254,7 +257,10 @@ fun ScheduleScreen(
     val termStart = viewModel.termStartOf(settings, term)
     // 教务课表 + 用户手动添加课程（本地）合并展示
     // 统一走 CourseMerge.kt，日程页 / 小组件 / 上课提醒共用同一套拼接规则
-    val courses = mergedCourses(state.schedule, settings)
+    val displayWeeks = settings.displayWeeks(termStart)
+    val courses = remember(state.schedule, settings, termStart) {
+        mergedCourses(state.schedule, settings, termStart).filter { it.exam == null || it.weeks.first() in 1..displayWeeks }
+    }
 
     /**
      * 只留下「能在当前课表里找到同名课」的调课通知。
@@ -351,7 +357,7 @@ fun ScheduleScreen(
             today = TermCalculator.today(),
             now = nowClock,
             termStart = termStart,
-            termWeeks = settings.termWeeks,
+            termWeeks = displayWeeks,
             pts = settings.periodTimes(),
             adjustments = state.courseAdjustments,
         )
@@ -549,7 +555,11 @@ fun ScheduleScreen(
                     },
                     // 长按：弹二级菜单（查看详情 / 删除）。排课模式下不接管，
                     // 那时长按要留给拖拽改时段。
-                    onCourseLongClick = { if (arrange == null) actionCourse = it },
+                    onCourseLongClick = {
+                        if (arrange == null) {
+                            if (it.exam != null) detailCourse = it else actionCourse = it
+                        }
+                    },
                     dragCourse = dragCourse,
                     onDragDrop = { day, start ->
                         val c = dragCourse
@@ -757,7 +767,7 @@ fun ScheduleScreen(
                     }) { Text("回到本周", color = BrandGreen) }
                 }
                 val realWeek = TermCalculator.weekOf(termStart, today)
-                if (today.isBefore(termStart) || realWeek > settings.termWeeks) {
+                if (today.isBefore(termStart) || realWeek > displayWeeks) {
                     Text(
                         if (today.isBefore(termStart)) "本学期尚未开始" else "本学期已结束（共 ${settings.termWeeks} 周）",
                         fontSize = CdsType.bodySm,
@@ -769,7 +779,7 @@ fun ScheduleScreen(
                     horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                     verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
                 ) {
-                    for (w in 1..settings.termWeeks) {
+                    for (w in 1..displayWeeks) {
                         FilterChip(
                             selected = w == state.week,
                             onClick = {
@@ -847,6 +857,23 @@ fun ScheduleScreen(
     var editingCourse by remember { mutableStateOf<CourseBlock?>(null) }
 
     detailCourse?.let { course ->
+        course.exam?.let { exam ->
+            com.schedule.rachelding.ui.common.GlassDialog(
+                onDismissRequest = { detailCourse = null }, title = course.name,
+                description = "${exam.date}  ·  ${exam.time}",
+                actions = {
+                    com.schedule.rachelding.ui.common.GlassDialogButton("关闭", { detailCourse = null }, Modifier.weight(1f))
+                    com.schedule.rachelding.ui.common.GlassDialogButton("查看考试", {
+                        detailCourse = null
+                        viewModel.openStudy(1)
+                    }, Modifier.weight(1f), primary = true)
+                },
+            ) {
+                Text(exam.location.ifBlank { "考场待定" }, color = InkDark)
+            }
+        }
+    }
+    detailCourse?.takeIf { it.exam == null }?.let { course ->
         var noteEditor by remember(course.stableKey) { mutableStateOf<CourseNote?>(null) }
         var noteEditorOpen by remember(course.stableKey) { mutableStateOf(false) }
         // 查看与编辑分两层：点笔记先看（大图/全文），要改再点笔进编辑器
@@ -1057,7 +1084,7 @@ private fun WeekAnimatedGrid(
                 today = dow,
                 periodTimes = settings.periodTimes(),
                 paletteMap = paletteMap,
-                showWeekend = settings.showWeekend,
+                showWeekend = settings.showWeekend || wc.any { it.exam != null && it.dayOfWeek >= 6 },
                 holidayMark = settings.holidayMark,
                 holidayRestMark = settings.holidayRestMark,
                 hiddenHolidays = settings.holidayHidden.toSet(),
@@ -1340,7 +1367,7 @@ private fun SearchResultRow(
         Column(Modifier.weight(1f)) {
             Text(course.name, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
             Text(
-                "${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)} · ${course.place}",
+                "${course.exam?.time ?: periodRangeText(periodTimes, course.startPeriod, course.endPeriod)} · ${course.place}",
                 fontSize = CdsType.bodySm,
                 color = InkMid,
                 maxLines = 1,
@@ -1389,8 +1416,6 @@ private fun computeCourseStatus(
     val realWeek = TermCalculator.weekOf(termStart, today)
     val inTerm = !today.isBefore(termStart) && realWeek <= termWeeks
 
-    fun startOf(p: Int) = pts.getOrNull(p - 1)?.let { LocalTime.of(it.startHour, it.startMinute) }
-    fun endOf(p: Int) = pts.getOrNull(p - 1)?.let { LocalTime.of(it.endHour, it.endMinute) }
     /**
      * 某一天实际要上的课。
      *
@@ -1428,7 +1453,7 @@ private fun computeCourseStatus(
             week = week,
         )
             .filter { it.course.dayOfWeek == day.dayOfWeek.value && week in it.course.weeks }
-            .sortedBy { it.course.startPeriod }
+            .sortedBy { it.course.startClock(pts) }
     }
 
     /**
@@ -1452,12 +1477,12 @@ private fun computeCourseStatus(
     if (inTerm) {
         val list = dayCourses(today, realWeek)
         for (c in list) {
-            val st = startOf(c.startPeriod)
-            val en = endOf(c.endPeriod)
-            if (st != null && en != null && !now.isBefore(st) && !now.isAfter(en)) {
+            val st = c.startClock(pts)
+            val en = c.endClock(pts)
+            if (st != null && en != null && !now.isBefore(st) && now.isBefore(en)) {
                 val mins = java.time.Duration.between(now, en).toMinutes().coerceAtLeast(0)
                 return CourseStatus(
-                    "正在上课 · 还有${durationText(mins)}下课", c.name, "$st–$en", c.place,
+                    if (c.exam != null) "考试中 · 还有${durationText(mins)}结束" else "正在上课 · 还有${durationText(mins)}下课", c.name, "$st–$en", c.place,
                     teacher = c.teacher,
                     dayPeriod = dayPeriodOf(today, c),
                     autoFocus = true,
@@ -1465,11 +1490,11 @@ private fun computeCourseStatus(
             }
         }
         for (c in list) {
-            val st = startOf(c.startPeriod) ?: continue
+            val st = c.startClock(pts) ?: continue
             if (now.isBefore(st)) {
                 val mins = java.time.Duration.between(now, st).toMinutes()
                 return CourseStatus(
-                    "下一节课 · ${durationText(mins)}后", c.name, "$st–${endOf(c.endPeriod)}", c.place,
+                    "下一节课 · ${durationText(mins)}后", c.name, "$st–${c.endClock(pts)}", c.place,
                     teacher = c.teacher,
                     dayPeriod = dayPeriodOf(today, c),
                     autoFocus = mins <= 30,
@@ -1482,10 +1507,10 @@ private fun computeCourseStatus(
         val week = TermCalculator.weekOf(termStart, day)
         if (week < 1 || week > termWeeks) continue
         val first = dayCourses(day, week).firstOrNull() ?: continue
-        val st = startOf(first.startPeriod) ?: continue
+        val st = first.startClock(pts) ?: continue
         val dayLabel = if (d == 1L) "明天" else "周${"一二三四五六日"[day.dayOfWeek.value - 1]}"
         return CourseStatus(
-            "下一节课 · $dayLabel $st", first.name, "$st–${endOf(first.endPeriod)}", first.place,
+            "下一节课 · $dayLabel $st", first.name, "$st–${first.endClock(pts)}", first.place,
             teacher = first.teacher,
             dayPeriod = dayPeriodOf(day, first),
         )

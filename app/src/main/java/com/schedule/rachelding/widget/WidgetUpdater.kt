@@ -29,6 +29,9 @@ object WidgetUpdater {
 
     suspend fun updateAll(context: Context) {
         val mgr = AppWidgetManager.getInstance(context) ?: return
+        if (listOf(Widget2x2Provider::class.java, Widget4x2Provider::class.java).none {
+                mgr.getAppWidgetIds(ComponentName(context, it)).isNotEmpty()
+            }) return
         val snap = WidgetData.load(context)
         val weather = WidgetWeather.cached(context)
         // 每次推送前读一次外观设置：用户改完设置后 requestUpdateAll 会立刻走到这里

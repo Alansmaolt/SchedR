@@ -90,7 +90,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
  *
  * 两个分类：
  *   ① 设置与日志（默认）—— 总开关状态、轮询时段、最近登录、运行统计、日志
- *   ② 服务器          —— 教务延迟分段、OCR 服务、服务端性能、配置清单
+ *   ② 服务器          —— 教务连接与配置
  *
  * 设置在前是因为用户点进来通常是想改设置；
  * 服务器信息是排查用的，放在第二位。
@@ -112,12 +112,11 @@ internal fun ScorePollPage(
     var probing by remember { mutableStateOf(true) }
     var probe by remember { mutableStateOf<UrpRepository.ServerProbe?>(null) }
     var serverCfg by remember { mutableStateOf<UrpRepository.ServerConfig?>(null) }
-    var ocrStatus by remember { mutableStateOf<UrpRepository.OcrStatus?>(null) }
     var tab by remember { mutableStateOf(0) }
     var editingStart by remember { mutableStateOf(false) }
     var editingEnd by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
-    /** Python 侧失败原因的诊断信息，直接显示在页面顶部 */
+    /** 客户端失败原因的诊断信息，直接显示在页面顶部 */
     var diagMsg by remember { mutableStateOf("") }
     /** 当前显示的服务器数据是否来自缓存（界面据此标注「缓存」/「实时」） */
     var fromCache by remember { mutableStateOf(false) }
@@ -132,7 +131,6 @@ internal fun ScorePollPage(
         if (snap.hasAny) {
             probe = snap.toProbe()
             serverCfg = snap.toConfig()
-            ocrStatus = snap.toOcr()
             cacheAt = snap.savedAt
             fromCache = true
             probing = true   // 仍在后台刷新，但已有内容可看
@@ -154,12 +152,12 @@ internal fun ScorePollPage(
     //
     //   用 LaunchedEffect(tick) 的话，它跟着 Composable 的生命周期走。
     //   这个页面是全屏 Dialog，切 tab、状态变化都会触发重组，
-    //   Dialog 一重建 LaunchedEffect 就被取消，正在跑的 Python 调用
+    //   Dialog 一重建 LaunchedEffect 就被取消，正在跑的 教务请求
     //   直接被中断，报
     //     "ir0: The coroutine scope left the composition"
     //
     //   结果就是：第一个请求（教务探测）跑完了有数据，
-    //   第二、三个（读配置 / OCR 状态）全被砍在半路。
+    //   第二、三个（读配置）全被砍在半路。
     //
     //   改成 remember 出来的独立作用域：只有页面真正退出（onBack）
     //   才 cancel，重组不影响它在跑的请求。
@@ -179,7 +177,7 @@ internal fun ScorePollPage(
 
         // ★ 三个请求并行跑，且整体放在不随重组取消的作用域里。
         //
-        //   串行时最坏要等 30 秒以上（教务 15s + 配置 12s + OCR 24s），
+        //   串行时最坏要等 30 秒以上（教务 15s + 配置 12s），
         //   界面表现就是「一直刷新不出来」。
         //   三个请求互不依赖，并行后总耗时 ≈ 最慢那个。
         probeScope.launch {
@@ -194,20 +192,13 @@ internal fun ScorePollPage(
                         .onFailure { diagMsg += "读配置失败：${it.shortMsg()}\n" }
                         .getOrNull()
                 }
-                val ocrJob = async {
-                    runCatching { urp.ocrStatus() }
-                        .onFailure { diagMsg += "OCR 状态失败：${it.shortMsg()}\n" }
-                        .getOrNull()
-                }
 
                 val p = pJob.await()
                 val cfg = cfgJob.await()
-                val ocr = ocrJob.await()
 
                 withContext(Dispatchers.Main) {
                     probe = p
                     serverCfg = cfg
-                    ocrStatus = ocr
                 }
 
                 val alive = runCatching { urp.sessionState(probe = true).alive }
@@ -245,15 +236,6 @@ internal fun ScorePollPage(
                             urpLogin = cfg?.urpLogin.orEmpty(),
                             urpScore = cfg?.urpScore.orEmpty(),
                             urpSchedule = cfg?.urpSchedule.orEmpty(),
-                            ocrBase = cfg?.ocrBase.orEmpty(),
-                            ocrTokenMasked = cfg?.ocrTokenMasked.orEmpty(),
-                            ocrEnabled = cfg?.ocrEnabled == true,
-                            ocrAvailable = cfg?.ocrAvailable == true,
-                            ocrTimeout = cfg?.ocrTimeout ?: 0,
-                            ocrMinConf = cfg?.ocrMinConf ?: 0.0,
-                            ocrLastError = cfg?.ocrLastError.orEmpty(),
-                            pythonVersion = cfg?.pythonVersion.orEmpty(),
-                            cookieDir = cfg?.cookieDir.orEmpty(),
                             hasCookies = cfg?.hasCookies == true,
                             ttlMinutes = cfg?.ttlMinutes ?: 60,
                             timezone = cfg?.timezone.orEmpty(),
@@ -262,33 +244,6 @@ internal fun ScorePollPage(
                             nowUtc = cfg?.nowUtc.orEmpty(),
                             configError = cfg?.error.orEmpty(),
 
-                            ocrReachable = ocr?.reachable == true,
-                            ocrHealthOk = ocr?.healthOk == true,
-                            ocrPool = ocr?.pool.orEmpty(),
-                            ocrSessions = ocr?.sessions ?: -1,
-                            ocrSamples = ocr?.samples ?: -1,
-                            ocrHealthMs = ocr?.healthMs ?: -1L,
-                            ok4 = ocr?.ok4 ?: -1,
-                            ok4Rate = ocr?.ok4Rate ?: -1.0,
-                            totalSamples = ocr?.totalSamples ?: -1,
-                            autoAccuracy = ocr?.autoAccuracy ?: -1.0,
-                            autoLabeled = ocr?.autoLabeled ?: -1,
-                            manualAccuracy = ocr?.manualAccuracy ?: -1.0,
-                            manualLabeled = ocr?.manualLabeled ?: -1,
-                            samplesToday = ocr?.samplesToday ?: -1,
-                            cpuPercent = ocr?.cpuPercent,
-                            cpuLimitPercent = ocr?.cpuLimitPercent,
-                            memUsedMb = ocr?.memUsedMb,
-                            memLimitMb = ocr?.memLimitMb,
-                            diskUsedMb = ocr?.diskUsedMb,
-                            diskLimitMb = ocr?.diskLimitMb,
-                            netDownMb = ocr?.netDownMb,
-                            netUpMb = ocr?.netUpMb,
-                            uptimeSeconds = ocr?.uptimeSeconds,
-                            perfAvailable = ocr?.perfAvailable == true,
-                            perfErr = ocr?.perfErr.orEmpty(),
-                            ocrServerTime = ocr?.serverTime.orEmpty(),
-                            ocrVersion = ocr?.version.orEmpty(),
                         )
                     )
                     withContext(Dispatchers.Main) { cacheAt = System.currentTimeMillis() }
@@ -530,7 +485,6 @@ internal fun ScorePollPage(
                     probing = probing,
                     probe = probe,
                     config = serverCfg,
-                    ocr = ocrStatus,
                     diag = diagMsg,
                     fromCache = fromCache,
                     cacheAt = cacheAt,
@@ -1062,7 +1016,7 @@ private fun formatTime(ts: Long): String = runCatching {
 /**
  * 把异常压成一行可读文字。
  *
- * Python 侧的异常经常层层包裹（Chaquopy 会把 Java 异常再包一层），
+ * 客户端的异常经常层层包裹，
  * 直接打印 e.message 可能是一大段类名前缀。这里取「类名 + 首行消息」，
  * 截断到 160 字，够定位问题又不至于把界面撑爆。
  */

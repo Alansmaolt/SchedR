@@ -1,5 +1,8 @@
 package com.schedule.rachelding.notify
 
+import com.schedule.rachelding.data.model.onDate
+import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -136,15 +139,10 @@ object ClassNotice {
     ): List<CourseBlock> {
         val termStart = resolveTermStart(settings)
         val week = weekOf(termStart, day)
-        if (week > settings.termWeeks.coerceAtLeast(1)) return emptyList()
-        val hidden = settings.hiddenCourses
-        return courses
-            .filter {
-                it.dayOfWeek == day.dayOfWeek.value &&
-                    week in it.weeks &&
-                    it.stableKey !in hidden
-            }
-            .sortedBy { it.startPeriod }
+        val pts = settings.periodTimes()
+        return courses.filter {
+            it.onDate(day, week, week <= settings.termWeeks.coerceAtLeast(1)) && it.stableKey !in settings.hiddenCourses
+        }.sortedBy { it.startClock(pts) }
     }
 
     /**
@@ -165,17 +163,17 @@ object ClassNotice {
         val today = now.toLocalDate()
         val todayCourses = coursesOn(courses, settings, today)
 
-        fun startOf(c: CourseBlock): LocalDateTime? =
-            pts.getOrNull(c.startPeriod - 1)
-                ?.let { today.atTime(it.startHour, it.startMinute) }
+        fun startOf(c: CourseBlock) = c.startClock(pts)?.let(today::atTime)
+        fun endOf(c: CourseBlock) = c.endClock(pts)?.let(today::atTime)
 
-        fun endOf(c: CourseBlock): LocalDateTime? {
-            val endPt = pts.getOrNull(c.endPeriod - 1) ?: pts.getOrNull(c.startPeriod - 1)
-            return endPt?.let { today.atTime(it.endHour, it.endMinute) }
+        // 撞课时优先显示正在考试或进入提醒窗口的考试。
+        val imminentExam = todayCourses.firstOrNull { c ->
+            val start = startOf(c)
+            c.exam != null && start != null && start.isAfter(now) && settings.classReminderBefore &&
+                advance > 0 && !start.isAfter(now.plusMinutes(advance))
         }
-
-        // 1) 正在上的课（同一时刻可能有多门，取最早开始的那门）
-        val ongoing = todayCourses.firstOrNull { c ->
+        val ongoing = todayCourses.sortedBy { it.exam == null }.firstOrNull { c ->
+            if (imminentExam != null && c.exam == null) return@firstOrNull false
             val s = startOf(c) ?: return@firstOrNull false
             val e = endOf(c) ?: return@firstOrNull false
             !now.isBefore(s) && now.isBefore(e)
@@ -189,7 +187,7 @@ object ClassNotice {
                 val left = total - passed
                 return State(
                     kind = Kind.ONGOING,
-                    title = "正在上课 · ${ongoing.name}",
+                    title = if (ongoing.exam != null) "考试中 · ${ongoing.exam.course}" else "正在上课 · ${ongoing.name}",
                     body = "${ongoing.place.ifBlank { "地点待定" }} · 还剩 $left 分钟",
                     bigText = buildDetail(ongoing, s, e) + "\n已过 $passed 分钟，共 $total 分钟",
                     alert = passed <= 1L,
@@ -200,7 +198,7 @@ object ClassNotice {
         }
 
         // 2) 今天还没开始的课里最近的一节
-        val upcoming = todayCourses
+        val upcoming = imminentExam?.let { it to requireNotNull(startOf(it)) } ?: todayCourses
             .mapNotNull { c -> startOf(c)?.let { c to it } }
             .filter { it.second.isAfter(now) }
             .minByOrNull { it.second }
@@ -213,7 +211,7 @@ object ClassNotice {
             return State(
                 kind = if (isBeforeWindow) Kind.BEFORE else Kind.NEXT,
                 title = if (isBeforeWindow) {
-                    "即将上课 · $untilStart 分钟后"
+                    if (course.exam != null) "即将考试 · ${course.exam.course} · $untilStart 分钟后" else "即将上课 · $untilStart 分钟后"
                 } else {
                     "下一节 · ${course.name}"
                 },
@@ -238,8 +236,7 @@ object ClassNotice {
 
         val (day, course) = next
         val dayLabel = weekdayLabel(day.dayOfWeek.value)
-        val startPt = pts.getOrNull(course.startPeriod - 1)
-        val timeText = startPt?.let { "%02d:%02d".format(it.startHour, it.startMinute) } ?: ""
+        val timeText = course.startClock(pts)?.toString().orEmpty()
         return State(
             kind = Kind.IDLE,
             title = "今天没有课了",

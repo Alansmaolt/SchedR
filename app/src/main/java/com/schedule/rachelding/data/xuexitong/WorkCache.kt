@@ -127,15 +127,17 @@ class WorkCache(context: Context) {
     }
 
     /** 写入缓存（解析成功后调用） */
-    fun write(url: String, detail: WorkDetail) {
+    fun write(url: String, detail: WorkDetail) = synchronized(lock) {
         val key = keyOf(url)
         runCatching {
             java.io.File(dir, "$key.json").writeText(
                 json.encodeToString(WorkDetailDto.serializer(), WorkDetailDto.of(detail)),
             )
             prefs.edit().putLong(key, System.currentTimeMillis()).apply()
+            trim()
             Log.d(TAG, "cache write key=$key")
         }.onFailure { Log.w(TAG, "cache write failed key=$key", it) }
+        Unit
     }
 
     /**
@@ -153,11 +155,19 @@ class WorkCache(context: Context) {
         return age > TTL_MS || age < 0
     }
 
-    /** 清空（调试用；也可在退出登录时调用） */
-    fun clear() {
-        runCatching { dir.listFiles()?.forEach { it.delete() } }
-        prefs.edit().clear().apply()
+    fun trim(clear: Boolean = false) = synchronized(lock) {
+        val storage = com.schedule.rachelding.data.StoragePolicy(app.filesDir, app.cacheDir)
+        val keep = if (clear) storage.pruneWork(System.currentTimeMillis(), TTL_MS, 0)
+            else storage.pruneWork(System.currentTimeMillis(), TTL_MS)
+        val stale = prefs.all.keys - keep
+        if (stale.isNotEmpty()) {
+            val edit = prefs.edit()
+            stale.forEach { edit.remove(it) }
+            edit.apply()
+        }
     }
+
+    fun clear() = trim(clear = true)
 
     /**
      * 缓存键：优先取 URL 里的 taskrefId（同一份作业可能有多种 URL 写法），
@@ -315,6 +325,7 @@ class WorkCache(context: Context) {
     }
 
     private companion object {
+        private val lock = Any()
         const val TAG = "WorkCache"
 
         /** 已批阅作业的缓存时长：6 小时。分数基本不会再变，长缓存省流量。 */

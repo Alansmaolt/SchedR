@@ -10,9 +10,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -21,7 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -59,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,11 +87,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.theme.BrandGreen
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -101,7 +102,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * 界面是「暗玻璃取景框」：背景压暗、留一个圆角取景洞、品牌绿四角 + 一条上下走的扫描线，
  * 取景洞下面写提示，底部手电筒 / 相册两枚圆形按钮。
  *
- * 识别用 CameraX + ML Kit 本地模型（不联网、不依赖 Play 服务在线能力），
+ * 识别用 CameraX + ZXing Core（不联网、不依赖 Play 服务在线能力），
  * 不走第三方扫码 Activity —— 这样座位签到和 U净 设备码的扫码页都是同一个，
  * 配色、圆角、动效跟 App 其余部分一致。
  */
@@ -198,14 +199,7 @@ private fun ScannerScreen(
     }
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
-    val scanner = remember {
-        BarcodeScanning.getClient(
-            BarcodeScannerOptions.Builder()
-                // 座位码和设备码都是 QR，限定格式能少一半误识别
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .build(),
-        )
-    }
+    val scope = rememberCoroutineScope()
     var camera by remember { mutableStateOf<Camera?>(null) }
     var hasFlash by remember { mutableStateOf(false) }
     var torchOn by remember { mutableStateOf(false) }
@@ -223,10 +217,24 @@ private fun ScannerScreen(
         val provider = runCatching { ctx.cameraProvider() }.getOrNull() ?: return@LaunchedEffect
         providerRef = provider
         val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val decoder = QrDecoder()
+        var nextFrame = 0L
         val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
-            .also { it.setAnalyzer(analysisExecutor) { proxy -> analyze(proxy, scanner, onDecoded) } }
+        analysis.setAnalyzer(analysisExecutor) { proxy ->
+            try {
+                // 单线程复用亮度缓冲区，每秒最多分析 8 帧，预览不降帧。
+                val now = SystemClock.elapsedRealtime()
+                if (now < nextFrame) return@setAnalyzer
+                nextFrame = now + 125L
+                val y = proxy.planes.firstOrNull() ?: return@setAnalyzer
+                val value = decoder.frame(y.buffer, proxy.width, proxy.height, y.rowStride, y.pixelStride)
+                if (value != null) scope.launch { onDecoded(value) }
+            } finally {
+                proxy.close()
+            }
+        }
         runCatching {
             provider.unbindAll()
             val cam = provider.bindToLifecycle(
@@ -250,11 +258,16 @@ private fun ScannerScreen(
     // 相册里的码：截图、别人发来的图也能扫
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val img = InputImage.fromFilePath(ctx, uri)
-            scanner.process(img).addOnSuccessListener { list ->
-                list.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue?.let(onDecoded)
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    ctx.decodePhoto(uri)
+                } catch (_: Exception) {
+                    null // 相册可在选中后撤回权限，或返回损坏的图片。
+                }
             }
+            if (text != null) onDecoded(text)
+            else Toast.makeText(ctx, "未识别到二维码，请换张图片重试", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -492,19 +505,24 @@ private fun ScanRoundButton(label: String, enabled: Boolean = true, onClick: () 
     }
 }
 
-/** 一帧喂一次 ML Kit；无论成败都要 close，否则相机流会卡住 */
-private fun analyze(proxy: ImageProxy, scanner: BarcodeScanner, onDecoded: (String) -> Unit) {
-    val media = proxy.image
-    if (media == null) {
-        proxy.close()
-        return
+/** 先读尺寸再采样，避免把原尺寸大图和像素数组一起留在内存。 */
+private fun Context.decodePhoto(uri: Uri): String? {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    if (options.outWidth <= 0 || options.outHeight <= 0) return null
+    options.inJustDecodeBounds = false
+    options.inSampleSize = QrDecoder.sampleSize(options.outWidth, options.outHeight)
+    val bitmap = contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    } ?: return null
+    val width = bitmap.width
+    val height = bitmap.height
+    val pixels = try {
+        IntArray(width * height).also { bitmap.getPixels(it, 0, width, 0, 0, width, height) }
+    } finally {
+        bitmap.recycle()
     }
-    val image = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
-    scanner.process(image)
-        .addOnSuccessListener { list ->
-            list.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue?.let(onDecoded)
-        }
-        .addOnCompleteListener { proxy.close() }
+    return QrDecoder().photo(pixels, width, height)
 }
 
 /** ProcessCameraProvider 的 Future → 挂起函数 */

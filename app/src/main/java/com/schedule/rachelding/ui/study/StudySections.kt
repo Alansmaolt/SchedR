@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
  *
  * 抽出来是因为成绩区和考试区的失败路径完全一样：会话过期 → 弹验证码 → 登录 → 重抓。
  * 以前两边各写一份，needsLogin 时都只是原地重试，导致「点一下闪一下什么都没发生」。
- * 现在统一走 [load]：先探会话，不通就直接弹验证码框，登录成功再抓。
+ * 现在统一走 [start]，会话失效时弹验证码框，登录成功后再抓。
  */
 internal class UrpLoader(
     val urp: UrpRepository?,
@@ -80,7 +80,10 @@ internal class UrpLoader(
     /** 是否已经成功抓过至少一次（决定空态显示「读取」还是「暂无」） */
     var loadedOnce by mutableStateOf(false)
 
-    /** 真正的抓取动作，由调用方提供（fetchScores / fetchExams） */
+    var fetchedAt = 0L
+        private set
+    var elapsedMs = 0L
+        private set
 
     /**
      * 开始一次读取：会话不可用就先登录，可用就直接抓。
@@ -102,14 +105,8 @@ internal class UrpLoader(
         error = null
         scope.launch {
             try {
-                val state = runCatching { urp.sessionState() }.getOrNull()
-                if (state?.alive == true) {
-                    doFetch(fetch, onItems)
-                } else {
-                    // 会话不可用：关掉 loading 再弹登录框，不要让转圈盖住弹窗
-                    loading = false
-                    beginLogin()
-                }
+                // 成绩和考试接口本身会返回 needsLogin，避免依赖空闲教室的探活结果。
+                doFetch(fetch, onItems)
             } finally {
                 // 兜底复位：这个 Composable 会被 SaveableStateProvider 保活，
                 // remember 的状态跨 Tab 保留。只要有任何一条异常路径漏了复位，
@@ -123,12 +120,21 @@ internal class UrpLoader(
         fetch: suspend () -> UrpRepository.Result<*>,
         onItems: (List<*>) -> Unit,
     ) {
-        // 取消不是失败；真失败先静默重试一次（登录后首次取数偶发失败会自愈，不用用户点重试）
+        val started = System.nanoTime()
+        var failure = "读取失败，请重试"
         suspend fun attempt(): UrpRepository.Result<*>? = try {
             fetch()
         } catch (ce: kotlinx.coroutines.CancellationException) {
             throw ce
         } catch (e: Exception) {
+            failure = when {
+                e is java.net.SocketTimeoutException -> "教务连接超时，请稍后重试"
+                e is java.io.IOException -> "无法连接教务系统，请检查网络"
+                e is com.schedule.rachelding.data.ReportFormatException -> e.message.orEmpty()
+                e is org.json.JSONException -> "教务数据格式异常（R03）"
+                e.message?.startsWith("教务请求失败（HTTP ") == true -> e.message.orEmpty()
+                else -> "读取失败，请重试"
+            }
             null
         }
         // 登录后首次取数常因会话刚建立/TLS 抖动而失败，自动重试几次（间隔递增），不用用户手点
@@ -137,10 +143,10 @@ internal class UrpLoader(
         for (i in delays.indices) {
             if (delays[i] > 0) kotlinx.coroutines.delay(delays[i])
             res = attempt()
-            if (res != null && !res.needsLogin) break
+            if (res != null) break
         }
         if (res == null) {
-            error = "读取失败，请重试"
+            error = failure
             loading = false
             return
         }
@@ -149,6 +155,8 @@ internal class UrpLoader(
             beginLogin()
             return
         }
+        fetchedAt = res.fetchedAt
+        elapsedMs = (System.nanoTime() - started) / 1_000_000
         onItems(res.items)
         note = res.note
         error = null
@@ -158,25 +166,24 @@ internal class UrpLoader(
 
     /** 取验证码图并弹框 */
     fun beginLogin() {
-        if (urp == null) return
-        // 弹框期间不该再显示「正在读取」——真正的读取发生在登录成功之后
+        if (urp == null || captchaVisible || loginBusy) return
         loading = false
-        scope.launch {
-            loginBusy = true
-            val image = urp.fetchCaptcha()
-            captchaImage = image
-            captchaVisible = true
-            loginBusy = false
-            if (image == null) error = "验证码获取失败，请检查网络"
-        }
+        captchaVisible = true
+        refreshCaptcha()
     }
 
     fun refreshCaptcha() {
-        if (urp == null) return
+        if (urp == null || loginBusy || !captchaVisible) return
+        loginBusy = true
+        captchaImage = null
+        error = null
         scope.launch {
-            loginBusy = true
-            captchaImage = urp.refreshCaptcha()
-            loginBusy = false
+            try {
+                captchaImage = urp.refreshCaptcha()
+                if (captchaImage == null) error = "验证码获取失败，请检查网络后点击换一张"
+            } finally {
+                loginBusy = false
+            }
         }
     }
 
@@ -206,14 +213,13 @@ internal class UrpLoader(
                     captchaImage = null
                     loginBusy = false
                     loading = true
-                    // 手动登录也写进轮询日志：这样「什么时候登录过」是完整的一条时间线，
-                    // 不会出现「自动登录有记录、手动登录没记录」的断层。
+                    // 登录日志只记录状态和耗时。
                     runCatching {
                         val ctx = appContext
                         if (ctx != null) {
                             val ms = System.currentTimeMillis() - t0
                             ScorePollLog(ctx).info(
-                                "登录成功 · 手动输入验证码 $code · 耗时 ${ms}ms"
+                                "登录成功 · 手动验证 · 耗时 ${ms}ms"
                             )
                             ScorePollStatus.update(ctx) { st -> st.copy(
                                 lastLoginAt = System.currentTimeMillis(),
@@ -283,9 +289,7 @@ internal fun ScoreSection(
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val loader = remember(urp) { UrpLoader(urp, scope, appCtx) }
     var items by remember { mutableStateOf<List<UrpRepository.ScoreItem>>(emptyList()) }
-    var fetchedAt by remember { mutableStateOf(0L) }
-    /** 是否已经有可展示的数据（来自缓存或本次抓取） */
-    var hasData by remember { mutableStateOf(false) }
+    var status by remember(cache) { mutableStateOf(ReportStatus()) }
     /** 当前选中的学期；空串表示「跟着最新学期走」 */
     var selectedTerm by remember { mutableStateOf("") }
 
@@ -330,10 +334,10 @@ internal fun ScoreSection(
         loader.loginBusy = false
         loader.captchaVisible = false
         val (cached, at) = cache?.loadScores() ?: (emptyList<UrpRepository.ScoreItem>() to 0L)
-        if (cached.isNotEmpty()) {
+        if (at > 0L) {
             items = cached
-            fetchedAt = at
-            hasData = true
+            status = ReportStatus(at)
+            loader.loadedOnce = true
         }
     }
 
@@ -341,14 +345,10 @@ internal fun ScoreSection(
     val apply: (List<*>) -> Unit = { raw ->
         @Suppress("UNCHECKED_CAST")
         val list = raw as List<UrpRepository.ScoreItem>
+        status = status.refreshed(loader.fetchedAt, loader.elapsedMs, items != list)
         items = list
-        loader.loadedOnce = true
-        if (list.isNotEmpty()) {
-            hasData = true
-            fetchedAt = System.currentTimeMillis()
-            // 抓到就立刻落缓存，下次进页面直接有数据
-            cache?.saveScores(list, source = "manual")
-        }
+        // 部分学期结果仍与历史合并。明确的空结果独立记录，避免重开时把旧成绩标作刚查到的。
+        cache?.saveScores(list, source = "manual", fetchedAt = status.at)
     }
 
     Column {
@@ -360,7 +360,7 @@ internal fun ScoreSection(
                     trailing = if (items.isNotEmpty()) "${items.size} 门" else "",
                 )
                 Spacer(Modifier.weight(1f))
-                if (hasData) {
+                if (status.at > 0L) {
                     IconAction(
                         icon = CdsIcons.Refresh,
                         label = "刷新",
@@ -372,17 +372,7 @@ internal fun ScoreSection(
                 }
             }
 
-            // 固定高度占位：切学校时数据会清空，这行若整体消失，
-            // 下面的「后台保持登录」会往上跳一格
-            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
-                if (fetchedAt > 0L) {
-                    Text(
-                        "更新于 ${formatTime(fetchedAt)}",
-                        fontSize = CdsType.caption,
-                        color = InkGray,
-                    )
-                }
-            }
+            ReportUpdateLine(status, loader.loading, loader.error != null, items.size, exam = false)
 
             Spacer(Modifier.height(CdsSpace.md))
 
@@ -457,6 +447,15 @@ internal fun ScoreSection(
 
             Spacer(Modifier.height(CdsSpace.md))
 
+            if (!loader.loading && !loader.captchaVisible) {
+                loader.error?.let { message ->
+                    ErrorBanner(message) {
+                        haptic()
+                        loader.start(fetch = fetch, onItems = apply)
+                    }
+                    Spacer(Modifier.height(CdsSpace.md))
+                }
+            }
             when {
                 loader.loading -> LoadingRow("正在读取教务系统…")
 
@@ -524,13 +523,6 @@ internal fun ScoreSection(
                 }
 
                 else -> Column {
-                    if (loader.error != null) {
-                        ErrorBanner(loader.error!!) {
-                            haptic()
-                            loader.start(fetch = fetch, onItems = apply)
-                        }
-                        Spacer(Modifier.height(CdsSpace.md))
-                    }
                     HintBlock(
                         title = if (loader.loadedOnce) "暂无成绩" else "读取成绩",
                         desc = when {
@@ -585,8 +577,7 @@ internal fun ExamSection(
     val appCtx2 = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val loader = remember(urp) { UrpLoader(urp, scope, appCtx2) }
     var items by remember { mutableStateOf<List<UrpRepository.ExamItem>>(emptyList()) }
-    var fetchedAt by remember { mutableStateOf(0L) }
-    var hasData by remember { mutableStateOf(false) }
+    var status by remember(cache) { mutableStateOf(ReportStatus()) }
 
     LaunchedEffect(cache) {
         // 同成绩区：跨 Tab 保活时残留的运行态必须复位，否则会一直转圈
@@ -594,10 +585,10 @@ internal fun ExamSection(
         loader.loginBusy = false
         loader.captchaVisible = false
         val (cached, at) = cache?.loadExams() ?: (emptyList<UrpRepository.ExamItem>() to 0L)
-        if (cached.isNotEmpty()) {
+        if (at > 0L) {
             items = sortExams(cached)
-            fetchedAt = at
-            hasData = true
+            status = ReportStatus(at)
+            loader.loadedOnce = true
         }
     }
 
@@ -605,13 +596,9 @@ internal fun ExamSection(
     val apply: (List<*>) -> Unit = { raw ->
         @Suppress("UNCHECKED_CAST")
         val list = sortExams(raw as List<UrpRepository.ExamItem>)
+        status = status.refreshed(loader.fetchedAt, loader.elapsedMs, items != list)
         items = list
-        loader.loadedOnce = true
-        if (list.isNotEmpty()) {
-            hasData = true
-            fetchedAt = System.currentTimeMillis()
-            cache?.saveExams(list, source = "manual")
-        }
+        cache?.saveExams(list, source = "manual", fetchedAt = status.at)
     }
 
     Column {
@@ -623,7 +610,7 @@ internal fun ExamSection(
                     trailing = if (items.isNotEmpty()) "${items.size} 场" else "",
                 )
                 Spacer(Modifier.weight(1f))
-                if (hasData) {
+                if (status.at > 0L) {
                     IconAction(
                         icon = CdsIcons.Refresh,
                         label = "刷新",
@@ -635,15 +622,19 @@ internal fun ExamSection(
                 }
             }
 
-            // 同成绩页：固定 20dp 占位，切学校时这一行不会消失导致下面往上跳
-            Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
-                if (fetchedAt > 0L) {
-                    Text("更新于 ${formatTime(fetchedAt)}", fontSize = CdsType.caption, color = InkGray)
-                }
-            }
+            ReportUpdateLine(status, loader.loading, loader.error != null, items.size, exam = true)
 
             Spacer(Modifier.height(CdsSpace.md))
 
+            if (!loader.loading && !loader.captchaVisible) {
+                loader.error?.let { message ->
+                    ErrorBanner(message) {
+                        haptic()
+                        loader.start(fetch = fetch, onItems = apply)
+                    }
+                    Spacer(Modifier.height(CdsSpace.md))
+                }
+            }
             when {
                 loader.loading -> LoadingRow("正在读取教务系统…")
 
@@ -656,22 +647,13 @@ internal fun ExamSection(
                     }
                 }
 
+                loader.error != null -> Unit
                 else -> Column {
-                    if (loader.error != null) {
-                        ErrorBanner(loader.error!!) {
-                            haptic()
-                            loader.start(fetch = fetch, onItems = apply)
-                        }
-                        Spacer(Modifier.height(CdsSpace.md))
-                    }
                     HintBlock(
                         title = if (loader.loadedOnce) "暂无考试安排" else "读取考试安排",
-                        desc = when {
-                            loader.error != null -> "上面是本次失败的原因，可以再试一次。"
-                            loader.loadedOnce -> loader.note.ifBlank { "教务系统还没有公布考试安排。" }
-                            else -> "点一下会去教务系统取一次，成功后本地留存，下次打开直接显示。"
-                        },
-                        action = if (loader.error != null) "重新读取" else "读取考试",
+                        desc = if (loader.loadedOnce) "教务系统还没有公布与你相关的考试信息。"
+                            else "点击查询教务系统，成功后会保存在本机。",
+                        action = if (loader.loadedOnce) "重新查询" else "读取考试",
                         onAction = {
                             haptic()
                             loader.start(fetch = fetch, onItems = apply)
@@ -735,11 +717,6 @@ private fun IconAction(
     }
 }
 
-
-/** 把时间戳格式化成「MM-dd HH:mm」 */
-private fun formatTime(ts: Long): String =
-    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
-        .format(java.util.Date(ts))
 
 // ────────────────────────────────────────────────────────────────────────
 // 局部组件
@@ -943,6 +920,8 @@ private fun ExamRow(item: UrpRepository.ExamItem) {
         val sub = buildList {
             if (item.timeText.isNotBlank()) add(item.timeText)
             if (item.name.isNotBlank()) add(item.name)
+            if (com.schedule.rachelding.data.model.ExamSchedule.parse(item.course, item.timeText, item.place, item.seat) == null)
+                add("未识别完整时间，暂未排入课表")
         }.joinToString(" · ")
         if (sub.isNotBlank()) {
             Spacer(Modifier.height(CdsSpace.xs))

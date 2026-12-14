@@ -14,10 +14,12 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /**
- * 本地位备份与恢复。
+ * 本地备份与恢复。
  *
  * 只做一件事：把应用私有目录里「值得带走」的东西打成一个 zip，能原样放回去。
  *
@@ -28,7 +30,7 @@ import org.json.JSONObject
  *   再加一份 manifest 记账，恢复时按 schemaVersion 判断兼容性。
  *
  * 打包内容：filesDir 下所有常规文件，排除 backups/ 自己（不然包会越滚越大）。
- * 单个文件上限 8MB、总量上限 60MB，超了跳过并在结果里说明。
+ * 按流式读取，总量超限时整包取消，保留旧备份。
  *
  * 恢复后必须重启进程：DataStore 在内存里有缓存，只覆盖文件不会生效。
  */
@@ -41,14 +43,12 @@ class BackupManager(private val context: Context) {
         private const val DIR_NAME = "backups"
         private const val MANIFEST = "manifest.json"
         private const val META_FILE = "backup_meta.json"
-        private const val MAX_FILE_BYTES = 8L * 1024 * 1024
-        private const val MAX_TOTAL_BYTES = 60L * 1024 * 1024
         /** 最多留几份，超了从最旧的删 */
-        private const val KEEP = 8
+        const val KEEP = BackupPolicy.KEEP
         /** 自动备份间隔 */
         private const val AUTO_INTERVAL_MS = 24L * 60 * 60 * 1000
 
-        private val stampFormat = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
+        private val archiveLock = Mutex()
 
         fun formatTime(ms: Long): String =
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date(ms))
@@ -88,7 +88,7 @@ class BackupManager(private val context: Context) {
     private fun readEntry(file: File): Entry? = runCatching {
         ZipFile(file).use { zip ->
             val e = zip.getEntry(MANIFEST) ?: return@use null
-            val o = JSONObject(zip.getInputStream(e).readBytes().toString(Charsets.UTF_8))
+            val o = JSONObject(ArchiveIO.manifest(zip, e))
             Entry(
                 file = file,
                 createdAt = o.optLong("createdAt", file.lastModified()),
@@ -112,26 +112,23 @@ class BackupManager(private val context: Context) {
      */
     suspend fun create(auto: Boolean = false, includeAccounts: Boolean = true): Result =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val name = (if (auto) "auto-" else "backup-") + stampFormat.format(Date()) + ".zip"
-                val out = File(dir, name)
-                var count = 0
-                var total = 0L
-                var skipped = 0
-                ZipOutputStream(out.outputStream().buffered()).use { zos ->
+            archiveLock.withLock { createLocked(auto, includeAccounts) }
+        }
+
+    private fun createLocked(auto: Boolean, includeAccounts: Boolean, rotate: Boolean = true): Result =
+        runCatching {
+            var count = 0
+            var total = 0L
+            val out = BackupPolicy.publish(dir, auto, System.currentTimeMillis()) { tmp ->
+                ZipOutputStream(tmp.outputStream().buffered()).use { zos ->
                     collect(includeAccounts).forEach { (rel, file) ->
-                        if (total + file.length() > MAX_TOTAL_BYTES) {
-                            skipped++
-                            return@forEach
-                        }
-                        runCatching {
-                            zos.putNextEntry(ZipEntry(rel))
-                            file.inputStream().use { it.copyTo(zos) }
-                            zos.closeEntry()
-                            count++
-                            total += file.length()
-                        }.onFailure { skipped++ }
+                        check(count < 50000) { "备份文件数过多，已取消" }
+                        zos.putNextEntry(ZipEntry(rel))
+                        total += file.inputStream().use { ArchiveIO.copy(it, zos, ArchiveIO.LIMIT - total) }
+                        zos.closeEntry()
+                        count++
                     }
+                    check(count > 0) { "没有可备份的数据" }
                     val manifest = JSONObject()
                         .put("schemaVersion", SCHEMA_VERSION)
                         .put("createdAt", System.currentTimeMillis())
@@ -144,32 +141,35 @@ class BackupManager(private val context: Context) {
                     zos.write(manifest.toString().toByteArray(Charsets.UTF_8))
                     zos.closeEntry()
                 }
-                prune()
-                val tail = if (skipped > 0) "，跳过 $skipped 个（超限或读取失败）" else ""
-                Result(true, "已备份 $count 个文件 · ${formatSize(out.length())}$tail")
-            }.getOrElse { Result(false, "备份失败：${it.message}") }
-        }
+                check(readEntry(tmp) != null) { "备份清单校验失败" }
+            }
+            if (rotate) prune(out)
+            Result(true, "已备份 $count 个文件 · ${formatSize(out.length())}")
+        }.getOrElse { Result(false, "备份失败：${it.message}") }
 
-    /** filesDir 下的常规文件；跳过 backups 自身与超限文件 */
+    /** 只收集业务数据，文件大小由写入流程统一检查。 */
     private fun collect(includeAccounts: Boolean): List<Pair<String, File>> {
         val root = context.filesDir
         val out = ArrayList<Pair<String, File>>()
         root.walkTopDown()
-            .onEnter { it == root || it.name != DIR_NAME }
-            .filter { it.isFile && it.length() <= MAX_FILE_BYTES }
+            .onEnter { it == root || it.name != DIR_NAME && !BackupPolicy.skip(it.relativeTo(root).invariantSeparatorsPath + "/") }
+            .onFail { _, error -> throw error }
+            .filter { it.isFile }
             .forEach { f ->
                 val rel = f.relativeTo(root).path.replace(File.separatorChar, '/')
                 // 不含账户时，把 DataStore 整块排除：设置与登录态都在里面
-                if (!includeAccounts && rel.startsWith("datastore/")) return@forEach
+                if (BackupPolicy.skip(rel)) return@forEach
+                if (!includeAccounts && (rel.startsWith("datastore/") || rel == "priv_card_login.json")) return@forEach
                 out += rel to f
             }
         // ★ SharedPreferences 在 dataDir/shared_prefs，不在 filesDir ——
         //   学习通 cookie、开发者开关这些都存这儿，只打 filesDir 会漏掉。
         //   包里统一放 sp/ 前缀，恢复时按前缀写回原位置。
         val spDir = File(context.dataDir, "shared_prefs")
-        if (includeAccounts) {
-            spDir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }?.forEach { f ->
-                if (f.length() <= MAX_FILE_BYTES) out += ("sp/" + f.name) to f
+        if (includeAccounts && spDir.exists()) {
+            val entries = checkNotNull(spDir.listFiles()) { "无法读取偏好设置" }
+            entries.filter { it.isFile && it.name.endsWith(".xml") && !BackupPolicy.skip("sp/" + it.name) }.forEach { f ->
+                out += ("sp/" + f.name) to f
             }
         }
         return out
@@ -178,61 +178,50 @@ class BackupManager(private val context: Context) {
     // ── 恢复 ──────────────────────────────────────────────────────────────
 
     suspend fun restore(file: File): Result = withContext(Dispatchers.IO) {
+        archiveLock.withLock { restoreLocked(file) }
+    }
+
+    private fun restoreLocked(file: File): Result =
         runCatching {
-            var schema = 0
             var appVersion = ""
             var count = 0
             ZipFile(file).use { zip ->
                 val me = zip.getEntry(MANIFEST)
-                    ?: return@withContext Result(false, "这不是本 App 的备份（缺 manifest）")
-                val meta = JSONObject(zip.getInputStream(me).readBytes().toString(Charsets.UTF_8))
-                schema = meta.optInt("schemaVersion", 0)
+                    ?: return@runCatching Result(false, "这不是本 App 的备份（缺 manifest）")
+                val meta = JSONObject(ArchiveIO.manifest(zip, me))
+                val schema = meta.optInt("schemaVersion", 0)
                 appVersion = meta.optString("appVersionName")
                 if (schema > SCHEMA_VERSION) {
-                    return@withContext Result(
+                    return@runCatching Result(
                         false,
                         "备份来自更新的版本（schema $schema），当前只支持到 $SCHEMA_VERSION",
                     )
                 }
-                // 恢复前先给现在的数据留一份，恢复错了还能退回来
-                create(auto = true, includeAccounts = true)
-
-                val root = context.filesDir
-                val names = zip.entries().toList()
-                names.forEach { e ->
-                    if (e.isDirectory || e.name == MANIFEST) return@forEach
-                    val rel = e.name.replace('\\', '/')
-                    if (rel.contains("..") || rel.startsWith("/")) return@forEach
-                    if (rel.startsWith("$DIR_NAME/")) return@forEach
-                    val target = if (rel.startsWith("sp/")) {
-                        File(File(context.dataDir, "shared_prefs"), rel.removePrefix("sp/"))
-                    } else {
-                        File(root, rel)
-                    }
-                    target.parentFile?.mkdirs()
-                    runCatching {
-                        zip.getInputStream(e).use { input ->
-                            target.outputStream().use { output -> input.copyTo(output) }
-                        }
-                        count++
-                    }
+                count = ArchiveIO.restore(
+                    zip, context.filesDir, File(context.dataDir, "shared_prefs"),
+                    context.noBackupFilesDir, meta.getInt("fileCount"),
+                ) {
+                    val safety = createLocked(auto = true, includeAccounts = true, rotate = false)
+                    check(safety.ok) { "无法保存当前数据，恢复已取消。" + safety.message }
                 }
             }
+            // 源文件读完并关闭之后才轮换。
+            prune()
             Result(
                 true,
                 "已恢复 $count 个文件（备份版本 ${appVersion.ifBlank { "未知" }}）",
                 needRestart = true,
             )
         }.getOrElse { Result(false, "恢复失败：${it.message}") }
-    }
 
     // ── 删除 / 清理 / 分享 ─────────────────────────────────────────────────
 
-    fun delete(file: File): Boolean = runCatching { file.delete() }.getOrDefault(false)
+    suspend fun delete(file: File): Boolean = archiveLock.withLock {
+        runCatching { file.delete() }.getOrDefault(false)
+    }
 
-    fun prune(keep: Int = KEEP) {
-        val all = dir.listFiles { f -> f.isFile && f.name.endsWith(".zip") } ?: return
-        all.sortedByDescending { it.lastModified() }.drop(keep).forEach { it.delete() }
+    private fun prune(justWritten: File? = null) {
+        BackupPolicy.prune(list().map { it.file }, justWritten)
     }
 
     /** 分享到微信/QQ/网盘，用已有的 FileProvider 授权 */
@@ -265,30 +254,38 @@ class BackupManager(private val context: Context) {
         else JSONObject(metaFile.readText()).optLong("lastAutoAt", 0L)
     }.getOrDefault(0L)
 
-    fun autoBackupEnabled(): Boolean = readAutoEnabled()
+    suspend fun autoBackupEnabled(): Boolean = withContext(Dispatchers.IO) {
+        archiveLock.withLock { readAutoEnabled() }
+    }
 
-    fun setAutoBackupEnabled(enabled: Boolean) {
-        runCatching {
-            val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
-            o.put("autoEnabled", enabled)
-            metaFile.writeText(o.toString())
+    suspend fun setAutoBackupEnabled(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        archiveLock.withLock {
+            runCatching {
+                val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
+                o.put("autoEnabled", enabled)
+                metaFile.writeText(o.toString())
+            }.isSuccess
         }
     }
 
     /** 一天最多一次；App 启动时调用，失败静默（备份不该挡住主流程） */
-    suspend fun autoBackupIfNeeded(): Result? {
-        if (!readAutoEnabled()) return null
-        val now = System.currentTimeMillis()
-        if (now - lastAutoAt() < AUTO_INTERVAL_MS) return null
-        val r = create(auto = true, includeAccounts = true)
-        if (r.ok) {
-            runCatching {
-                val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
-                o.put("autoEnabled", true)
-                o.put("lastAutoAt", now)
-                metaFile.writeText(o.toString())
+    suspend fun autoBackupIfNeeded(): Result? = withContext(Dispatchers.IO) {
+        archiveLock.withLock {
+            val now = System.currentTimeMillis()
+            if (!readAutoEnabled() || now - lastAutoAt() < AUTO_INTERVAL_MS) {
+                // 升级后即使今天已备份或关闭自动备份，也应用新的保留上限。
+                if ((dir.listFiles()?.size ?: 0) > KEEP) prune()
+                return@withLock null
             }
+            val result = createLocked(auto = true, includeAccounts = true)
+            if (result.ok) {
+                runCatching {
+                    val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
+                    o.put("lastAutoAt", now)
+                    metaFile.writeText(o.toString())
+                }
+            }
+            result
         }
-        return r
     }
 }

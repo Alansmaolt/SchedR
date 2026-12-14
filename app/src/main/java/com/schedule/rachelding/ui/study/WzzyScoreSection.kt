@@ -1,5 +1,6 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.data.SchoolReports
 import com.schedule.rachelding.data.local.StudySection
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
@@ -113,7 +114,7 @@ fun WzzyScoreSection(
         return
     }
 
-    val scope = rememberCoroutineScope()
+    val scope = androidx.compose.runtime.key(baseUrl, account, exam) { rememberCoroutineScope() }
 
     // 锁定态要在 error 之前准备好：error 的初值依赖「这个账号锁到什么时候」
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -131,15 +132,14 @@ fun WzzyScoreSection(
     var mode by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf("sjxz1")
     }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember(baseUrl, account, exam) { mutableStateOf(false) }
     var error by remember(baseUrl, account) {
         mutableStateOf(if (lockUntilInit > 0L) lockText(lockUntilInit) else null)
     }
-    var headers by remember { mutableStateOf<List<String>>(emptyList()) }
-    var rows by remember { mutableStateOf<List<List<String>>>(emptyList()) }
-    /** 数据更新时间；和天津一样显示在标题下方 */
-    var fetchedAt by remember { mutableStateOf(0L) }
-    var emptyHint by remember { mutableStateOf("") }
+    val cacheKey = "${baseUrl.orEmpty()}|${account.orEmpty()}|$exam|$mode"
+    var headers by remember(cacheKey) { mutableStateOf<List<String>>(emptyList()) }
+    var rows by remember(cacheKey) { mutableStateOf<List<List<String>>>(emptyList()) }
+    var status by remember(cacheKey) { mutableStateOf(ReportStatus()) }
     /**
      * 账号被锁定后停止自动查询。
      *
@@ -155,37 +155,39 @@ fun WzzyScoreSection(
     fun load(force: Boolean = false) {
         if (loading) return
         if (locked) return          // 锁号期间不再发任何登录请求
-        val cacheKey = "${baseUrl.orEmpty()}|${account.orEmpty()}|$exam|$mode"
         if (!force) {
             scoreCache.get(cacheKey)?.let { hit ->
-                headers = hit.first
-                rows = hit.second
-                emptyHint = if (hit.second.isEmpty()) {
-                    if (exam) "这段时间没有考试安排" else "这段时间没有成绩"
-                } else ""
+                headers = hit.headers
+                rows = hit.rows
+                status = ReportStatus(hit.at)
                 error = null
-                if (fetchedAt <= 0L) fetchedAt = System.currentTimeMillis()
-                return
+                if (System.currentTimeMillis() - hit.at <= com.schedule.rachelding.data.local.WzzyScoreCacheConfig.TTL_MS) return
             }
         }
         loading = true
         error = null
         scope.launch {
+            val started = System.nanoTime()
             val r = if (exam) {
                 repo.fetchExams(baseUrl = baseUrl, account = account, password = password)
             } else {
                 repo.fetchScores(mode = mode, baseUrl = baseUrl, account = account, password = password)
             }
             r.onSuccess { (h, body) ->
-                scoreCache.put(cacheKey, h, body)
+                status = status.refreshed(System.currentTimeMillis(), (System.nanoTime() - started) / 1_000_000,
+                    headers != h || rows != body)
+                scoreCache.put(cacheKey, h, body, status.at)
                 headers = h
                 rows = body
-                fetchedAt = System.currentTimeMillis()
-                emptyHint = if (body.isEmpty()) {
-                    if (exam) "这段时间没有考试安排" else "这段时间没有成绩"
-                } else ""
             }.onFailure {
-                val msg = it.message ?: it.javaClass.simpleName
+                val msg = when (it) {
+                    is org.json.JSONException -> "教务数据格式异常（R03）"
+                    is com.schedule.rachelding.data.ReportFormatException -> {
+                        val report = if (exam) "考试安排" else "成绩"
+                        "本次未能获取$report：" + it.message.orEmpty().removePrefix("无法识别教务报表：")
+                    }
+                    else -> it.message ?: it.javaClass.simpleName
+                }
                 val isLock = msg.contains("锁定") || msg.contains("已锁") ||
                     msg.contains("locked", ignoreCase = true)
                 locked = isLock
@@ -199,8 +201,6 @@ fun WzzyScoreSection(
                 } else {
                     msg
                 }
-                headers = emptyList()
-                rows = emptyList()
             }
             loading = false
         }
@@ -228,7 +228,7 @@ fun WzzyScoreSection(
         return
     }
 
-    LaunchedEffect(mode) { load() }
+    LaunchedEffect(cacheKey) { load() }
 
     Column(modifier) {
         Column(
@@ -275,16 +275,7 @@ fun WzzyScoreSection(
             }
         }
 
-        // 固定 20dp 占位：切学校时数据清空，这行消失会让下面的保活卡往上跳
-        Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.CenterStart) {
-            if (fetchedAt > 0L) {
-                Text(
-                    "更新于 ${formatFetchTime(fetchedAt)}",
-                    fontSize = CdsType.caption,
-                    color = InkGray,
-                )
-            }
-        }
+        ReportUpdateLine(status, loading, error != null, rows.size, exam)
 
         Spacer(Modifier.height(CdsSpace.md))
 
@@ -379,8 +370,10 @@ fun WzzyScoreSection(
             ) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = InkMid) }
 
             rows.isEmpty() && error == null -> HintBlock(
-                title = if (exam) "读取考试安排" else "读取成绩",
-                desc = if (exam) "点一下会去教务系统取一次，成功后本地留存，下次打开直接显示。"
+                title = if (status.at > 0L) {
+                    if (exam) "暂无考试安排" else "暂无成绩"
+                } else if (exam) "读取考试安排" else "读取成绩",
+                desc = if (status.at > 0L) "教务系统在本次查询范围内没有检索到记录。" else if (exam) "点一下会去教务系统取一次，成功后本地留存，下次打开直接显示。"
                        else "点一下会去教务系统取一次成绩，成功后本地留存，下次打开直接显示。",
                 action = if (exam) "读取考试" else "读取成绩",
                 onAction = {
@@ -390,10 +383,10 @@ fun WzzyScoreSection(
             )
 
             else -> {
-                val nameIdx = colIndex(headers, "课程名", "课程", "科目")
+                val nameIdx = SchoolReports.courseIndex(headers)
                 val creditIdx = colIndex(headers, "学分")
                 val scoreIdx = if (exam) colIndex(headers, "时间", "日期", "场次")
-                               else colIndex(headers, "成绩", "总评")
+                               else SchoolReports.scoreIndex(headers)
                 val gpaIdx = if (exam) colIndex(headers, "地点", "教室", "考场")
                              else colIndex(headers, "绩点", "学分绩")
                 val termIdx = if (exam) colIndex(headers, "座位", "形式")
@@ -477,9 +470,9 @@ fun WzzyScoreSection(
 }
 
 private fun colIndex(headers: List<String>, vararg keys: String): Int {
-    if (headers.isEmpty()) return 0
+    if (headers.isEmpty()) return -1
     val hit = headers.indexOfFirst { h -> keys.any { k -> h.contains(k) } }
-    return if (hit >= 0) hit else 0
+    return hit
 }
 
 private fun scoreColor(score: String): Color {
@@ -490,8 +483,3 @@ private fun scoreColor(score: String): Color {
         else -> InkDark
     }
 }
-
-/** 与天津成绩页一致的「更新于」格式 */
-private fun formatFetchTime(ts: Long): String =
-    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
-        .format(java.util.Date(ts))

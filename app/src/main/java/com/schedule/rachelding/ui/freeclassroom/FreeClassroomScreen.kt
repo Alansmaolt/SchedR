@@ -120,7 +120,7 @@ private const val TAB_SECTION = 2
  * 骨架屏兜底时间点。
  *
  * ★ 为什么要单独计时：骨架屏的显示条件只有 loader.loading，
- *   而 loading 只能由「Chaquopy 那次阻塞调用返回」来复位。教务侧一次抓取要走
+ *   而 loading 只能由「网络 那次阻塞调用返回」来复位。教务侧一次抓取要走
  *   POST 切校区 + GET 取数据（各自还可能回落成 urlopen 再走一遍），全是最长 10s
  *   的 socket 超时；旧代码还在外层串行补两次重试 —— 失败路径最坏能拖到几分钟，
  *   期间界面就是一块永远脉动的灰块（实测一次 NEED_CAPTCHA 判定本身就要 11~23s）。
@@ -259,7 +259,7 @@ fun FreeClassroomScreen(
     /**
      * 抓取序号守卫。
      *
-     * ★ Chaquopy 那次阻塞调用无法被协程取消，旧请求一定会跑完并「晚到」；
+     * ★ 网络 那次阻塞调用无法被协程取消，旧请求一定会跑完并「晚到」；
      *   没有守卫时，晚到的旧结果会把新筛选的结果覆盖掉（真机日志里同一时刻
      *   有多条并发抓取互相踩 session）。每次进入抓取 ++，回来时对不上就只写缓存、
      *   不碰任何界面状态。
@@ -417,7 +417,7 @@ fun FreeClassroomScreen(
             return
         }
         val key = "${campus.no}|$sections|$dayplus"
-        // ★ 序号守卫：本次抓取的编号。阻塞的 Chaquopy 调用取消不掉，旧请求一定会晚到；
+        // ★ 序号守卫：本次抓取的编号。阻塞的 网络 调用取消不掉，旧请求一定会晚到；
         //   回来时 seq != fetchSeq 就说明用户已经换了筛选，结果只写缓存、不碰界面。
         val seq = ++fetchSeq
         if (!force) {
@@ -501,7 +501,7 @@ fun FreeClassroomScreen(
             }
         }
         // ★ 看门狗：和阻塞调用并行计时，6s 出「教务响应较慢」，18s 必给结论。
-        //   阻塞的 Chaquopy 调用不能被中断，所以 UI 的兜底不能只靠 withTimeoutOrNull。
+        //   阻塞的 网络 调用不能被中断，所以 UI 的兜底不能只靠 withTimeoutOrNull。
         //   ★ 判定条件带上 refreshing：保留旧数据刷新时 loader.loading 是 false，
         //     只看 loading 会让「正在刷新…」永远转下去、18s 也给不出结论。
         //   ★ 每次都先比 seq：用户已经换了筛选时，旧请求的看门狗不许去改界面。
@@ -680,7 +680,7 @@ fun FreeClassroomScreen(
      *
      * ★ 每次都显式 needSwitch=true：楼栋号只能靠 POST 的 position 表达，而楼栋表
      *   那一跳是纯 GET、没有 POST，服务端会话停在哪一栋不可知。
-     * ★ 该栋没有空闲教室不算错误：Python 返回 spareroomObjList=[]，这里缓存空表，
+     * ★ 该栋没有空闲教室不算错误：服务器返回 spareroomObjList=[]，这里缓存空表，
      *   卡片里显示「该楼栋这一节次没有空闲教室」。
      */
     suspend fun loadOne(buildingNo: String, force: Boolean = false) {

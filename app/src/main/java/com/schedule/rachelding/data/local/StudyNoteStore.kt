@@ -91,25 +91,51 @@ sealed class NoteBlock {
 }
 
 
-class StudyNoteStore(context: Context) {
-
-    private val appContext = context.applicationContext
-    private val file = File(appContext.filesDir, "study_notes.json")
-    /** 便签配图目录：与课程笔记的 notes/ 分开，避免清理时互相牵连 */
-    private val imageDir = File(appContext.filesDir, "study_notes").apply { mkdirs() }
+class StudyNoteStore internal constructor(root: File) {
+    constructor(context: Context) : this(context.applicationContext.filesDir)
+    private val file = File(root, "study_notes.json")
+    private val imageDir = File(root, "study_notes").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** 把选中的图片落盘，返回绝对路径；失败返回 null */
-    fun addImageBytes(bytes: ByteArray, ext: String = "jpg"): String? = runCatching {
-        val target = File(imageDir, "sn_${UUID.randomUUID()}.$ext")
-        target.writeBytes(bytes)
-        target.absolutePath
-    }.getOrNull()
+    internal inner class Draft : AutoCloseable {
+        private val added = mutableSetOf<String>()
+        private var closed = false
 
-    fun all(): List<StudyNote> = runCatching {
-        if (!file.exists()) return emptyList()
-        json.decodeFromString(ListSerializer(StudyNote.serializer()), file.readText())
-    }.getOrDefault(emptyList())
+        fun add(input: java.io.InputStream, ext: String): String {
+            require(ext in setOf("jpg", "png", "webp", "gif", "heic"))
+            val target = File(imageDir, "sn_" + UUID.randomUUID() + ".$ext")
+            val tmp = File.createTempFile("import-", ".part", imageDir)
+            try {
+                tmp.outputStream().buffered().use { input.copyTo(it) }
+                synchronized(this) {
+                    check(!closed && tmp.length() > 0 && tmp.renameTo(target))
+                    added += target.absolutePath
+                }
+                return target.absolutePath
+            } finally {
+                tmp.delete()
+            }
+        }
+
+        @Synchronized override fun close() {
+            if (closed) return
+            closed = true
+            if (added.isNotEmpty()) runCatching { removeUnused(added, read()) }
+        }
+    }
+
+    private fun read(): List<StudyNote> = if (!file.exists()) emptyList()
+        else json.decodeFromString(ListSerializer(StudyNote.serializer()), file.readText())
+
+    fun all(): List<StudyNote> = runCatching { read() }.getOrDefault(emptyList())
+
+    private fun removeUnused(candidates: Collection<String>, notes: List<StudyNote>) {
+        val used = notes.flatMap { it.allImages + it.images }.toSet()
+        for (path in candidates) {
+            val f = File(path)
+            if (path !in used && f.parentFile == imageDir && f.name.startsWith("sn_")) f.delete()
+        }
+    }
 
     fun forSection(section: StudySection): List<StudyNote> =
         all().filter { it.section == section }.sortedWith(
@@ -121,28 +147,26 @@ class StudyNoteStore(context: Context) {
             )
         )
 
-    fun save(notes: List<StudyNote>) {
-        runCatching {
-            file.writeText(json.encodeToString(ListSerializer(StudyNote.serializer()), notes))
-        }
-    }
-
-    fun upsert(note: StudyNote) {
-        val next = all().toMutableList()
-        val index = next.indexOfFirst { it.id == note.id }
-        val stamped = note.copy(updatedAt = System.currentTimeMillis())
-        if (index >= 0) next[index] = stamped else next += stamped
-        save(next)
-    }
-
-    fun delete(id: String) {
-        val next = all().toMutableList()
-        val removed = next.firstOrNull { it.id == id }
+    @Synchronized
+    private fun replace(id: String, note: StudyNote?): Boolean = runCatching {
+        val next = read().toMutableList()
+        val before = next.firstOrNull { it.id == id }
         next.removeAll { it.id == id }
-        save(next)
-        // 连带删掉配图文件，避免删除便签后图片永久占着存储
-        removed?.images?.forEach { path -> runCatching { File(path).delete() } }
-    }
+        if (note != null) next += note.copy(updatedAt = System.currentTimeMillis())
+        val tmp = File.createTempFile("note-save-", ".part", imageDir)
+        try {
+            tmp.writeText(json.encodeToString(ListSerializer(StudyNote.serializer()), next))
+            java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
+        }
+        if (before != null) removeUnused(before.allImages + before.images, next)
+        true
+    }.getOrDefault(false)
+
+    fun upsert(note: StudyNote) = replace(note.id, note)
+    fun delete(id: String) = replace(id, null)
 
     fun setDone(id: String, done: Boolean) = update(id) { it.copy(done = done) }
 

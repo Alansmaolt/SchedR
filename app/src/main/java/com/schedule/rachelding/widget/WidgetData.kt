@@ -1,5 +1,8 @@
 package com.schedule.rachelding.widget
 
+import com.schedule.rachelding.data.model.onDate
+import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
 import android.content.Context
 import com.schedule.rachelding.data.TermCalculator
 import com.schedule.rachelding.data.TermSpec
@@ -133,7 +136,7 @@ object WidgetData {
 
         fun coursesOfDay(day: LocalDate): List<WidgetCourse> {
             val w = TermCalculator.weekOf(termStart, day)
-            if (w < 1 || w > settings.termWeeks) return emptyList()
+            val regular = !day.isBefore(termStart) && w in 1..settings.termWeeks
             // ★ 先把这一周的停课 / 调课规则套上，再按星期筛。
             //   applyAdjustments 会：剔除停课的原条目、把调课挪到新位置、
             //   给被停/被调走的格子留占位。
@@ -147,11 +150,11 @@ object WidgetData {
                     .map { it.course }
             }
             return forWeek.asSequence()
-                .filter { it.dayOfWeek == day.dayOfWeek.value && w in it.weeks && it.stableKey !in settings.hiddenCourses }
+                .filter { it.onDate(day, w, regular) && it.stableKey !in settings.hiddenCourses }
                 .mapNotNull { c ->
-                    val st = pts.getOrNull(c.startPeriod - 1)?.let { LocalTime.of(it.startHour, it.startMinute) }
+                    val st = c.startClock(pts)
                         ?: return@mapNotNull null
-                    val en = pts.getOrNull(c.endPeriod - 1)?.let { LocalTime.of(it.endHour, it.endMinute) }
+                    val en = c.endClock(pts)
                         ?: return@mapNotNull null
                     val state = when {
                         day != today -> WidgetCourse.UPCOMING
@@ -198,12 +201,12 @@ object WidgetData {
             }
         }
 
-        val todayCourses = if (inTerm) coursesOfDay(today) else emptyList()
+        val todayCourses = coursesOfDay(today)
         val current = todayCourses.firstOrNull { it.state == WidgetCourse.CURRENT }
         val next = todayCourses.firstOrNull { it.state == WidgetCourse.UPCOMING }
 
         val status = when {
-            !inTerm -> idleOrVacation(nextDay, nextCourses, today, vacation = true)
+            !inTerm && todayCourses.isEmpty() -> idleOrVacation(nextDay, nextCourses, today, vacation = true)
             current != null -> inClassStatus(current, now)
             next != null -> countdownOrGap(next, now, todayCourses)
             todayCourses.isNotEmpty() -> dayOverFull(todayCourses, nextDay, nextCourses, today)

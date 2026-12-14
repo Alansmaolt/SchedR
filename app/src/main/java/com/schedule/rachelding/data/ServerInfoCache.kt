@@ -10,7 +10,7 @@ import java.io.File
  * 「服务器」页的本地缓存。
  *
  * ── 为什么需要 ────────────────────────────────────────────────────
- * 那个页面要发三个网络请求（教务探测 / 读配置 / OCR 状态），
+ * 教务状态与本地配置在页面刷新时更新。
  * 每个都可能要几秒钟。之前的表现是：
  *
  *   · 刚打开 → 一片「未探测 / 待接入」
@@ -59,15 +59,6 @@ class ServerInfoCache(context: Context) {
         val urpLogin: String = "",
         val urpScore: String = "",
         val urpSchedule: String = "",
-        val ocrBase: String = "",
-        val ocrTokenMasked: String = "",
-        val ocrEnabled: Boolean = false,
-        val ocrAvailable: Boolean = false,
-        val ocrTimeout: Int = 0,
-        val ocrMinConf: Double = 0.0,
-        val ocrLastError: String = "",
-        val pythonVersion: String = "",
-        val cookieDir: String = "",
         val hasCookies: Boolean = false,
         val ttlMinutes: Int = 60,
         val timezone: String = "",
@@ -76,34 +67,6 @@ class ServerInfoCache(context: Context) {
         val nowUtc: String = "",
         val configError: String = "",
 
-        /** OCR 服务状态快照 */
-        val ocrReachable: Boolean = false,
-        val ocrHealthOk: Boolean = false,
-        val ocrPool: String = "",
-        val ocrSessions: Int = -1,
-        val ocrSamples: Int = -1,
-        val ocrHealthMs: Long = -1L,
-        val ok4: Int = -1,
-        val ok4Rate: Double = -1.0,
-        val totalSamples: Int = -1,
-        val autoAccuracy: Double = -1.0,
-        val autoLabeled: Int = -1,
-        val manualAccuracy: Double = -1.0,
-        val manualLabeled: Int = -1,
-        val samplesToday: Int = -1,
-        val cpuPercent: Double? = null,
-        val cpuLimitPercent: Double? = null,
-        val memUsedMb: Double? = null,
-        val memLimitMb: Double? = null,
-        val diskUsedMb: Double? = null,
-        val diskLimitMb: Double? = null,
-        val netDownMb: Double? = null,
-        val netUpMb: Double? = null,
-        val uptimeSeconds: Double? = null,
-        val perfAvailable: Boolean = false,
-        val perfErr: String = "",
-        val ocrServerTime: String = "",
-        val ocrVersion: String = "",
 
         /** 写入时间（ms） */
         val savedAt: Long = 0L,
@@ -111,7 +74,7 @@ class ServerInfoCache(context: Context) {
         /** 有没有可展示的旧数据 */
         val hasAny: Boolean
             get() = savedAt > 0L &&
-                (probeOk || urpBase.isNotBlank() || ocrReachable || totalMs > 0)
+                (probeOk || urpBase.isNotBlank() || totalMs > 0)
 
         fun toProbe(): UrpRepository.ServerProbe = UrpRepository.ServerProbe(
             ok = probeOk, totalMs = totalMs, dnsMs = dnsMs, tcpMs = tcpMs,
@@ -122,33 +85,12 @@ class ServerInfoCache(context: Context) {
 
         fun toConfig(): UrpRepository.ServerConfig = UrpRepository.ServerConfig(
             urpBase = urpBase, urpCaptcha = urpCaptcha, urpLogin = urpLogin,
-            urpScore = urpScore, urpSchedule = urpSchedule, ocrBase = ocrBase,
-            ocrTokenMasked = ocrTokenMasked, ocrEnabled = ocrEnabled,
-            ocrAvailable = ocrAvailable, ocrTimeout = ocrTimeout,
-            ocrMinConf = ocrMinConf, ocrLastError = ocrLastError,
-            pythonVersion = pythonVersion, cookieDir = cookieDir,
+            urpScore = urpScore, urpSchedule = urpSchedule,
             hasCookies = hasCookies, ttlMinutes = ttlMinutes,
             timezone = timezone, utcOffset = utcOffset,
             nowLocal = nowLocal, nowUtc = nowUtc, error = configError,
         )
 
-        fun toOcr(): UrpRepository.OcrStatus = UrpRepository.OcrStatus(
-            ok = ocrHealthOk, reachable = ocrReachable, healthOk = ocrHealthOk,
-            pool = ocrPool, sessions = ocrSessions, samples = ocrSamples,
-            healthMs = ocrHealthMs,
-            ok4 = ok4, ok4Rate = ok4Rate, totalSamples = totalSamples,
-            autoAccuracy = autoAccuracy, autoLabeled = autoLabeled,
-            manualAccuracy = manualAccuracy, manualLabeled = manualLabeled,
-            samplesToday = samplesToday,
-            cpuPercent = cpuPercent, cpuLimitPercent = cpuLimitPercent,
-            memUsedMb = memUsedMb, memLimitMb = memLimitMb,
-            diskUsedMb = diskUsedMb, diskLimitMb = diskLimitMb,
-            netDownMb = netDownMb, netUpMb = netUpMb,
-            uptimeSeconds = uptimeSeconds, perfAvailable = perfAvailable,
-            perfErr = perfErr, base = ocrBase, tokenMasked = ocrTokenMasked,
-            timeout = ocrTimeout, minConf = ocrMinConf, enabled = ocrEnabled,
-            serverTime = ocrServerTime, version = ocrVersion,
-        )
     }
 
     fun load(): Snapshot = runCatching {

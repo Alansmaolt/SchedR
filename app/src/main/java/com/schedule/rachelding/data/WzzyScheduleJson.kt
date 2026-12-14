@@ -5,11 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 把本地 [CachedSchedule] 还原成桥接器 diff 所需的 JSON 格式。
- *
- * 为什么需要它：WzzyRepository.diffOnly 是在 Python 侧对比两份 JSON，
- * 而缓存里存的是 CourseBlock 对象，两边字段名不同（course vs name、week_day vs dayOfWeek），
- * 必须先转成 Python 认识的归一化格式再送过去。
+ * 将本地课表还原为 [WzzyCourses.diff] 使用的字段格式。
  */
 fun CachedSchedule.toJsonForDiff(): String {
     val arr = JSONArray()

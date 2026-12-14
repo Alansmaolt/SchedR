@@ -7,7 +7,7 @@ SchedR 本身采用 MIT 协议，见 LICENSE。以下第三方组件仍遵循各
 - Kotlin / kotlinx.serialization：Apache-2.0
 - OkHttp / Okio：Apache-2.0
 - ZXing / ZXing Android Embedded：Apache-2.0
-- school-sdk：MIT（下附许可）
+- jsoup（MIT）
 - life-798、LinYu：MIT（下附许可）
 - Xuexitong-mcp：MIT（下附许可）
 - backdrop / shapes：Apache-2.0
@@ -69,11 +69,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## school-sdk
+## jsoup
 
-The MIT License (MIT)
+The MIT License
 
-Copyright (c) 2018 dairoot
+Copyright (c) 2009-2024 Jonathan Hedley <https://jsoup.org/>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

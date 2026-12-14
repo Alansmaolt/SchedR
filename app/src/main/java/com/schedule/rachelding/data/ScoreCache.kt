@@ -38,6 +38,8 @@ class ScoreCache(context: Context) {
         val fetchedAt: Long = 0L,
         /** 抓取时使用的路径，便于排查是哪条候选生效 */
         val source: String = "",
+        /** 空结果照常留存历史学期，供后续增量更新合并。 */
+        val emptyReport: Boolean = false,
     )
 
     @Serializable
@@ -142,10 +144,11 @@ class ScoreCache(context: Context) {
         items: List<UrpRepository.ScoreItem>,
         source: String = "",
         merge: Boolean = true,
+        fetchedAt: Long = System.currentTimeMillis(),
     ) {
         // 旧数据读不到（首次保存 / 反序列化失败）时 loadScores() 返回空表，等同于直接写本次结果
         val rows: List<UrpRepository.ScoreItem> = if (merge) {
-            val (old, _) = loadScores()
+            val (old, _) = loadScores(includeHistory = true)
             if (old.isEmpty()) {
                 items
             } else {
@@ -159,6 +162,7 @@ class ScoreCache(context: Context) {
         save(
             KIND_SCORE,
             Snapshot(
+                emptyReport = items.isEmpty(),
                 items = rows.map {
                     Row(
                         course = it.course, score = it.score, credit = it.credit,
@@ -166,14 +170,15 @@ class ScoreCache(context: Context) {
                         term = it.term, code = it.code,
                     )
                 },
-                fetchedAt = System.currentTimeMillis(),
+                fetchedAt = fetchedAt,
                 source = source,
             )
         )
     }
 
-    fun loadScores(): Pair<List<UrpRepository.ScoreItem>, Long> {
+    fun loadScores(includeHistory: Boolean = false): Pair<List<UrpRepository.ScoreItem>, Long> {
         val s = load(KIND_SCORE)
+        if (s.emptyReport && !includeHistory) return emptyList<UrpRepository.ScoreItem>() to s.fetchedAt
         return s.items.map {
             UrpRepository.ScoreItem(
                 course = it.course, score = it.score, credit = it.credit,
@@ -185,7 +190,7 @@ class ScoreCache(context: Context) {
 
     // ── 考试 DTO 互转 ────────────────────────────────────────────────────
 
-    fun saveExams(items: List<UrpRepository.ExamItem>, source: String = "") {
+    fun saveExams(items: List<UrpRepository.ExamItem>, source: String = "", fetchedAt: Long = System.currentTimeMillis()) {
         save(
             KIND_EXAM,
             Snapshot(
@@ -196,7 +201,7 @@ class ScoreCache(context: Context) {
                         startAt = it.startAt,
                     )
                 },
-                fetchedAt = System.currentTimeMillis(),
+                fetchedAt = fetchedAt,
                 source = source,
             )
         )
