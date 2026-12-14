@@ -39,7 +39,26 @@ jobs:
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           echo "APK=app/build/outputs/apk/release/$apk" >> "$GITHUB_ENV"
 
+      - name: 同步重试时复用已发布的正式包
+        id: existing
+        if: env.PUBLISH == 'true'
+        run: |
+          set -euo pipefail
+          tag="v$APP_VERSION"
+          meta="$RUNNER_TEMP/github-release.json"
+          code=$(curl -sS --retry 3 -o "$meta" -w '%{http_code}' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
+          if [[ "$code" == 404 ]]; then exit 0; fi
+          [[ "$code" == 200 ]]
+          name=$(basename "$APK")
+          digest=$(jq -er --arg name "$name" 'select(.draft == false and .prerelease == false) | .assets[] | select(.name == $name) | .digest' "$meta")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          mkdir -p "$(dirname "$APK")"
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name" -o "$APK"
+          echo "${digest#sha256:}  $APK" | sha256sum -c -
+          echo "reuse=true" >> "$GITHUB_OUTPUT"
+
       - name: 构建签名正式版并运行离线测试
+        if: steps.existing.outputs.reuse != 'true'
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PROPS: ${{ secrets.KEYSTORE_PROPS }}
@@ -66,6 +85,7 @@ jobs:
           grep -F "package: name='com.schedule.rachelding' versionCode='$code' versionName='$APP_VERSION'" "$RUNNER_TEMP/badging.txt"
 
       - name: 上传签名 APK
+        if: steps.existing.outputs.reuse != 'true'
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -76,7 +96,7 @@ jobs:
           if-no-files-found: error
 
       - name: 发布 GitHub 正式版
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && steps.existing.outputs.reuse != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION }}
@@ -98,7 +118,8 @@ jobs:
           tag="v$APP_VERSION"
           release="$RUNNER_TEMP/release.json"
           code=$(curl -sS --retry 2 -o "$release" -w '%{http_code}' "$api/releases/tags/$tag")
-          if [[ "$code" == 404 ]]; then
+          # 版本不存在时 Gitee 也可能返回 HTTP 200 + JSON null。
+          if [[ "$code" == 404 ]] || { [[ "$code" == 200 ]] && jq -e 'type == "null"' "$release" >/dev/null; }; then
             curl -fsS "$api/releases" --data-urlencode "access_token=$GITEE_TOKEN" \
               --data-urlencode "tag_name=$tag" --data-urlencode "name=SchedR $APP_VERSION" \
               --data-urlencode "body@$RUNNER_TEMP/notes.md" -d target_commitish=main > "$release"
