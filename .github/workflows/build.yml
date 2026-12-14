@@ -42,18 +42,20 @@ jobs:
       - name: 同步重试时复用已发布的正式包
         id: existing
         if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="v$APP_VERSION"
           meta="$RUNNER_TEMP/github-release.json"
-          code=$(curl -sS --retry 3 -o "$meta" -w '%{http_code}' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
-          if [[ "$code" == 404 ]]; then exit 0; fi
-          [[ "$code" == 200 ]]
+          # 只复用已发布的同版本附件。网络错误不降级为重新发布。
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq --arg tag "$tag" '.[] | select(.tag_name == $tag)' > "$meta"
+          if [[ ! -s "$meta" ]]; then exit 0; fi
           name=$(basename "$APK")
           digest=$(jq -er --arg name "$name" 'select(.draft == false and .prerelease == false) | .assets[] | select(.name == $name) | .digest' "$meta")
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           mkdir -p "$(dirname "$APK")"
-          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$name" -o "$APK"
+          gh release download "$tag" --pattern "$name" --output "$APK"
           echo "${digest#sha256:}  $APK" | sha256sum -c -
           echo "reuse=true" >> "$GITHUB_OUTPUT"
 
