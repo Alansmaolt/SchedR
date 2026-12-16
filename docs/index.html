@@ -150,6 +150,44 @@ nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
 /* 按钮上缘一道高光，纯视觉层，pointer-events:none 不拦点击 */
 .btn::before{content:"";position:absolute;left:1px;right:1px;top:1px;height:46%;border-radius:inherit;
   background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0));pointer-events:none}
+
+/* Demo gallery */
+#screenshots{scroll-margin-top:96px;margin-top:52px}
+#screenshots .sec-head{margin-bottom:12px}
+#screenshots .sec-head span,.demo-note{color:var(--muted)}
+.demo-note{font-size:13px;margin:0 0 19px}
+.demo-cats{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 20px}
+.demo-cats button,.demo-nav button{font:inherit;font-size:13px;cursor:pointer;border-radius:99px;padding:8px 15px;color:var(--ink);border:1px solid var(--line);background:#ffffffb8}
+.demo-cats button[aria-pressed=true]{background:#943f27;color:white;border-color:transparent}
+.demo-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px clamp(14px,3vw,36px)}
+.demo-list a{color:var(--ink);text-align:center;font-weight:600;font-size:15px;text-decoration:none;cursor:zoom-in}
+.demo-list img,.demo-hero img{width:100%;height:auto;display:block;border:4px solid white;border-radius:7% / 3.5%;box-shadow:0 14px 35px -20px #28181255,0 0 0 1px var(--line)}
+.demo-list img{margin-bottom:12px}
+.demo-list a:hover img{box-shadow:0 14px 35px -17px #28181255,0 0 0 2px var(--clay)}
+.demo-hero{display:block;position:relative;width:min(96%,420px);aspect-ratio:1/1.13;justify-self:center}
+.demo-hero img{position:absolute;width:52%;top:6%;right:2%;transform:rotate(6deg)}
+.demo-hero img+img{top:0;right:auto;left:3%;width:55%;transform:rotate(-4deg)}
+header.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;padding-top:52px}
+#demo-view{color:white;padding:0;outline:0;border:0;background:transparent;max-width:96vw;max-height:98vh;max-height:98dvh;margin:auto}
+#demo-view::backdrop{background:rgba(18,16,15,.91)}
+body:has(#demo-view[open]){overflow:hidden}
+#demo-view img{display:block;width:auto;height:auto;max-width:94vw;max-height:calc(96vh - 100px);max-height:calc(96dvh - 100px);border-radius:15px;margin:auto;touch-action:pan-y pinch-zoom}
+.demo-nav{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 0 2px}
+.demo-nav button{color:white;background:#ffffff1f;border-color:#ffffff40}
+.demo-nav button:hover{background:#ffffff40}
+#demo-label{text-align:center;font-size:14px;margin:8px 0 0}
+@media(max-width:760px){
+ header.hero{grid-template-columns:100%;gap:22px;padding-top:34px}
+ .demo-hero{width:min(78%,300px)}
+ .demo-cats button{padding:7px 11px;font-size:12px}
+ .demo-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+ .demo-list img{border-width:2px;margin-bottom:7px}
+ .demo-list a{font-size:13px}
+ .demo-cats{gap:6px}
+ .nlinks a{padding:7px 6px}
+}
+@media(max-width:430px){.wrap{padding-inline:14px}.nlinks{gap:1px}nav{padding:8px;gap:4px}.cta .btn{padding:0 16px;font-size:14px}}
+@media(max-width:360px){.nlinks a[href*="github"]{display:none}}
 </style>
 </head>
 <body>
@@ -158,6 +196,7 @@ nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
   <nav>
     <div class="brand"><img src="./icon.png" alt="SchedR"><span>SchedR</span></div>
     <div class="nlinks">
+      <a href="#screenshots">截图</a>
       <a href="#changelog">更新日志</a>
       <a href="#features">功能</a>
       <a href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener">源码</a>
@@ -166,6 +205,7 @@ nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
   </nav>
 
   <header class="hero">
+    <div>
     <span class="kicker">学生自制 · 无广告 · 数据留本机</span>
     <h1>SchedR</h1>
     <p class="sub">课表 · 成绩 · 座位 · 洗衣饮水 · 电费 · <b>认证码</b><br>一个 App 全部搞定</p>
@@ -184,7 +224,25 @@ nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
         <span>点个 Star</span><span class="count loading" id="starcount">···</span>
       </a>
     </div>
+    </div>
+    <a class="demo-hero" href="#screenshots" aria-label="查看全部 Demo 截图">
+      <img src="./screenshots/week.webp" width="1080" height="2160" alt="一周课表">
+      <img src="./screenshots/agenda.webp" width="1080" height="2160" alt="今日日程">
+    </a>
   </header>
+  <section id="screenshots" aria-labelledby="demo-title">
+    <div class="sec-head"><h2 id="demo-title">界面预览</h2><span>51 张 · 点图放大</span></div>
+    <p class="demo-note">来自 2.1.89 离线 Demo。个人信息、课程与订单均为虚构示例，身份码仅展示入口。支付与设备操作未实际执行。</p>
+    <div class="demo-cats" role="group" aria-label="按功能筛选截图"></div>
+    <div class="demo-list"></div>
+    <noscript><a href="https://github.com/Alansmaolt/SchedR#截图">在 GitHub 浏览全部截图</a></noscript>
+  </section>
+  <dialog id="demo-view" aria-labelledby="demo-label">
+    <img alt="">
+    <p id="demo-label" aria-live="polite"></p>
+    <div class="demo-nav"><button data-prev>上一张</button><button data-close autofocus>关闭</button><button data-next>下一张</button></div>
+  </dialog>
+
 
   <section id="changelog">
     <div class="sec-head"><h2>更新日志</h2><span>随 Release 自动更新</span></div>
@@ -274,6 +332,290 @@ nav{background:rgba(255,255,255,.52);border-color:rgba(255,255,255,.62);
       var e=document.getElementById("starcount");
       if(e&&d&&typeof d.stargazers_count==="number"){e.textContent=d.stargazers_count;e.classList.remove("loading");}
     }).catch(function(){});
+})();
+</script>
+
+<script>
+(() => {
+  const groups = {
+  "课表与日程": [
+    [
+      "week",
+      "一周课表"
+    ],
+    [
+      "agenda",
+      "今日日程"
+    ],
+    [
+      "course",
+      "课程笔记"
+    ],
+    [
+      "arrange",
+      "画布排课"
+    ],
+    [
+      "edit-course",
+      "编辑课程"
+    ],
+    [
+      "widget",
+      "桌面小组件"
+    ]
+  ],
+  "教务与成绩": [
+    [
+      "grades",
+      "成绩与绩点"
+    ],
+    [
+      "exams",
+      "考试安排"
+    ],
+    [
+      "addexam",
+      "手动添加考试"
+    ],
+    [
+      "insights",
+      "课表异动"
+    ],
+    [
+      "progress",
+      "学期进度与学费"
+    ],
+    [
+      "sync",
+      "教务同步"
+    ]
+  ],
+  "备考与自习": [
+    [
+      "cet",
+      "六级倒计时与便签"
+    ],
+    [
+      "schools",
+      "考研择校"
+    ],
+    [
+      "catalog",
+      "招生目录"
+    ],
+    [
+      "plan",
+      "备考计划"
+    ],
+    [
+      "friend",
+      "好友课表"
+    ],
+    [
+      "shared-time",
+      "共同空闲"
+    ]
+  ],
+  "学习通": [
+    [
+      "notices",
+      "通知中心"
+    ],
+    [
+      "homework",
+      "待交作业"
+    ],
+    [
+      "late",
+      "已截止作业"
+    ],
+    [
+      "answer",
+      "选择与判断"
+    ],
+    [
+      "essay",
+      "简答与附件"
+    ],
+    [
+      "detail",
+      "已交作业回顾"
+    ]
+  ],
+  "校园服务": [
+    [
+      "rooms",
+      "空闲教室"
+    ],
+    [
+      "seat",
+      "场馆与预约"
+    ],
+    [
+      "slots",
+      "预约时段"
+    ],
+    [
+      "seat-map",
+      "自习室座位图"
+    ],
+    [
+      "reservation",
+      "我的预约"
+    ],
+    [
+      "power",
+      "宿舍电费"
+    ],
+    [
+      "express",
+      "包裹与取件码"
+    ],
+    [
+      "platforms",
+      "身份码入口"
+    ],
+    [
+      "tools",
+      "常用工具"
+    ]
+  ],
+  "U净生活": [
+    [
+      "water",
+      "饮水设备"
+    ],
+    [
+      "shower",
+      "浴室余位与预约"
+    ],
+    [
+      "dryer",
+      "吹风机状态"
+    ],
+    [
+      "stores",
+      "全校洗衣房"
+    ],
+    [
+      "laundry",
+      "洗衣套餐"
+    ],
+    [
+      "pay",
+      "支付方式"
+    ],
+    [
+      "running",
+      "洗衣进度与提醒"
+    ],
+    [
+      "orders",
+      "饮水订单"
+    ],
+    [
+      "topup",
+      "小票余额充值"
+    ]
+  ],
+  "外观与设置": [
+    [
+      "dark",
+      "深色课表"
+    ],
+    [
+      "darkagenda",
+      "深色日程"
+    ],
+    [
+      "theme",
+      "外观与图标"
+    ],
+    [
+      "shortcuts",
+      "编辑快捷工具"
+    ],
+    [
+      "navigation",
+      "底栏排序"
+    ],
+    [
+      "backup",
+      "备份与恢复"
+    ],
+    [
+      "schedule",
+      "课程提醒"
+    ],
+    [
+      "periods",
+      "上课时间"
+    ],
+    [
+      "festival",
+      "节假日与调休"
+    ]
+  ]
+};
+  const all = Object.values(groups).flat();
+  const cats = document.querySelector('.demo-cats');
+  const list = document.querySelector('.demo-list');
+  const view = document.querySelector('#demo-view');
+  const photo = view.querySelector('img');
+  const label = document.querySelector('#demo-label');
+  const path = key => './screenshots/' + key + '.webp';
+  let pos = 0, startX = 0, startY = 0;
+  function display(index) {
+    pos = (index + all.length) % all.length;
+    const [key, title] = all[pos];
+    photo.alt = title;
+    photo.src = path(key);
+    label.textContent = title + '　' + (pos + 1) + ' / ' + all.length;
+  }
+  function select(group) {
+    for (const btn of cats.children) btn.setAttribute('aria-pressed', String(btn.textContent === group));
+    list.replaceChildren(...groups[group].map(item => {
+      const [key, title] = item;
+      const link = document.createElement('a');
+      link.href = path(key);
+      const img = new Image(1080, 2160);
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = link.href;
+      link.append(img, title);
+      link.onclick = event => {
+        if (!view.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        display(all.indexOf(item));
+        view.showModal();
+      };
+      return link;
+    }));
+  }
+  for (const group of Object.keys(groups)) {
+    const btn = document.createElement('button');
+    btn.textContent = group;
+    btn.onclick = () => select(group);
+    cats.append(btn);
+  }
+  select(Object.keys(groups)[0]);
+  view.querySelector('[data-prev]').onclick = () => display(pos - 1);
+  view.querySelector('[data-next]').onclick = () => display(pos + 1);
+  view.querySelector('[data-close]').onclick = () => view.close();
+  view.onclick = e => {if (e.target === view) view.close()};
+  view.onkeydown = e => {
+    if (e.key === 'ArrowLeft') display(pos - 1);
+    if (e.key === 'ArrowRight') display(pos + 1);
+  };
+  photo.ontouchstart = e => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  };
+  photo.ontouchend = e => {
+    const dx = e.changedTouches[0].clientX - startX;
+    if (!e.touches.length && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - startY))
+      display(pos + (dx < 0 ? 1 : -1));
+  };
 })();
 </script>
 </body>

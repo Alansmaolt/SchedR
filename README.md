@@ -34,29 +34,112 @@
 
 ## 截图
 
-| 日程 · 正在上课 | 座位预约 | 宿舍电费 |
-| --- | --- | --- |
-| ![日程](docs/screenshots/01-agenda.jpg) | ![座位预约](docs/screenshots/02-seat.jpg) | ![电费](docs/screenshots/03-power.jpg) |
+[在官网按功能浏览全部 51 张截图](https://rachelding.dpdns.org/#screenshots) · 点击图片查看大图
 
-| U净 · 饮水 | U净 · 洗浴 | U净 · 吹风 |
-| --- | --- | --- |
-| ![饮水](docs/screenshots/04-water.jpg) | ![洗浴](docs/screenshots/05-shower.jpg) | ![吹风](docs/screenshots/06-dryer.jpg) |
+截图来自 SchedR 2.1.89 的离线 Demo。课程、成绩、预约、账单和包裹均为虚构示例，身份码仅展示入口。支付和设备操作未实际执行。
 
-| 洗衣房下单 | 洗衣订单 · 支付 | 全校洗衣房 |
-| --- | --- | --- |
-| ![洗衣房](docs/screenshots/07-washer-store.jpg) | ![洗衣订单](docs/screenshots/08-washer-order.jpg) | ![洗衣列表](docs/screenshots/09-washer-list.jpg) |
+| 一周课表 | 今日日程 | 课程笔记 |
+| :---: | :---: | :---: |
+| ![一周课表](docs/screenshots/week.webp) | ![今日日程](docs/screenshots/agenda.webp) | ![课程笔记](docs/screenshots/course.webp) |
 
-| 座位预约时段 | 节假日调休 | 学习通作业列表 |
-| --- | --- | --- |
-| ![座位预约时段](docs/screenshots/10-seat-booking.jpg) | ![节假日调休](docs/screenshots/11-holiday.jpg) | ![作业列表](docs/screenshots/12-homework-list.jpg) |
+<details>
+<summary>排课、编辑与桌面小组件 · 3 张</summary>
 
-| 作业逾期 | 作业详情 | 作业作答 |
-| --- | --- | --- |
-| ![作业逾期](docs/screenshots/13-homework-overdue.jpg) | ![作业详情](docs/screenshots/14-homework-detail.jpg) | ![作业作答](docs/screenshots/15-homework-answer.jpg) |
+| 画布排课 | 编辑课程 | 桌面小组件 |
+| :---: | :---: | :---: |
+| ![画布排课](docs/screenshots/arrange.webp) | ![编辑课程](docs/screenshots/edit-course.webp) | ![桌面小组件](docs/screenshots/widget.webp) |
 
-| 空闲教室 · 按楼栋懒加载 |
-| --- |
-| ![空闲教室](docs/screenshots/16-free-classroom.jpg) |
+</details>
+
+<details>
+<summary>教务与成绩 · 6 张</summary>
+
+| 成绩与绩点 | 考试安排 | 手动添加考试 |
+| :---: | :---: | :---: |
+| ![成绩与绩点](docs/screenshots/grades.webp) | ![考试安排](docs/screenshots/exams.webp) | ![手动添加考试](docs/screenshots/addexam.webp) |
+
+| 课表异动 | 学期进度与学费 | 教务同步 |
+| :---: | :---: | :---: |
+| ![课表异动](docs/screenshots/insights.webp) | ![学期进度与学费](docs/screenshots/progress.webp) | ![教务同步](docs/screenshots/sync.webp) |
+
+</details>
+
+<details>
+<summary>备考与自习 · 6 张</summary>
+
+| 六级倒计时与便签 | 考研择校 | 招生目录 |
+| :---: | :---: | :---: |
+| ![六级倒计时与便签](docs/screenshots/cet.webp) | ![考研择校](docs/screenshots/schools.webp) | ![招生目录](docs/screenshots/catalog.webp) |
+
+| 备考计划 | 好友课表 | 共同空闲 |
+| :---: | :---: | :---: |
+| ![备考计划](docs/screenshots/plan.webp) | ![好友课表](docs/screenshots/friend.webp) | ![共同空闲](docs/screenshots/shared-time.webp) |
+
+</details>
+
+<details>
+<summary>学习通 · 6 张</summary>
+
+| 通知中心 | 待交作业 | 已截止作业 |
+| :---: | :---: | :---: |
+| ![通知中心](docs/screenshots/notices.webp) | ![待交作业](docs/screenshots/homework.webp) | ![已截止作业](docs/screenshots/late.webp) |
+
+| 选择与判断 | 简答与附件 | 已交作业回顾 |
+| :---: | :---: | :---: |
+| ![选择与判断](docs/screenshots/answer.webp) | ![简答与附件](docs/screenshots/essay.webp) | ![已交作业回顾](docs/screenshots/detail.webp) |
+
+</details>
+
+<details>
+<summary>校园服务 · 9 张</summary>
+
+| 空闲教室 | 场馆与预约 | 预约时段 |
+| :---: | :---: | :---: |
+| ![空闲教室](docs/screenshots/rooms.webp) | ![场馆与预约](docs/screenshots/seat.webp) | ![预约时段](docs/screenshots/slots.webp) |
+
+| 自习室座位图 | 我的预约 | 宿舍电费 |
+| :---: | :---: | :---: |
+| ![自习室座位图](docs/screenshots/seat-map.webp) | ![我的预约](docs/screenshots/reservation.webp) | ![宿舍电费](docs/screenshots/power.webp) |
+
+| 包裹与取件码 | 身份码入口 | 常用工具 |
+| :---: | :---: | :---: |
+| ![包裹与取件码](docs/screenshots/express.webp) | ![身份码入口](docs/screenshots/platforms.webp) | ![常用工具](docs/screenshots/tools.webp) |
+
+</details>
+
+<details>
+<summary>U净生活 · 9 张</summary>
+
+| 饮水设备 | 浴室余位与预约 | 吹风机状态 |
+| :---: | :---: | :---: |
+| ![饮水设备](docs/screenshots/water.webp) | ![浴室余位与预约](docs/screenshots/shower.webp) | ![吹风机状态](docs/screenshots/dryer.webp) |
+
+| 全校洗衣房 | 洗衣套餐 | 支付方式 |
+| :---: | :---: | :---: |
+| ![全校洗衣房](docs/screenshots/stores.webp) | ![洗衣套餐](docs/screenshots/laundry.webp) | ![支付方式](docs/screenshots/pay.webp) |
+
+| 洗衣进度与提醒 | 饮水订单 | 小票余额充值 |
+| :---: | :---: | :---: |
+| ![洗衣进度与提醒](docs/screenshots/running.webp) | ![饮水订单](docs/screenshots/orders.webp) | ![小票余额充值](docs/screenshots/topup.webp) |
+
+</details>
+
+<details>
+<summary>外观与设置 · 9 张</summary>
+
+| 深色课表 | 深色日程 | 外观与图标 |
+| :---: | :---: | :---: |
+| ![深色课表](docs/screenshots/dark.webp) | ![深色日程](docs/screenshots/darkagenda.webp) | ![外观与图标](docs/screenshots/theme.webp) |
+
+| 编辑快捷工具 | 底栏排序 | 备份与恢复 |
+| :---: | :---: | :---: |
+| ![编辑快捷工具](docs/screenshots/shortcuts.webp) | ![底栏排序](docs/screenshots/navigation.webp) | ![备份与恢复](docs/screenshots/backup.webp) |
+
+| 课程提醒 | 上课时间 | 节假日与调休 |
+| :---: | :---: | :---: |
+| ![课程提醒](docs/screenshots/schedule.webp) | ![上课时间](docs/screenshots/periods.webp) | ![节假日与调休](docs/screenshots/festival.webp) |
+
+</details>
 
 更多配图文案见 [PROMO.md](PROMO.md)。
 
