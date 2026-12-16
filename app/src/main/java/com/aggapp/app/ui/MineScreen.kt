@@ -699,6 +699,7 @@ enabled = !state.busy,
 
             // 淘宝 iv 风控 WebView 弹窗（多账号收尾命中风控：用户手动过风控，
             // 检测到登录态 Cookie（cookie2/unb）出现后自动重试协议收尾并关闭）
+            val riskViewHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.62f).dp.coerceIn(360.dp, 620.dp)
             if (state.tbRiskUrl != null) {
                 AppAlertDialog(
                     onDismissRequest = { vm.tbDismissRiskCheck() },
@@ -708,14 +709,22 @@ enabled = !state.busy,
                     title = { Text("安全验证", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
                     text = {
                         androidx.compose.ui.viewinterop.AndroidView(
-                            modifier = Modifier.fillMaxWidth().height(420.dp),
+                            modifier = Modifier.fillMaxWidth().height(riskViewHeight),
                             factory = { ctx ->
                                 android.webkit.WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.databaseEnabled = true
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
+                                    settings.setSupportZoom(true)
+                                    settings.builtInZoomControls = true
+                                    settings.displayZoomControls = false
+                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                                     settings.userAgentString = "Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
                                     val cm = android.webkit.CookieManager.getInstance()
                                     cm.setAcceptCookie(true)
+                                    cm.setAcceptThirdPartyCookies(this, true)
                                     // 预置会话 Cookie（保持服务端上下文）
                                     state.tbWebviewCookies.forEach { (u, c) -> cm.setCookie(u, c) }
                                     cm.flush()
@@ -760,7 +769,29 @@ enabled = !state.busy,
                                             handler.postDelayed(this, 1500)
                                         }
                                     }
+                                    webChromeClient = object : android.webkit.WebChromeClient() {
+                                        override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                            AppLog.d("TB", "riskcheck console [${m.messageLevel()}] ${m.message()} @${m.sourceId()}:${m.lineNumber()}")
+                                            return true
+                                        }
+                                    }
                                     webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun onReceivedError(
+                                            view: android.webkit.WebView,
+                                            request: android.webkit.WebResourceRequest,
+                                            error: android.webkit.WebResourceError,
+                                        ) {
+                                            AppLog.w("TB", "riskcheck load failed: ${request.url} -> ${error.errorCode} ${error.description}")
+                                        }
+                                        override fun onReceivedHttpError(
+                                            view: android.webkit.WebView,
+                                            request: android.webkit.WebResourceRequest,
+                                            errorResponse: android.webkit.WebResourceResponse,
+                                        ) {
+                                            if (request.isForMainFrame) {
+                                                AppLog.w("TB", "riskcheck http ${errorResponse.statusCode}: ${request.url}")
+                                            }
+                                        }
                                         override fun onPageFinished(view: android.webkit.WebView, url: String) {
                                             AppLog.d("TB", "riskcheck page finished: $url")
                                             if (url.contains("login.m.taobao.com") || url.contains("/iv/")) {
