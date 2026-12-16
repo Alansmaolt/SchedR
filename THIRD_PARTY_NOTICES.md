@@ -6,7 +6,7 @@ SchedR 本身采用 MIT 协议，见 LICENSE。以下第三方组件仍遵循各
 - AndroidX / Jetpack Compose / DataStore / WorkManager：Apache-2.0
 - Kotlin / kotlinx.serialization：Apache-2.0
 - OkHttp / Okio：Apache-2.0
-- ZXing / ZXing Android Embedded：Apache-2.0
+- ZXing core：Apache-2.0
 - jsoup（MIT）
 - life-798、LinYu：MIT（下附许可）
 - Xuexitong-mcp：MIT（下附许可）
@@ -40,7 +40,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-ZXing Android Embedded: https://github.com/journeyapps/zxing-android-embedded
+ZXing core: https://github.com/zxing/zxing
 Apache License 2.0.
 
 ## LinYu
