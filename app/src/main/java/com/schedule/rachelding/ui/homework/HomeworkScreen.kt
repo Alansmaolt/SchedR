@@ -115,6 +115,9 @@ fun HomeworkScreen(
     onDismissCaptcha: () -> Unit = {},
     onDismissBanner: () -> Unit = {},
     onConsumeToast: () -> Unit = {},
+    /** 学习通未登录（或登录态失效）：错误态改成引导登录，而不是只给「重试」。 */
+    needsLogin: Boolean = false,
+    onLogin: (() -> Unit)? = null,
     /** 列表滚动状态由调用方持有：从详情返回时不会跳回首页。 */
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -201,7 +204,15 @@ fun HomeworkScreen(
                         subtitle = "学习通里的作业、测验会汇总到这里",
                         onRefresh = onRefresh,
                     )
-                    HomeworkUiState.Phase.ERROR -> ErrorCard(
+                    HomeworkUiState.Phase.ERROR -> if (needsLogin && onLogin != null) ErrorCard(
+                        icon = CdsIcons.AccountCircle,
+                        title = "还没有登录学习通",
+                        message = "登录学习通后即可查看作业、测验与截止时间",
+                        detail = "",
+                        onRetry = onRefresh,
+                        actionText = "登录学习通",
+                        onAction = onLogin,
+                    ) else ErrorCard(
                         icon = CdsIcons.ErrorOutline,
                         title = "加载失败",
                         message = state.snapshot.message.ifBlank { "获取作业列表失败" },
@@ -1414,6 +1425,8 @@ private fun ErrorCard(
     message: String,
     detail: String,
     onRetry: () -> Unit,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Box(
         Modifier.fillMaxSize().padding(CdsLayout.gutter),
@@ -1466,13 +1479,31 @@ private fun ErrorCard(
                     )
                 }
                 Spacer(Modifier.height(CdsSpace.lg))
-                CdsButton(
-                    text = "重试",
-                    onClick = onRetry,
-                    icon = CdsIcons.Refresh,
-                    size = CdsButtonSize.LG,
-                    variant = CdsButtonVariant.Primary,
-                )
+                if (actionText != null && onAction != null) {
+                    CdsButton(
+                        text = actionText,
+                        onClick = onAction,
+                        icon = CdsIcons.AccountCircle,
+                        size = CdsButtonSize.LG,
+                        variant = CdsButtonVariant.Primary,
+                    )
+                    Spacer(Modifier.height(CdsSpace.sm))
+                    CdsButton(
+                        text = "重试",
+                        onClick = onRetry,
+                        icon = CdsIcons.Refresh,
+                        size = CdsButtonSize.LG,
+                        variant = CdsButtonVariant.Secondary,
+                    )
+                } else {
+                    CdsButton(
+                        text = "重试",
+                        onClick = onRetry,
+                        icon = CdsIcons.Refresh,
+                        size = CdsButtonSize.LG,
+                        variant = CdsButtonVariant.Primary,
+                    )
+                }
             }
         }
     }

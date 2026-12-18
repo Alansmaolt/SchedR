@@ -118,10 +118,12 @@ data class AppSettings(
     val lastTerm: Int = 0,
     val lastSyncAt: Long = 0L,
     val periodTimesJson: String = "",
+    /** 作息内置方案名（PeriodPreset.name；空 = 按时间表反推或旧默认） */
+    val periodPreset: String = "",
     /** 节次是否跟随教务自动补齐（只补不删） */
     val periodsFollowSync: Boolean = true,
-    /** 学期总周数（默认 16 周） */
-    val termWeeks: Int = 16,
+    /** 学期总周数（默认 20 周） */
+    val termWeeks: Int = 20,
     /** 课表是否显示周六周日（默认开） */
     val showWeekend: Boolean = true,
     /** 课表上标注国家法定节假日（默认开） */
@@ -203,7 +205,7 @@ data class AppSettings(
     /** 下课提醒 */
     val classReminderOnEnd: Boolean = false,
     /** 课前提前分钟数 */
-    val classReminderAdvanceMinutes: Int = 10,
+    val classReminderAdvanceMinutes: Int = 20,
     /** 本地隐藏的课程（stableKey 集合，仅影响显示，不影响同步数据） */
     val hiddenCourses: Set<String> = emptySet(),
     /** 桌面 Widget 课程显示简称（课名→简称） */
@@ -296,13 +298,9 @@ data class AppSettings(
         else runCatching {
             json.decodeFromString(ListSerializer(PeriodTime.serializer()), periodTimesJson)
         }.getOrDefault(defaultPeriodTimes())
-        // ★ 上限 10 节。
-        //
-        // 只改 defaultPeriodTimes() 不够：手机里已经存了 12 节的时间表，
-        // 默认值只在「从未设置过」时生效。这里在读取时统一裁掉超出的节次，
-        // 旧数据也能立即生效，不需要用户去设置里手动删。
-        // 只截断不重排，不影响用户自定义的时间。
-        return raw.filter { it.period <= 10 }.sortedBy { it.period }
+        // 内置作息最多 13 节（梧州职业学院），只截掉超出的脏数据，不按 10 节砍。
+        return raw.filter { it.period in 1..com.schedule.rachelding.data.model.PeriodPreset.MAX_PERIODS }
+            .sortedBy { it.period }
     }
 }
 
@@ -336,6 +334,7 @@ class SettingsStore(private val context: Context) {
         val lastTerm = intPreferencesKey("last_term")
         val lastSyncAt = longPreferencesKey("last_sync_at")
         val periodTimes = stringPreferencesKey("period_times_json")
+        val periodPreset = stringPreferencesKey("period_preset")
         val periodsFollowSync = booleanPreferencesKey("periods_follow_sync")
         val termWeeks = intPreferencesKey("term_weeks")
         val showWeekend = booleanPreferencesKey("show_weekend")
@@ -365,6 +364,7 @@ class SettingsStore(private val context: Context) {
         val classReminderOnStart = booleanPreferencesKey("class_reminder_on_start")
         val classReminderOnEnd = booleanPreferencesKey("class_reminder_on_end")
         val classReminderAdvance = intPreferencesKey("class_reminder_advance")
+        val classReminderAdvanceMigrated = booleanPreferencesKey("class_reminder_advance_migrated_v2")
         val hiddenCourses = stringPreferencesKey("hidden_courses_json")
         val nameOverrides = stringPreferencesKey("name_overrides_json")
         val courseMeta = stringPreferencesKey("course_meta_json")
@@ -400,8 +400,9 @@ class SettingsStore(private val context: Context) {
             lastTerm = p[Keys.lastTerm] ?: 0,
             lastSyncAt = p[Keys.lastSyncAt] ?: 0L,
             periodTimesJson = p[Keys.periodTimes].orEmpty(),
+            periodPreset = p[Keys.periodPreset].orEmpty(),
             periodsFollowSync = p[Keys.periodsFollowSync] ?: true,
-            termWeeks = (p[Keys.termWeeks] ?: 16).coerceIn(4, 30),
+            termWeeks = (p[Keys.termWeeks] ?: 20).coerceIn(4, 30),
             showWeekend = p[Keys.showWeekend] ?: true,
             holidayMark = p[Keys.holidayMark] ?: true,
             holidayRestMark = p[Keys.holidayRestMark] ?: true,
@@ -426,7 +427,7 @@ class SettingsStore(private val context: Context) {
             classReminderBefore = p[Keys.classReminderBefore] ?: true,
             classReminderOnStart = p[Keys.classReminderOnStart] ?: true,
             classReminderOnEnd = p[Keys.classReminderOnEnd] ?: false,
-            classReminderAdvanceMinutes = p[Keys.classReminderAdvance] ?: 10,
+            classReminderAdvanceMinutes = p[Keys.classReminderAdvance] ?: 20,
             hiddenCourses = p[Keys.hiddenCourses]
                 ?.let { raw -> runCatching { json.decodeFromString(HIDDEN_SERIALIZER, raw) }.getOrNull() }
                 ?.toSet()
@@ -574,6 +575,27 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setPeriodTimes(list: List<PeriodTime>) = context.dataStore.edit {
         it[Keys.periodTimes] = json.encodeToString(ListSerializer(PeriodTime.serializer()), list)
+    }
+
+    /** 选定内置作息方案：方案名 + 整表时间一起落盘（两套都不可逐节修改）。 */
+    suspend fun setPeriodPreset(name: String, list: List<PeriodTime>) = context.dataStore.edit {
+        it[Keys.periodPreset] = name
+        it[Keys.periodTimes] = json.encodeToString(ListSerializer(PeriodTime.serializer()), list)
+    }
+
+    /**
+     * 一次性迁移：课前提前时间默认值 10 → 20。
+     *
+     * 旧版本把默认 10 落盘过（手机上已存 10），只改默认常量对老安装无效；
+     * 这里在升级后第一次启动把「还是 10」的旧默认抬到 20，之后用户手动改成 10 不受影响。
+     */
+    suspend fun migrateClassReminderAdvanceTo20() = context.dataStore.edit { p ->
+        if (p[Keys.classReminderAdvanceMigrated] != true) {
+            p[Keys.classReminderAdvanceMigrated] = true
+            if ((p[Keys.classReminderAdvance] ?: 20) == 10) {
+                p[Keys.classReminderAdvance] = 20
+            }
+        }
     }
 
     suspend fun setTermWeeks(weeks: Int) = context.dataStore.edit {

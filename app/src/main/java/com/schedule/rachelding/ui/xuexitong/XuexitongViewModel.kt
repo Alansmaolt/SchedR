@@ -41,6 +41,8 @@ data class XuexitongUiState(
     val notifyEnabled: Boolean = true,
     val loginAccount: String = "",
     val loginPassword: String = "",
+    /** 网页/扫码登录：没有手机号与密码，靠 WebView 会话维持。 */
+    val webLogin: Boolean = false,
 ) {
     /** 首页卡正面要显示的「最近一件要交的事」；长期考试、已截止、已手动完成的都不算。 */
     val nextTask: TaskItem?
@@ -86,6 +88,7 @@ class XuexitongViewModel(application: Application) : AndroidViewModel(applicatio
             lastFetchAt = repository.lastFetchAt(),
             notifyEnabled = repository.notifyEnabled(),
             loginAccount = repository.phone(),
+            webLogin = repository.isWebLogin(),
             message = message,
             error = error,
         )
@@ -153,6 +156,39 @@ class XuexitongViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _state.update { it.copy(busy = false, loginPassword = "") }
             }
+        }
+    }
+
+    /**
+     * 网页/扫码登录：WebView 里登录完成后把按域采回的 Cookie 交给仓库验收。
+     * 成功后顺带刷新一次通知；校验失败把原因带回给弹窗显示。
+     */
+    suspend fun completeWebLogin(cookies: Map<String, String>): Result<Unit> {
+        if (_state.value.busy) return Result.failure(java.io.IOException("正在处理中，请稍候"))
+        _state.update { it.copy(busy = true, message = null, error = false) }
+        return try {
+            repository.loginWithWebCookies(cookies).getOrThrow()
+            XuexitongNoticeScheduler.ensure(getApplication())
+            val result = repository.refresh()
+            if (result is XuexitongRefresh.NeedLogin) {
+                syncState(result.message, error = true)
+                Result.failure(java.io.IOException(result.message))
+            } else {
+                val message = when (result) {
+                    is XuexitongRefresh.Success -> "学习通已连接（网页登录）"
+                    is XuexitongRefresh.Failure -> "已连接，通知暂未取到：${result.message}"
+                    else -> "学习通已连接（网页登录）"
+                }
+                syncState(message = message, error = false)
+                Result.success(Unit)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(message = e.message ?: "网页登录校验失败，请重试", error = true) }
+            Result.failure(e)
+        } finally {
+            _state.update { it.copy(busy = false) }
         }
     }
 
@@ -238,6 +274,7 @@ class XuexitongViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 repository.logout()
+                XuexitongWebCookies.clearWebViewCookies()
                 XuexitongNoticeScheduler.cancel(getApplication())
                 _state.update {
                     it.copy(
@@ -255,6 +292,7 @@ class XuexitongViewModel(application: Application) : AndroidViewModel(applicatio
                         lastFetchAt = 0L,
                         loginAccount = "",
                         loginPassword = "",
+                        webLogin = false,
                         notifyEnabled = repository.notifyEnabled(),
                         message = "已退出学习通账户",
                         error = false,

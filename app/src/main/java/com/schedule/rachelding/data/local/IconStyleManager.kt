@@ -41,18 +41,26 @@ class IconStyleManager(context: Context) {
     private val file = File(app.filesDir, "icon_style.json")
     private val json = Json { ignoreUnknownKeys = true }
 
-    companion object {
-        private const val PKG = "com.schedule.rachelding"
-        private const val ALIAS_DEFAULT = "$PKG.LauncherDefault"
-        private const val ALIAS_STAR = "$PKG.LauncherStar"
+    // ★ 两件事必须分清（实测 dumpsys 拿到的组件名）：
+    //   · alias 的类名 = manifest namespace（com.schedule.rachelding.LauncherXxx）
+    //   后来把类名也换成 .priv 又找不到组件。两段各用各的才对。
+    private val pkg: String get() = app.packageName
+    private val aliasDefault: String = "com.schedule.rachelding.LauncherDefault"
+    private val aliasStar: String = "com.schedule.rachelding.LauncherStar"
+    private val allAliases: List<String> get() = listOf(aliasDefault, aliasStar)
 
-        private val ALL_ALIASES = listOf(ALIAS_DEFAULT, ALIAS_STAR)
-
-        fun aliasFor(style: AppIconStyle): String = when (style) {
-            AppIconStyle.DEFAULT -> ALIAS_DEFAULT
-            AppIconStyle.STAR -> ALIAS_STAR
-        }
+    private fun aliasFor(style: AppIconStyle): String = when (style) {
+        AppIconStyle.DEFAULT -> aliasDefault
+        AppIconStyle.STAR -> aliasStar
     }
+
+    /** 先只记住选择（不立即改 alias），等 App 退到后台再真正切换，免得把人踢回桌面。 */
+    fun select(style: AppIconStyle) {
+        runCatching { file.writeText(json.encodeToString(style)) }
+    }
+
+    /** 退到后台时调用：把上次记住的选择落到 alias 上。 */
+    fun applySelected(): Boolean = switchTo(load())
 
     fun load(): AppIconStyle = runCatching {
         if (!file.exists()) return@runCatching AppIconStyle.DEFAULT
@@ -77,7 +85,7 @@ class IconStyleManager(context: Context) {
 
         // 先开目标再关其它：反过来会有一瞬间「一个入口都没有」，图标直接消失
         var ok = setEnabled(pm, target, true)
-        (ALL_ALIASES - target).forEach { ok = setEnabled(pm, it, false) && ok }
+        (allAliases - target).forEach { ok = setEnabled(pm, it, false) && ok }
         if (ok) {
             runCatching { file.writeText(json.encodeToString(style)) }
         }
@@ -85,7 +93,7 @@ class IconStyleManager(context: Context) {
     }
 
     /** 当前启用的那个 alias（可能有多个，取第一个命中的） */
-    private fun enabledAlias(pm: PackageManager): String? = ALL_ALIASES.firstOrNull { cls ->
+    private fun enabledAlias(pm: PackageManager): String? = allAliases.firstOrNull { cls ->
         runCatching {
             pm.getComponentEnabledSetting(ComponentName(app.packageName, cls)) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -115,7 +123,7 @@ class IconStyleManager(context: Context) {
             pm.getComponentEnabledSetting(ComponentName(app.packageName, cls)) ==
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         }.getOrDefault(false)
-        return if (enabled(ALIAS_STAR)) {
+        return if (enabled(aliasStar)) {
             AppIconStyle.STAR
         } else {
             AppIconStyle.DEFAULT

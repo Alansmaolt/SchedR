@@ -46,6 +46,8 @@ data class MineUiState(
     // ---- 淘宝 iv 风控页（多账号收尾命中风控时，WebView 弹窗内手动过风控）----
     val tbRiskUrl: String? = null,
     val tbWebviewCookies: List<Pair<String, String>> = emptyList(), // (url, setCookie串) 预置注入
+    // ---- 淘宝网页（H5）登录：WebView 里登录，Cookie 出现 cookie2+unb 后自动校验落库 ----
+    val tbH5LoginOpen: Boolean = false,
 )
 
 /**
@@ -434,6 +436,45 @@ class MineViewModel (
             } catch (e: Exception) {
                 AppLog.e("AggApp", "taobao login failed", e)
                 _state.value = _state.value.copy(busy = false, message = "登录失败：${e.message}")
+            }
+        }
+    }
+
+    // ---------- 淘宝：网页（H5）登录（login.m.taobao.com 页内登录 → Cookie 自动落库） ----------
+
+    fun tbWebLoginUrl(): String = adapters.getValue(Platform.TAOBAO).loginUrl()
+
+    fun openTbWebLogin() {
+        AppLog.i("AggApp", "taobao h5 web login: open url=${tbWebLoginUrl()}")
+        _state.value = _state.value.copy(tbH5LoginOpen = true, message = null)
+    }
+
+    fun dismissTbH5Login() {
+        _state.value = _state.value.copy(tbH5LoginOpen = false, message = "已取消网页登录")
+    }
+
+    /** WebViewLoginDialog 的 Cookie 判定回调：cookie2+unb 同时出现即视为登录成功 */
+    fun tbH5DetectLogin(cookies: Map<String, String>): Credential? =
+        adapters.getValue(Platform.TAOBAO).detectLoginSuccess(CapturedRequest("", "GET", emptyMap()), cookies)
+
+    /** 网页登录命中 → mtop 探测校验登录态真实可用后落库 */
+    fun onTbH5Credential(cred: Credential) {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true, message = "正在校验网页登录…")
+            try {
+                val adapter = adapters.getValue(Platform.TAOBAO) as com.aggapp.platform.taobao.TaobaoAdapter
+                val real = adapter.completeWebLogin(cred.token)
+                session.upsert(real)
+                _state.value = _state.value.copy(
+                    busy = false, tbH5LoginOpen = false, message = "淘宝登录成功（网页登录）",
+                )
+                refreshLoginStates()
+            } catch (e: Exception) {
+                AppLog.e("AggApp", "taobao h5 web login failed", e)
+                _state.value = _state.value.copy(
+                    busy = false, tbH5LoginOpen = false,
+                    message = "网页登录失败：${e.message}（可重新打开网页登录）",
+                )
             }
         }
     }

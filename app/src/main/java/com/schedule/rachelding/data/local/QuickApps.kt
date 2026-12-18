@@ -81,10 +81,12 @@ object QuickAppId {
     const val EXPRESS = "express"
     /** 空闲教室（教务受保护页，WebView 打开） */
     const val FREE_CLASSROOM = "free_classroom"
+    /** 校园外卖柜取件 */
+    const val MEAL_LOCKER = "meal_locker"
 
     val ALL = listOf(
         TIMETABLE, GRADES, EXAMS, HOMEWORK, UJING, POWER, SEAT, CET, KAOYAN, BACK_HOME, NOTICES, FRIENDS,
-        EXPRESS, FREE_CLASSROOM,
+        EXPRESS, FREE_CLASSROOM, MEAL_LOCKER,
     )
 
     fun label(id: String): String {
@@ -104,6 +106,7 @@ object QuickAppId {
             SEAT -> "座位预约"
             EXPRESS -> "快递"
             FREE_CLASSROOM -> "空闲教室"
+            MEAL_LOCKER -> "外卖柜"
             else -> id
         }
     }

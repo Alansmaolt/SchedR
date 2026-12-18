@@ -187,6 +187,10 @@ fun WebViewLoginDialog(
     clearCookies: Boolean = false,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** 额外读取 Cookie 的 URL（跨子域登录：如淘宝登录页种到 www.taobao.com 的 cookie） */
+    cookieProbeUrls: List<String> = emptyList(),
+    /** 拼多多验证页专用诊断/外置工具开关；普通登录页（淘宝等）传 false 关掉这些注入与按钮 */
+    diag: Boolean = true,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var done by remember { mutableStateOf(false) }
@@ -223,24 +227,26 @@ fun WebViewLoginDialog(
                     color = CdsText.primary,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 外部浏览器兜底（2026-10-21）：PDD 验证页新增 vcMidRender 握手（anti_content），
-                    // WebView 内 anti 生成失败会白屏；实测系统/桌面浏览器可正常渲染该页
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    CdsButton(
-                        text = "系统浏览器打开",
-                        onClick = {
-                            try {
-                                ctx.startActivity(
-                                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(loginUrl))
-                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            } catch (e: Exception) {
-                                AppLog.e("AggApp", "open verify page in external browser failed", e)
-                            }
-                        },
-                        size = CdsButtonSize.SM,
-                        variant = CdsButtonVariant.Ghost,
-                    )
+                    if (diag) {
+                        // 外部浏览器兜底（2026-10-21）：PDD 验证页新增 vcMidRender 握手（anti_content），
+                        // WebView 内 anti 生成失败会白屏；实测系统/桌面浏览器可正常渲染该页
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        CdsButton(
+                            text = "系统浏览器打开",
+                            onClick = {
+                                try {
+                                    ctx.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(loginUrl))
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                } catch (e: Exception) {
+                                    AppLog.e("AggApp", "open verify page in external browser failed", e)
+                                }
+                            },
+                            size = CdsButtonSize.SM,
+                            variant = CdsButtonVariant.Ghost,
+                        )
+                    }
                     CdsButton(
                         text = "关闭",
                         onClick = onDismiss,
@@ -269,16 +275,18 @@ fun WebViewLoginDialog(
                 )
             }
             // 外置确认：多选/九宫格题型页面确认按钮可能不渲染，JS 直接触发 .btn-submit click
-            CdsButton(
-                text = "选好了但页面没有确认按钮？点此外置确认",
-                onClick = {
-                    wv?.evaluateJavascript(EXTERNAL_CONFIRM_JS) { result ->
-                        AppLog.d("AggApp", "pdd external confirm: $result")
-                    }
-                },
-                variant = CdsButtonVariant.Outline,
-                modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.sm),
-            )
+            if (diag) {
+                CdsButton(
+                    text = "选好了但页面没有确认按钮？点此外置确认",
+                    onClick = {
+                        wv?.evaluateJavascript(EXTERNAL_CONFIRM_JS) { result ->
+                            AppLog.d("AggApp", "pdd external confirm: $result")
+                        }
+                    },
+                    variant = CdsButtonVariant.Outline,
+                    modifier = Modifier.fillMaxWidth().padding(top = CdsSpace.sm),
+                )
+            }
             // 手动收尾：验证在页面（或系统浏览器）里过完后，服务端已把该 vat 标记通过，
             // 但 WebView 未必收到收尾 Set-Cookie；由 App 端按同参补发 auth/ticket 落库
             if (actionLabel != null && onAction != null) {
@@ -297,7 +305,21 @@ fun WebViewLoginDialog(
                     // 清掉残留 cookie（如上次验证种下的失效 PDDAccessToken），否则弹窗打开即误判"已登录"秒退
                     cookieManager.removeAllCookies(null)
                     cookieManager.flush()
-                    AppLog.d("AggApp", "pdd verify cookies cleared before load")
+                    AppLog.d("AggApp", "webview cookies cleared before load")
+                }
+                // Cookie 读取：登录页域 + 额外探测域（淘宝登录会把 cookie2/unb 种到 .taobao.com 主域）
+                fun readCookies(): Map<String, String> {
+                    val out = LinkedHashMap<String, String>()
+                    fun absorb(url: String) {
+                        val raw = runCatching { cookieManager.getCookie(url) }.getOrNull() ?: return
+                        for (pair in raw.split("; ")) {
+                            val eq = pair.indexOf('=')
+                            if (eq > 0) out[pair.substring(0, eq)] = pair.substring(eq + 1)
+                        }
+                    }
+                    absorb(loginUrl)
+                    for (u in cookieProbeUrls) absorb(u)
+                    return out
                 }
                 val webView = WebView(ctx).apply {
                     settings.javaScriptEnabled = true
@@ -326,13 +348,6 @@ fun WebViewLoginDialog(
                     }
                     WebView.setWebContentsDebuggingEnabled(true) // CDP 远程调试抓页面网络请求
 
-                    fun readCookies(): Map<String, String> =
-                        cookieManager.getCookie(loginUrl)?.split("; ")
-                            ?.mapNotNull { pair ->
-                                val eq = pair.indexOf('=')
-                                if (eq > 0) pair.substring(0, eq) to pair.substring(eq + 1) else null
-                            }?.toMap() ?: emptyMap()
-
                     webViewClient = object : android.webkit.WebViewClient() {
                         override fun shouldOverrideUrlLoading(
                             view: WebView,
@@ -348,14 +363,19 @@ fun WebViewLoginDialog(
                         }
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            if (!diag) return // 普通登录页不注入拼多多验证页的网络探针
                             // 先装网络探针，再序列化 console 对象参数（页面日志 [object Object] → JSON 文本）
                             view.evaluateJavascript(NET_HOOK, null)
                             view.evaluateJavascript(CONSOLE_SERIALIZE_HOOK, null)
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
-                            AppLog.d("AggApp", "pdd verify page finished: $url")
+                            AppLog.d(
+                                "AggApp",
+                                if (diag) "pdd verify page finished: $url" else "webview login page finished: $url",
+                            )
                             checkSuccess(readCookies())?.let(::deliver)
+                            if (!diag) return
                             // 渲染探针：3s 后查 video/canvas/计算样式，判定白屏根因
                             scope.launch {
                                 delay(3000)
@@ -422,16 +442,11 @@ fun WebViewLoginDialog(
                 scope.launch {
                     while (isActive) {
                         delay(1000)
-                        val cookies = withContext(Dispatchers.IO) {
-                            CookieManager.getInstance().getCookie(loginUrl)
-                        }?.split("; ")?.mapNotNull { pair ->
-                            val eq = pair.indexOf('=')
-                            if (eq > 0) pair.substring(0, eq) to pair.substring(eq + 1) else null
-                        }?.toMap() ?: emptyMap()
+                        val cookies = withContext(Dispatchers.IO) { readCookies() }
                         val keys = cookies.keys.sorted().toString()
                         if (keys != lastCookieKeys) {
                             lastCookieKeys = keys
-                            AppLog.d("AggApp", "pdd verify cookies: $keys")
+                            AppLog.d("AggApp", if (diag) "pdd verify cookies: $keys" else "webview login cookies: $keys")
                         }
                         checkSuccess(cookies)?.let(::deliver)
                     }

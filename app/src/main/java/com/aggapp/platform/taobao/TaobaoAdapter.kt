@@ -160,6 +160,46 @@ class TaobaoAdapter () : PlatformAdapter {
         return cred
     }
 
+    /**
+     * 网页（H5）登录收尾：WebView 里（login.m.taobao.com/login.htm）完成登录后，
+     * 把 CookieManager 读到的 Cookie 合并成 Credential → mtop 轻量探测（getTimeStamp）
+     * 确认登录态真实可用才返回；探测失败说明 Cookie 还没真正生效，不落库。
+     */
+    suspend fun completeWebLogin(cookieHeader: String): Credential {
+        val cookies = TaobaoCookieStore.parse(cookieHeader)
+        val cookie2 = cookies["cookie2"]
+        val unb = cookies["unb"]
+        if (cookie2.isNullOrBlank() || unb.isNullOrBlank()) {
+            AppLog.e("TB", "h5 web login: cookie2/unb missing after web login")
+            throw PlatformError.ParseFailed(Platform.TAOBAO, "网页登录后 Cookie 缺 cookie2/unb，请重新登录")
+        }
+        val cred = Credential(
+            platform = platform,
+            token = cookies.header(),
+            extra = mapOf(
+                "unb" to unb,
+                "_m_h5_tk" to (cookies["_m_h5_tk"] ?: ""),
+                "tracknick" to (cookies["tracknick"] ?: ""),
+                "mobile" to "",
+            ),
+            capturedAt = System.currentTimeMillis(),
+        )
+        val alive = try {
+            mtop.request(cred, API_ALIVE_PROBE, "1.0", "{}")
+            true
+        } catch (e: PlatformError.NeedRelogin) {
+            false
+        }
+        AppLog.i("TB", "h5 web login: unb=$unb probe(alive)=$alive cookieLen=${cred.token.length}")
+        if (!alive) {
+            throw PlatformError.ParseFailed(
+                Platform.TAOBAO,
+                "网页登录后登录态探测失败（cookie2/unb 已落地但会话无效），请重新登录",
+            )
+        }
+        return cred
+    }
+
     /** 登录成功的手机号（selectAccount 时补 extra.mobile 用） */
     private var pendingPhone: String = ""
 
