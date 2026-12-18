@@ -180,7 +180,9 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             }
         })
     }
-    if (editor == "periods") PeriodEditorDialog(settings.periodTimes(), dismiss) { model.setPeriodTimes(it); dismiss() }
+    if (editor == "periods") PeriodPresetDialog(settings, dismiss) { preset ->
+        model.setPeriodPreset(preset); dismiss()
+    }
     if (editor == "weeks") {
         var value by rememberSaveable { mutableStateOf(settings.termWeeks.toString()) }
         var error by remember { mutableStateOf(false) }
@@ -191,6 +193,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
             dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) })
     }
     if (editor == "theme") {
+        val currentIcon by model.iconStyle.collectAsStateWithLifecycle()
         AppAlertDialog(onDismissRequest = dismiss, title = { Text("外观") }, text = {
             Column {
                 ThemeMode.entries.forEach { mode ->
@@ -213,6 +216,15 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                         Text(style.label, fontSize = CdsType.title, color = InkDark)
                     }
                 }
+                Spacer(Modifier.height(CdsSpace.md))
+                Text("图标", fontSize = CdsType.bodySm, color = InkDark)
+                Spacer(Modifier.height(CdsSpace.xs))
+                IconStylePicker(
+                    current = currentIcon,
+                    onPick = { model.setIconStyle(it) },
+                )
+                Text("点选即预览，返回桌面后生效", fontSize = CdsType.caption, color = InkGray,
+                    modifier = Modifier.padding(top = CdsSpace.xs))
             }
         }, confirmButton = { CdsDialogButton(text = "关闭", variant = CdsButtonVariant.Primary, onClick = dismiss) })
     }
@@ -303,6 +315,44 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
         }, confirmButton = { CdsDialogButton(text = "保存", variant = CdsButtonVariant.Primary, onClick = { model.setBaseUrl(url.trim().removeSuffix("/")); dismiss() }) },
             dismissButton = { CdsDialogButton(text = "取消", onClick = dismiss) })
     }
+}
+
+@Composable
+private fun PeriodPresetDialog(
+    settings: AppSettings,
+    onDismiss: () -> Unit,
+    onPick: (com.schedule.rachelding.data.model.PeriodPreset) -> Unit,
+) {
+    val current = com.schedule.rachelding.data.model.PeriodPreset.ofName(settings.periodPreset)
+        ?: com.schedule.rachelding.data.model.PeriodPreset.detect(settings.periodTimes())
+        ?: com.schedule.rachelding.data.model.PeriodPreset.TGU
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("作息方案") },
+        text = {
+            Column {
+                com.schedule.rachelding.data.model.PeriodPreset.entries.forEach { preset ->
+                    val times = preset.times()
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(preset) }.padding(vertical = CdsSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = preset == current, onClick = { onPick(preset) })
+                        Column(Modifier.weight(1f)) {
+                            Text(preset.label, fontSize = CdsType.title, color = InkDark)
+                            Text(
+                                "${preset.note} · 第 1 节 ${times.first().startText()} – 第 ${times.last().period} 节 ${times.last().endText()}",
+                                fontSize = CdsType.bodySm, color = InkMid,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(CdsSpace.sm))
+                Text("内置作息，选择后不支持逐节修改。", fontSize = CdsType.bodySm, color = InkGray)
+            }
+        },
+        confirmButton = { CdsDialogButton(text = "关闭", variant = CdsButtonVariant.Primary, onClick = onDismiss) },
+    )
 }
 
 @Composable

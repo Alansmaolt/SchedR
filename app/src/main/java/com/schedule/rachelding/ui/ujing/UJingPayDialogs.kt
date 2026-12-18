@@ -332,7 +332,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
     GlassDialog(
         onDismissRequest = { model.dismissDryerModels() },
         title = "${unit?.name ?: "吹风机"} · 选择时长",
-        description = "点击档位将创建订单并进入支付",
+        description = "选档后先通过蓝牙同步机位，确认空闲再建单并进入支付",
         actions = {
             GlassDialogButton("取消", onClick = { model.dismissDryerModels() }, modifier = Modifier.fillMaxWidth())
         },
@@ -353,6 +353,8 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 s.dryerModels.forEach { m ->
+                    // 付款前要连机柜做一次 BLE 同步，需要 Context
+                    val clickCtx = androidx.compose.ui.platform.LocalContext.current
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -360,7 +362,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
                             .clip(RoundedCornerShape(CdsRadius.xl))
                             .background(CdsSurface.s1)
                             .border(0.5.dp, CdsBrand.border, RoundedCornerShape(CdsRadius.xl))
-                            .clickable(enabled = !s.dryerBusy) { model.startDryer(unit ?: return@clickable, m) }
+                            .clickable(enabled = !s.dryerBusy) { model.startDryer(clickCtx, unit ?: return@clickable, m) }
                             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(CdsSpace.md),

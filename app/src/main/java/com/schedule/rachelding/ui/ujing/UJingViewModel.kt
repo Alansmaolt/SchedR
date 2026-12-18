@@ -52,30 +52,19 @@ data class DryerUnit(
     val orderId: String,
     /** 服务端给的不可用原因，例如「设备正在运行中，请使用其他设备」 */
     val reason: String = "",
+    val orderRejected: Boolean = false,
 ) {
-    val idle: Boolean get() = status == 1
+    val idle: Boolean get() = status == 1 && !orderRejected
     val busy: Boolean get() = status == 3
 
-    /**
-     * 服务端报「使用中」但没有关联订单 —— 设备侧状态残留。
-     *
-     * 正常占用时 orderId 必定有值（谁在用）。实测右机长期 status=3 且 orderId=0，
-     * 机柜屏幕其实空闲，服务端却记着在用，下单会报 1213。
-     * 这是机柜单侧状态没复位，属于设备端问题。
-     *
-     * ★ 只在「确实能连到设备」（用户就在附近）时才值得提示。
-     *   不在现场时用户本来就没法启动，把这标红只会让人以为真有人在用。
-     */
-    val stuckBusy: Boolean
-        get() = status == 3 && (orderId.isBlank() || orderId == "0")
-
+    // /info 的订单快照可能过期，不能用它推断机位空闲。
     /**
      * 是否可以点它启动。
      *
      * 判据用 status==1（服务端说空闲）。status==-1 表示这次没查到状态
      * （常见于不在设备附近 / 网络抖动），此时不给点，但也不该标红吓人。
      */
-    val canStart: Boolean get() = status == 1
+    val canStart: Boolean get() = idle
 }
 
 /** 吹风机计费档位（priceYuan 单位【元】）。 */
@@ -84,6 +73,7 @@ data class DryerModel(
     val name: String,
     val minutes: Int,
     val priceYuan: Double,
+    val workModelId: Int = 1,
 )
 
 /**
@@ -559,7 +549,7 @@ class UJingViewModel(
      *   {deviceId:"3fbf9e3516f519c32d81271621d4aab6", createOrderEnabled:true, status:0, reason:""}
      */
     private fun dryerScan(raw: String) {
-        if (token.isBlank()) return
+        if (token.isBlank() || _state.value.dryerBusy) return
         viewModelScope.launch {
             _state.update { it.copy(dryerBusy = true, message = null) }
             runCatching {
@@ -590,7 +580,7 @@ class UJingViewModel(
                 }
                 // 用扫出来的真实 hubDeviceId 拉这台机柜的全部子设备
                 loadDryers(hub)
-            }.onFailure { fail(it) }
+            }.onFailure { error -> _state.update { it.copy(dryerBusy = false, message = error.message ?: "扫码失败") } }
         }
     }
 
@@ -740,12 +730,15 @@ class UJingViewModel(
         viewModelScope.launch {
             store.logout()
             token = ""
+            payingDryerId = null
             runningDryerOrders = emptyList()
             _state.update {
                 it.copy(
                     loggedIn = false, nick = "", college = "",
                     balanceFen = -1L, dryers = emptyList(),
                     dryerRunning = emptyList(), dryerLeftover = 0,
+                    dryerPayOrderInfo = "", dryerOrderId = "", dryerBusy = false, dryerPendingSubId = "",
+                    dryerModelsFor = "", dryerModels = emptyList(), dryerLaunchLog = "",
                     shower = ShowerInfo(), waterOrderId = "",
                     washerDeviceId = "", washerPrograms = emptyList(),
                 )
@@ -1314,7 +1307,12 @@ class UJingViewModel(
             _state.update { it.copy(dryerBusy = false, message = "先扫一下吹风机上的码绑定") }
             return
         }
-        _state.update { it.copy(dryerBusy = true, dryerHubId = hub) }
+        if (hubId == null && _state.value.dryerBusy) return
+        dryerStatusJob?.cancel()
+        _state.update {
+            if (it.dryerHubId == hub) it.copy(dryerBusy = true)
+            else it.copy(dryerBusy = true, dryerHubId = hub, dryers = emptyList(), dryerMac = "", dryerLaunchLog = "")
+        }
         persistBindings()
         viewModelScope.launch {
             runCatching {
@@ -1337,7 +1335,7 @@ class UJingViewModel(
                         val subId = o.optString("subDeviceId")
                         val idx = o.optInt("index", i + 1)
                         val live = runCatching { api.dryerStatus(token, subId) }.getOrNull()
-                        val st = live?.obj?.optInt("status", -1) ?: -1
+                        val st = live?.takeIf { it.ok }?.obj?.optInt("status", -1) ?: -1
                         val reason = live?.obj?.optString("reason").orEmpty()
                         DryerUnit(
                             subDeviceId = subId,
@@ -1357,80 +1355,82 @@ class UJingViewModel(
         }
     }
 
-    /**
-     * 只刷新吹风设备状态，不重新扫 hub、不重拉设备列表。
-     *
-     * ★ 为什么不直接调 loadDryers()：那个会重新调 scan + info 两个接口，
-     *   15 秒一轮太重；状态只需要逐台打 /status。
-     * ★ 加 in-flight 守卫：轮询和用户手动刷新可能撞在一起。
-     */
-    /**
-     * 本地探测机柜（不进服务端那套 startup 流程）。
-     *
-     * 用途：界面显示「状态待确认」时，光刷新服务端没用 —— 那只是把服务端的旧记录再读一遍。
-     * 这里直接蓝牙连机柜问一句，用机柜自己的回答来判断它到底活没活。
-     */
-    fun probeDryerLocal(ctx: android.content.Context, subDeviceId: String) {
-        // ★ 必须显式指定探哪一侧。
-        //   原实现 `firstOrNull { it.idle || it.stuckBusy }` —— 想查右机却优先
-        //   挑到空闲的左机，于是「右机占用」永远得不到验证：程序一直在问左机，
-        //   左机好好回答，服务端也就一直记着右机占用。
-        //   这里按 subDeviceId 精确锁定，锁不到就报错，绝不回退到另一侧。
-        val st = _state.value
-        if (st.dryerBusy || token.isBlank()) return
-        val unit = st.dryers.firstOrNull {
-            subDeviceId.isNotBlank() && it.subDeviceId == subDeviceId
-        }
-        if (unit == null) {
-            _state.update { it.copy(message = "找不到这台机位，请重新扫码") }
-            return
-        }
-        val mac = st.dryerMac
-        if (mac.isBlank()) {
-            // 不再回退到写死的测试机柜地址：换楼换柜会连到别人那台
-            _state.update { it.copy(message = "机柜蓝牙地址缺失，请重新扫码绑定") }
-            return
-        }
+    /** 只读探测和选档后复查共用同一流程。所有请求都绑定到用户选中的机位。 */
+    fun probeDryerLocal(ctx: android.content.Context, subDeviceId: String) =
+        syncDryer(ctx, subDeviceId, null)
 
+    private fun syncDryer(ctx: android.content.Context, subDeviceId: String, model: DryerModel?) {
+        val st = _state.value
+        val account = token
+        if (st.dryerBusy || account.isBlank()) return
+        val unit = st.dryers.singleOrNull { subDeviceId.isNotBlank() && it.subDeviceId == subDeviceId }
+        val mac = st.dryerMac
+        if (unit == null || unit.index !in 1..2 || mac.isBlank() || st.dryerHubId.isBlank()) {
+            _state.update { it.copy(message = "机位信息不完整，请重新扫码", dryerModelsFor = "") }
+            return
+        }
+        if (model != null && (st.dryerModelsFor != subDeviceId || model !in st.dryerModels || model.id <= 0)) {
+            _state.update { it.copy(message = "档位已变化，请重新选择", dryerModelsFor = "") }
+            return
+        }
         val appCtx = ctx.applicationContext
         val name = unit.name
+        val title = if (model == null) "$name · 蓝牙探测" else "$name · 建单前复查"
+        dryerStatusJob?.cancel()
         _state.update {
-            it.copy(dryerBusy = true, dryerLaunchLog = "", message = "正在探测${name}…")
+            it.copy(dryerBusy = true, dryerLaunchLog = "$title（机位 ${unit.index}）\n",
+                dryerModels = emptyList(), dryerModelsFor = "", message = "正在同步$name…")
         }
         viewModelScope.launch {
-            val launcher = DryerLauncher(appCtx, api, token)
-            launcher.onProgress = { line ->
-                _state.update {
-                    it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000))
+            fun current() = token == account && _state.value.dryerHubId == st.dryerHubId && _state.value.dryerMac == mac
+            fun log(line: String) {
+                if (current()) _state.update { it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000)) }
+            }
+            suspend fun readStatus(id: String): DryerUnit = withContext(Dispatchers.IO) {
+                val obj = runCatching { api.dryerStatus(account, id) }.getOrNull()?.takeIf { it.ok }?.obj
+                unit.copy(status = obj?.optInt("status", -1) ?: -1, reason = obj?.optString("reason").orEmpty(), orderRejected = false)
+            }
+            val before = readStatus(subDeviceId)
+            if (!current()) return@launch
+            val launcher = DryerLauncher(appCtx, api, account)
+            launcher.onProgress = ::log
+            val sync = try {
+                launcher.probe(mac, unit.index)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: SecurityException) {
+                DryerSync(false, "请先允许附近设备权限")
+            } catch (e: Exception) {
+                DryerSync(false, "探测异常（${e.javaClass.simpleName}）")
+            }
+            if (!current()) return@launch
+            log(sync.message)
+            val after = recheckDryer(unit, ::readStatus, log = ::log)
+            if (!current()) return@launch
+            val summary = "服务端：${dryerStatusLabel(before.status)} → ${dryerStatusLabel(after.status)}"
+            log(summary)
+            _state.update { state ->
+                state.copy(dryers = state.dryers.map { if (it.subDeviceId == subDeviceId) after else it })
+            }
+            if (after.busy) checkRunningDryerOrders()
+            if (model == null || !sync.readyForOrder(after)) {
+                val reason = when {
+                    after.busy -> "服务端仍报占用，请查看未完成订单。若无订单且持续占用，请联系门店核查"
+                    !after.canStart -> "尚未确认空闲，请稍后刷新"
+                    else -> sync.message
                 }
+                val result = if (model == null) "$name：$reason\n$summary" else "$name：$reason，未建单、未发起支付"
+                if (model != null) log("未建单、未发起支付")
+                _state.update { it.copy(dryerBusy = false, message = result) }
+                return@launch
             }
-            // 两次状态读取都要走 IO：ViewModel 的 launch 默认在主线程
-            val beforeSt = withContext(Dispatchers.IO) {
-                runCatching { api.dryerStatus(token, unit.subDeviceId) }
-                    .getOrNull()?.obj?.optInt("status", -99) ?: -99
-            }
-            val (ok, text) = runCatching { launcher.probe(mac, unit.index) }
-                .getOrElse { false to "探测异常：${it.message}" }
-            val afterSt = withContext(Dispatchers.IO) {
-                runCatching { api.dryerStatus(token, unit.subDeviceId) }
-                    .getOrNull()?.obj?.optInt("status", -99) ?: -99
-            }
-            val reset = if (beforeSt == 3 && afterSt in 0..2) "（已复位）" else ""
-            _state.update {
-                it.copy(
-                    message = "${if (ok) "✓" else "✗"} $name：$text\n" +
-                        "服务端状态 探测前=$beforeSt 探测后=$afterSt$reset",
-                    dryerBusy = false,
-                )
-            }
-            // 只刷状态，不重扫 hub —— 重扫会把刚拿到的探测结论盖掉
-            refreshDryerStatuses()
+            createDryerOrder(st, after, model, account, ::log)
         }
     }
 
     fun refreshDryerStatuses() {
         if (token.isBlank()) return
-        if (dryerStatusJob?.isActive == true) return
+        if (_state.value.dryerBusy || dryerStatusJob?.isActive == true) return
         dryerStatusJob = viewModelScope.launch {
             val st = _state.value
             if (!st.loggedIn || st.dryers.isEmpty()) return@launch
@@ -1446,7 +1446,10 @@ class UJingViewModel(
                     } else unit
                 }
             }
-            _state.update { it.copy(dryers = updated) }
+            _state.update {
+                if (!it.dryerBusy && it.dryerHubId == st.dryerHubId && it.dryers === st.dryers)
+                    it.copy(dryers = updated) else it
+            }
         }
     }
 
@@ -1537,10 +1540,10 @@ class UJingViewModel(
         }
     }
 
-    /** 读取某台吹风机的计费档位（快速 3min / 普通 5min / 超长 10min）。 */    fun loadDryerModels(unit: DryerUnit) {
-        if (token.isBlank()) return
+    fun loadDryerModels(unit: DryerUnit) {
+        if (token.isBlank() || _state.value.dryerBusy) return
         viewModelScope.launch {
-            _state.update { it.copy(dryerModelsBusy = true, dryerModelsFor = unit.subDeviceId) }
+            _state.update { it.copy(dryerModelsBusy = true, dryerModelsFor = unit.subDeviceId, dryerModels = emptyList(), dryerLaunchLog = "") }
             runCatching {
                 withContext(Dispatchers.IO) {
                     val r = api.dryerModels(token, unit.subDeviceId)
@@ -1551,6 +1554,7 @@ class UJingViewModel(
                         val o = arr.optJSONObject(i) ?: return@mapNotNull null
                         DryerModel(
                             id = o.optInt("id", 0),
+                            workModelId = r.obj?.optInt("workModelId", 1)?.takeIf { it > 0 } ?: 1,
                             name = o.optString("workModel"),
                             minutes = o.optInt("time", 0),
                             // 单位【元】，保留两位
@@ -1559,15 +1563,15 @@ class UJingViewModel(
                     }
                 }
             }.onSuccess { list ->
-                _state.update { it.copy(dryerModelsBusy = false, dryerModels = list) }
+                _state.update { if (it.dryerModelsFor != unit.subDeviceId) it else it.copy(dryerModelsBusy = false, dryerModels = list) }
             }.onFailure {
-                _state.update { it.copy(dryerModelsBusy = false, dryerModels = emptyList(), message = it.message) }
+                _state.update { s -> if (s.dryerModelsFor != unit.subDeviceId) s else s.copy(dryerModelsBusy = false, dryerModelsFor = "", dryerModels = emptyList(), message = it.message) }
             }
         }
     }
 
     fun dismissDryerModels() =
-        _state.update { it.copy(dryerModels = emptyList(), dryerModelsFor = "") }
+        _state.update { it.copy(dryerModels = emptyList(), dryerModelsFor = "", dryerModelsBusy = false) }
 
     // ── BLE 现场诊断 ──────────────────────────────────────────────────────
 
@@ -1655,6 +1659,7 @@ class UJingViewModel(
                 append("✅ 握手完成")
 
                 // ④ 取帧（逐台试，先把两台都问一遍看服务端给不给）
+                var queryFrame = 1
                 for (idx in listOf(1, 2)) {
                     append("④ 取 deviceIndex=$idx 的状态帧…")
                     val r = withContext(Dispatchers.IO) {
@@ -1664,16 +1669,17 @@ class UJingViewModel(
                         append("  ❌ 接口失败 code=${r.code} ${r.message}")
                         continue
                     }
-                    val frames = parseFrames(r.obj)
+                    val query = decodeDryerQuery(r.data) { queryFrame++ }
+                    val frames = query.frames
                     if (frames.isEmpty()) {
-                        append("  ⚠️ 服务端返回空帧（data=${r.obj}）")
+                        append("  ⚠️ ${query.problem}")
                         continue
                     }
-                    append("  ✅ 拿到 ${frames.size} 帧：${frames.joinToString(",").take(120)}")
+                    append("  ✅ 拿到 ${frames.size} 帧")
 
                     // ⑤ 写入并等 ACK
                     val sent = client.sendFrames(frames, 8000)
-                    append(if (sent) "  ✅ 设备已响应" else "  ⚠️ 等 ACK 超时")
+                    append(if (sent) "  ✅ 设备已响应" else "  ⚠️ 写入失败或未收到数据")
 
                     // ★ 这里原来把 frames（我们自己发给设备的查询指令）当成
                     //   「设备回包」上报给服务端 —— 等于伪造了一次设备应答。
@@ -1686,23 +1692,6 @@ class UJingViewModel(
             } finally {
                 runCatching { client.close() }
             }
-        }
-    }
-
-    /** 从接口返回里抽帧数组，兼容 data / data.data / 直接数组三种形态。 */
-    private fun parseFrames(o: org.json.JSONObject?): List<String> {
-        if (o == null) return emptyList()
-        val arr = o.optJSONArray("data")
-            ?: o.optJSONObject("data")?.optJSONArray("data")
-            ?: return emptyList()
-        return (0 until arr.length()).mapNotNull { i ->
-            when (val v = arr.opt(i)) {
-                is String -> v
-                is org.json.JSONObject -> v.optString("packagePayload").ifBlank {
-                    v.optString("frame").ifBlank { v.optString("value") }
-                }
-                else -> null
-            }?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -1749,165 +1738,108 @@ class UJingViewModel(
         }
     }
 
-    /**
-     * 启动吹风机。
-     *
-     * 官方流程：placeOrder 选档 → controlBox/orders/create 建单 →
-     * cashierNew 收银付款 → 付款成功后设备端自动通电。
-     * 这里先按档位建单，再交给充值/收银流程。
-     */
-    /**
-     * 启动吹风机 —— 完整流程。
-     *
-     * ① 选档（tag=0 时先拉档位让用户选）
-     * ② 建单 controlBox/orders/create → 拿 orderId
-     * ③ 取支付参数 payment/arguments?channel=alipay → 拿 orderInfo
-     * ④ 拉起支付宝（由 UI 层 LaunchedEffect 监听 dryerPayOrderInfo 触发）
-     * ⑤ 付款成功后由 [onDryerPaid] 取 BLE 启动帧并写入设备
-     *
-     * ★ 之前只做到 ② 就停了，注释写「等待支付」但根本没发起支付，
-     *   所以点了只弹一句提示、没有支付弹窗 —— 这是主人反馈的 bug。
-     */
-    fun startDryer(unit: DryerUnit, model: DryerModel? = null) {
-        if (token.isBlank()) return
-        // stuckBusy（服务端记占用但无订单）允许尝试下单：
-        // 机柜侧状态未复位时它其实空闲，真占用会由服务端报 1213 拦下。
-        if (!unit.idle && !unit.stuckBusy) {
-            // ★ 原来直接弹「正在使用中」就 return。但 status 来自 /status、
-            //   orderId 来自 /info，两个快照不一致时会「自己的单挡住自己」。
-            //   这里至少把两种可能说清楚，并把人引导到「未完成订单」去取消，
-            //   而不是让他站在机器旁死等一个永远不会变的状态。
-            //   （本轮不做「续用已有订单重放 BLE 指令」：重放有可能重复扣费 /
-            //     重复启动，风险比收益大。）
-            val mine = unit.orderId.isNotBlank() &&
-                unit.orderId != "0" &&
-                unit.orderId == _state.value.dryerOrderId
-            _state.update {
-                it.copy(
-                    message = if (mine) {
-                        "${unit.name} 有未完成的订单，可在上方「未完成订单」里取消后再启动"
-                    } else {
-                        "${unit.name} 正在使用中（可能由他人占用）"
-                    },
-                )
-            }
-            return
-        }
-        val tag = model?.id ?: 0
-        if (tag == 0) {
-            // 还没选档：先拉档位，让用户选
-            loadDryerModels(unit)
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(dryerBusy = true, message = "正在创建订单…") }
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val create = api.dryerCreateOrder(
-                        token = token,
-                        subDeviceId = unit.subDeviceId,
-                        // ★ 必须带 hubDeviceId：官方 placeOrder.js 的请求体是
-                        //   {hubDeviceId, subDeviceId, hubDeviceModelId, hubPriceTagId}，
-                        //   少这一个字段服务端就回「请求参数验证失败」。
-                        hubDeviceId = _state.value.dryerHubId,
-                        priceTagId = tag,
-                    )
-                    if (!create.ok) throw IllegalStateException(
-                        create.message.ifBlank { "建单失败（${create.code}）" }
-                    )
-                    val oid = create.obj?.optString("orderId").orEmpty()
-                    if (oid.isBlank()) throw IllegalStateException("未拿到订单号")
+    /** 选档后先同步并复查同一机位，再决定能否建单。 */
+    fun startDryer(ctx: android.content.Context, unit: DryerUnit, model: DryerModel) =
+        syncDryer(ctx, unit.subDeviceId, model)
 
-                    // 建单成功后立刻取支付参数
-                    val args = api.dryerPayArgs(token, oid)
-                    if (!args.ok) {
-                        // 常见是 100001 订单不存在（订单已超时作废）
-                        throw IllegalStateException(
-                            args.message.ifBlank { "获取支付参数失败（${args.code}）" }
-                        )
-                    }
-                    // ★ 返回结构是 data.payInfo.orderInfo，少取一层 payInfo 会拿到空串
-                    // 实测：{"code":0,"data":{"payInfo":{"orderInfo":"alipay_sdk=..."}}}
-                    val payInfo = args.obj?.optJSONObject("payInfo") ?: args.obj
-                    val orderInfo = payInfo?.optString("orderInfo").orEmpty()
-                    if (orderInfo.isBlank()) {
-                        throw IllegalStateException(
-                            "支付参数为空（data=${args.obj?.toString()?.take(120)}）"
-                        )
-                    }
-                    oid to orderInfo
-                }
-            }.onSuccess { (oid, orderInfo) ->
-                _state.update {
-                    it.copy(
-                        dryerBusy = false,
-                        dryerOrderId = oid,
-                        dryerModels = emptyList(),
-                        dryerModelsFor = "",
-                        // 记下要启动哪台，付款后据此算 deviceIndex
-                        dryerPendingSubId = unit.subDeviceId,
-                        // UI 层监听这个字段，非空就拉起支付宝
-                        dryerPayOrderInfo = orderInfo,
-                        message = "${unit.name}已建单（${model?.name ?: "默认档"} ${
-                            "%.2f".format(model?.priceYuan ?: 0.0)
-                        } 元），正在唤起支付宝…",
-                    )
-                }
-            }.onFailure { e ->
-                _state.update {
-                    it.copy(dryerBusy = false, message = e.message ?: "启动失败")
-                }
-                loadDryers()
+    /** 复查通过后只建单一次。建单和支付参数失败必须分开提示，避免重复下单。 */
+    private suspend fun createDryerOrder(
+        st: UJingUiState, unit: DryerUnit, model: DryerModel, account: String, log: (String) -> Unit,
+    ) {
+        val name = unit.name
+        var stage = "建单"
+        var created = false
+        fun current() = token == account && _state.value.dryerHubId == st.dryerHubId && _state.value.dryerMac == st.dryerMac
+        fun stop(reason: String) {
+            if (!current()) return
+            log(reason)
+            _state.update { it.copy(dryerBusy = false, message = "$name：$reason") }
+            checkRunningDryerOrders()
+        }
+        _state.update { it.copy(message = "$name 正在创建订单…") }
+        try {
+            val create = withContext(Dispatchers.IO) {
+                api.dryerCreateOrder(account, unit.subDeviceId, st.dryerHubId, model.id, model.workModelId)
             }
+            if (!current()) return
+            log("$name 建单 code=${create.code}")
+            if (!create.ok) {
+                if (dryerOrderBusy(create.code, create.message)) {
+                    _state.update { s ->
+                        s.copy(dryers = s.dryers.map {
+                            if (it.subDeviceId == unit.subDeviceId) it.copy(orderRejected = true) else it
+                        })
+                    }
+                    stop("状态接口显示空闲，但建单接口报占用（${create.code}），未发起支付。请重新探测或查看未完成订单")
+                } else stop("建单被拒（${create.code}），未发起支付")
+                return
+            }
+            created = true
+            val oid = create.obj?.optString("orderId").orEmpty()
+            if (oid.isBlank() || oid == "null" || oid == "0") return stop("未取得订单号，请先查看未完成订单")
+            stage = "获取支付参数"
+            val args = withContext(Dispatchers.IO) { api.dryerPayArgs(account, oid) }
+            if (!current()) return
+            log("$name 支付参数 code=${args.code}")
+            val payInfo = args.obj?.optJSONObject("payInfo") ?: args.obj
+            val orderInfo = payInfo?.optString("orderInfo").orEmpty()
+            if (!args.ok || orderInfo.isBlank() || orderInfo == "null") {
+                return stop("已建单，支付参数不可用（${args.code}），请先查看未完成订单")
+            }
+            _state.update {
+                it.copy(dryerOrderId = oid, dryerPendingSubId = unit.subDeviceId,
+                    dryerPayOrderInfo = orderInfo, message = "$name 已建单，正在唤起支付宝…")
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val result = if (created) "已建单" else "建单结果未知"
+            stop("$stage 异常（${e.javaClass.simpleName}），$result，请先查看未完成订单")
         }
     }
 
-    /**
-     * 支付宝返回后的回调。
-     *
-     * 付款成功后立刻走完整启动链路：
-     *   连 BLE → 握手 → 取 startWash 指令 → 写入设备
-     *
-     * @param context 启动 BLE 需要 Context，由 UI 层传入
-     */
-    fun onDryerPaid(ok: Boolean, msg: String, context: android.content.Context) {
-        val oid = _state.value.dryerOrderId
-        if (!ok) {
-            _state.update { it.copy(dryerPayOrderInfo = "", message = msg) }
-            return
-        }
-        _state.update {
-            it.copy(dryerPayOrderInfo = "", message = "支付成功，正在连接设备…")
-        }
-        if (oid.isBlank()) return
+    private var payingDryerId: String? = null
 
-        val appCtx = context.applicationContext
+    fun beginDryerPayment(oid: String): Boolean {
+        if (oid.isBlank() || oid != _state.value.dryerOrderId || payingDryerId != null) return false
+        payingDryerId = oid
+        return true
+    }
+
+    /** 支付回调必须匹配原始订单和机位，不允许回退到列表第一台。 */
+    fun onDryerPaid(oid: String, ok: Boolean, msg: String, context: android.content.Context) {
         val st = _state.value
-        // 不再回退到写死的测试机柜 MAC：换楼换柜时会去连别人那台
+        if (oid != payingDryerId || oid != st.dryerOrderId || st.dryerPayOrderInfo.isBlank()) return
+        payingDryerId = null
+        val unit = st.dryers.paymentTarget(st.dryerPendingSubId)
         val mac = st.dryerMac
-        if (mac.isBlank()) {
-            _state.update {
-                it.copy(message = "机柜蓝牙地址缺失，请重新扫码后再启动（已付款订单可在「未完成订单」里查看）")
-            }
+        if (!ok || unit == null || mac.isBlank()) {
+            _state.update { it.copy(dryerPayOrderInfo = "", dryerBusy = false, dryerPendingSubId = "",
+                message = if (!ok) msg else "已付款，但机位信息有变，请查看未完成订单") }
+            checkRunningDryerOrders()
             return
         }
-        val unit = st.dryers.firstOrNull { it.subDeviceId == st.dryerPendingSubId }
-            ?: st.dryers.firstOrNull()
-        val idx = unit?.index ?: 1
-
+        _state.update { it.copy(dryerPayOrderInfo = "", message = "支付成功，正在连接${unit.name}…") }
+        val appCtx = context.applicationContext
         viewModelScope.launch {
             val launcher = DryerLauncher(appCtx, api, token)
             launcher.onProgress = { line ->
-                _state.update { it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(2000)) }
+                _state.update { it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000)) }
             }
-            val (success, text) = launcher.launch(mac, idx, oid)
-            _state.update {
-                it.copy(
-                    message = if (success) "✅ $text" else "❌ $text",
-                    dryerBusy = false,
-                )
+            val (success, text) = try {
+                launcher.launch(mac, unit.index, oid)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false to "已支付，启动异常，请查看未完成订单"
+            } finally {
+                launcher.cancel()
             }
+            if (_state.value.dryerOrderId != oid) return@launch
+            _state.update { it.copy(message = if (success) "✅ $text" else "❌ $text",
+                dryerBusy = false, dryerPendingSubId = "") }
             loadDryers()
+            checkRunningDryerOrders()
         }
     }
 

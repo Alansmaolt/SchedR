@@ -25,6 +25,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ internal fun XuexitongLogin(
     submitLabel: String = "登录学习通",
 ) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var showWebLogin by rememberSaveable { mutableStateOf(false) }
     LifeCard {
         if (showHeading) {
             Text("连接学习通", fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
@@ -115,12 +117,32 @@ internal fun XuexitongLogin(
                 Text(submitLabel, fontWeight = FontWeight.SemiBold)
             }
         }
+        Spacer(Modifier.height(CdsSpace.sm))
+        OutlinedButton(
+            onClick = { showWebLogin = true },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(CdsRadius.xl),
+        ) {
+            Text(
+                "改用网页登录（支持扫码 / 短信验证码）",
+                color = NoticeBlue,
+                fontSize = CdsType.bodySm,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         Spacer(Modifier.height(CdsSpace.md))
         Text(
-            "仅读取通知，不执行签到或提交作业。账号密码经系统密钥加密后保存在本机。",
+            "仅读取通知，不执行签到或提交作业。账号密码经系统密钥加密后保存在本机；网页登录只保存 Cookie、不存密码。",
             color = InkGray,
             fontSize = CdsType.caption,
             lineHeight = 17.sp,
+        )
+    }
+    if (showWebLogin) {
+        XuexitongWebLoginDialog(
+            onDismiss = { showWebLogin = false },
+            onConfirmCookies = { cookies -> model.completeWebLogin(cookies) },
         )
     }
 }
@@ -149,8 +171,8 @@ internal fun XuexitongNotificationPermissionEffect(model: XuexitongViewModel) {
 internal fun XuexitongAccountPage(state: XuexitongUiState, model: XuexitongViewModel) {
     if (state.loggedIn && !state.sessionExpired) {
         SettingsSection {
-            SettingsValue("账号", maskAccount(state.phone))
-            SettingsValue("账户状态", "已登录")
+            SettingsValue("账号", maskAccount(state.phone).ifBlank { if (state.webLogin) "网页登录" else "" })
+            SettingsValue("账户状态", if (state.webLogin) "已登录（网页登录）" else "已登录")
             SettingsValue("最近抓取", NoticeFormat.fetchAge(state.lastFetchAt))
             SettingsItem(
                 "立即刷新",

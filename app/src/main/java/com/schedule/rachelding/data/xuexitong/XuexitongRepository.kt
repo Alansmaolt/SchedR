@@ -47,7 +47,12 @@ class XuexitongRepository(context: Context) {
 
     fun phone(): String = store.phone()
 
-    fun hasSession(): Boolean = store.phone().isNotBlank() && store.cookies().isNotBlank()
+    /** 网页/扫码登录（无手机号、无密码，只有 WebView 采回的 Cookie）。 */
+    fun isWebLogin(): Boolean = store.isWebLogin()
+
+    fun hasSession(): Boolean =
+        (store.phone().isNotBlank() && store.cookies().isNotBlank()) ||
+            (store.isWebLogin() && cookieJar.hasAnyCookies())
 
     /**
      * 已保存的学习通 Cookie（JSON 数组）。
@@ -140,6 +145,34 @@ class XuexitongRepository(context: Context) {
         }
     }
 
+    /**
+     * 网页/扫码登录验收：把 WebView 分域采回的 Cookie 装进临时罐，
+     * 真发一次通知请求确认登录态生效后再落盘（密码登录不写、手机号留空）。
+     *
+     * 登录页（passport2）自身下发的 Cookie 不代表已登录：未登录时通知接口会
+     * 被重定向到 passport 或返回 HTML，XuexitongApi.fetchNotices 会抛 SessionExpired。
+     */
+    suspend fun loginWithWebCookies(perHostRaw: Map<String, String>): Result<Unit> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            runCatching {
+                val tempJar = XuexitongCookieJar()
+                tempJar.importWebCookies(perHostRaw)
+                if (!tempJar.hasAnyCookies()) {
+                    throw IOException("未获取到学习通 Cookie，请先在页面中完成登录")
+                }
+                val tempApi = XuexitongApi(cookieJar = tempJar)
+                try {
+                    tempApi.fetchNotices(maxPages = 1)
+                } catch (_: XuexitongSessionExpired) {
+                    throw IOException("还没登录成功：请先完成扫码或短信登录，看到学习通首页后再点同步")
+                }
+                cookieJar.load(tempJar.dump())
+                store.saveWebLogin(cookieJar.dump())
+                store.setSessionExpired(false)
+            }
+        }
+    }
+
     suspend fun refresh(): XuexitongRefresh = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (!hasSession()) return@withLock XuexitongRefresh.NotConfigured
@@ -173,8 +206,10 @@ class XuexitongRepository(context: Context) {
         return try {
             api.fetchNotices(maxPages = pages)
         } catch (first: XuexitongSessionExpired) {
+            // 网页登录没有存密码，掉线只能重新网页登录，不能拿空密码去试。
             val phone = store.phone()
-            val password = store.password() ?: throw first
+            val password = store.password()
+            if (phone.isBlank() || password.isNullOrBlank()) throw first
             val result = api.login(phone, password)
             if (!result.ok) throw XuexitongSessionExpired("学习通登录已失效，请重新登录")
             store.saveCookies(cookieJar.dump())

@@ -137,14 +137,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 桌面图标样式 */
-    private val _iconStyle = MutableStateFlow(container.iconStyle.currentEnabled())
+    private val _iconStyle = MutableStateFlow(container.iconStyle.load())
     val iconStyle: StateFlow<com.schedule.rachelding.data.local.AppIconStyle> = _iconStyle.asStateFlow()
 
-    /** 切换桌面图标。返回 false 表示系统拒绝（极少数 ROM 会拦） */
+    /**
+     * 选桌面图标：只记住选择并刷新界面，不立即改 alias。
+     *
+     * 改 alias 会让系统把从旧入口启动的任务收掉（用户看到的就是「一点就退回桌面」），
+     * 所以真正的切换留到 MainActivity.onStop（人已经要离开 App 时）再落，
+     * 回到桌面正好看到新图标。
+     */
     fun setIconStyle(style: com.schedule.rachelding.data.local.AppIconStyle): Boolean {
-        val ok = container.iconStyle.switchTo(style)
-        if (ok) _iconStyle.value = style
-        return ok
+        container.iconStyle.select(style)
+        _iconStyle.value = style
+        return true
     }
 
     /**
@@ -1013,23 +1019,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 想完全手动控制，在「上课时间」里关掉「跟随教务」开关。
      */
     private suspend fun alignPeriodsWith(schedule: CachedSchedule?) {
-        if (!container.settings.first().periodsFollowSync) return
-        val maxSection = schedule?.courses?.maxOfOrNull { it.endPeriod } ?: return
-        val current = container.settings.first().periodTimes()
-        if (current.isEmpty() || current.size >= maxSection) return
-        val list = current.toMutableList()
-        var last = list.last()
-        while (list.size < maxSection) {
-            val startMin = last.endHour * 60 + last.endMinute + 5
-            val endMin = startMin + 40
-            last = PeriodTime(
-                period = list.size + 1,
-                startHour = (startMin / 60) % 24, startMinute = startMin % 60,
-                endHour = (endMin / 60) % 24, endMinute = endMin % 60,
-            )
-            list += last
-        }
-        container.settings.setPeriodTimes(list)
+        // 作息已改为「天津工业大学 / 梧州职业学院」两套内置方案、不支持逐节修改，
+        // 所以不再按教务课表里出现过的最大节次自动补节（补出来的时间对不上内置表）。
     }
 
     fun setPeriodsFollowSync(follow: Boolean) {
@@ -1047,6 +1038,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             container.settings.setPeriodTimes(list)
             reloadSettings()
+        }
+    }
+
+    /** 切换内置作息方案（两套之一，整表替换，不可逐节改）。 */
+    fun setPeriodPreset(preset: com.schedule.rachelding.data.model.PeriodPreset) {
+        viewModelScope.launch {
+            container.settings.setPeriodPreset(preset.name, preset.times())
+            reloadSettings()
+            jumpToday()
         }
     }
 
@@ -1388,11 +1388,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 原来只刷了设置，隐藏掉的课照样会排上课提醒。
             withContext(Dispatchers.IO) {
                 runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-                runCatching {
-                    com.schedule.rachelding.notify.ClassNoticeService.start(
-                        getApplication<android.app.Application>()
-                    )
-                }
+                // 上课提醒已是「AlarmManager 精确排程 + 实况通知」，重排走调度器
+                runCatching { com.schedule.rachelding.notify.ClassLiveScheduler.requestSync(getApplication()) }
             }
         }
     }
@@ -1464,12 +1461,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
         }
 
-        // ② 常驻通知：重启前台服务让它按新课表重新计算文案。
-        //    服务内部已改用 EffectiveCourses，重启即生效。
+        // ② 上课提醒：按新课表重排（停掉的课不再提醒；调课后的新时间马上算进去）。
         withContext(Dispatchers.IO) {
             runCatching {
                 val app = getApplication<android.app.Application>()
-                com.schedule.rachelding.notify.ClassNoticeService.start(app)
+                com.schedule.rachelding.notify.ClassLiveScheduler.requestSync(app)
             }
         }
 
@@ -1554,6 +1550,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 自动检查只在后台默默失败（断网、被墙、GitHub 抽风时弹错误框只会吓人）。
      */
     fun checkUpdate(manual: Boolean = false) {
+        //
+        // 它读到的只能是公开仓库的 update.json / Release，一旦提示“升级”，
+        // 引导去用公开版，私人功能全丢。所以直接不发这次网络请求，也不弹窗。
+        // 公开版的 UPDATE_MANIFEST_ENABLED = true，行为与引入变体前完全一致。
+        if (!com.schedule.rachelding.BuildConfig.UPDATE_MANIFEST_ENABLED) {
+            if (manual) {
+                _state.update {
+                    it.copy(
+                        updateChecking = false,
+                        updateAvailable = null,
+                        updateHint = "当前版本不检查更新",
+                        updateHintError = false,
+                    )
+                }
+            }
+            return
+        }
         if (_state.value.updateChecking) return
         val primary = _state.value.settings.updateManifestUrl.trim()
         _state.update { it.copy(updateChecking = true, updateHint = null, updateHintError = false) }
@@ -1641,7 +1654,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }.getOrNull() ?: return@launch
             _state.update { it.copy(notice = n) }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    com.schedule.rachelding.data.notice.NoticeCenter
+                        .reportRead(getApplication(), n.id)
+                }
+            }
         }
+    }
+
+    /** 控制台发布成功后本地立刻弹一次：不走网络、不等节流、不用冷启动。 */
+    fun showNoticeNow(n: com.schedule.rachelding.data.notice.RemoteNotice) {
+        _state.update { it.copy(notice = n) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    com.schedule.rachelding.data.notice.NoticeCenter
+                        .reportRead(getApplication(), n.id)
+                }
+            }
+        }
+    }
+
+    /** 绕过 30 分钟节流强制拉一次（控制台「强制检查」用）。 */
+    fun forceCheckNotice() {
+        lastNoticeCheckAt = 0L
+        autoCheckNotice()
     }
 
     /** 关掉公告并记住已读：同一条 id 之后不再弹（服务端换 id 才会再弹）。 */
