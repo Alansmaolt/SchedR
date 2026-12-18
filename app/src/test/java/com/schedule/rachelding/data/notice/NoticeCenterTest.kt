@@ -5,7 +5,7 @@ import org.junit.Test
 
 class NoticeCenterTest {
     private fun parse(fields: String) = NoticeCenter.parse(
-        """{"id":"notice-1","title":"公告",$fields}""", "public", 238
+        """{"id":"notice-1","title":"公告",$fields}""", 238
     )
 
     @Test fun onlyShowPublicOrAllAudiences() {

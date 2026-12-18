@@ -82,13 +82,13 @@ internal fun QuickAppsSection(
 ) {
     val ctx = LocalContext.current
     val store = remember(ctx) { QuickAppsStore(ctx) }
-    var ids by remember(store) { mutableStateOf(visibleQuickIds(store.load().ids)) }
+    var ids by remember(store) { mutableStateOf(store.load().ids) }
     var editing by remember { mutableStateOf(false) }
 
     // 好友页加了「小文静」之后回到首页，这组格子还在组合里活着，
     // remember 不会重跑，所以靠 epoch 主动重读一次。
     LaunchedEffect(epoch) {
-        if (!editing) ids = visibleQuickIds(store.load().ids)
+        if (!editing) ids = store.load().ids
     }
 
     // 好友快捷入口的显示名：friend:<id> → 昵称。
@@ -360,8 +360,6 @@ private fun QuickAppCell(
     }
 }
 
-private fun visibleQuickIds(ids: List<String>): List<String> = ids
-
 internal fun iconOf(id: String): ImageVector = when (id) {
     QuickAppId.TIMETABLE -> CdsIcons.CalendarMonth
     QuickAppId.GRADES -> CdsIcons.EmojiEvents
@@ -378,7 +376,6 @@ internal fun iconOf(id: String): ImageVector = when (id) {
     // 快递：包裹图标
     QuickAppId.EXPRESS -> CdsIcons.Inventory2
     QuickAppId.FREE_CLASSROOM -> CdsIcons.EventSeat
-    QuickAppId.MEAL_LOCKER -> CdsIcons.TakeoutDining
     // 好友快捷入口：用人物图标，跟固定入口区分开
     else -> if (QuickAppId.isFriendEntry(id)) CdsIcons.People
     else CdsIcons.CalendarMonth

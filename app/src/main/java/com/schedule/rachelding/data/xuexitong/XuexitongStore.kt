@@ -23,7 +23,6 @@ class XuexitongStore(context: Context) {
             .putString(KEY_PHONE, phone)
             .putString(KEY_PASSWORD, runCatching { Crypto.encrypt(password) }.getOrDefault(""))
             .putString(KEY_COOKIES, runCatching { Crypto.encrypt(cookiesJson) }.getOrDefault(""))
-            .putBoolean(KEY_WEB_LOGIN, false)
             .putBoolean(KEY_SESSION_EXPIRED, false)
         if (changed) {
             editor.remove(KEY_NOTICES)
@@ -39,34 +38,6 @@ class XuexitongStore(context: Context) {
     fun cookies(): String = prefs.getString(KEY_COOKIES, null)
         ?.let { runCatching { Crypto.decrypt(it) }.getOrNull() }
         .orEmpty()
-
-    /** 是否网页/扫码登录（无手机号和密码，只靠 WebView 采回的 Cookie）。 */
-    fun isWebLogin(): Boolean = prefs.getBoolean(KEY_WEB_LOGIN, false)
-
-    /**
-     * 网页/扫码登录：只保存从 WebView 采回的 Cookie，不需要手机号和密码。
-     *
-     * 换过一次来源（原本是密码登录，或第一次网页登录）就清掉旧账号的通知缓存，
-     * 避免切号后把上一个账号的已读/归档状态带过来。
-     */
-    fun saveWebLogin(cookiesJson: String) {
-        val switching = phone().isNotBlank() || !isWebLogin()
-        val editor = prefs.edit()
-            .putString(KEY_COOKIES, runCatching { Crypto.encrypt(cookiesJson) }.getOrDefault(""))
-            .putBoolean(KEY_WEB_LOGIN, true)
-            .putBoolean(KEY_SESSION_EXPIRED, false)
-            .remove(KEY_PHONE)
-            .remove(KEY_PASSWORD)
-        if (switching) {
-            editor.remove(KEY_NOTICES)
-                .remove(KEY_LOCAL_READ)
-                .remove(KEY_ARCHIVED)
-                .remove(KEY_DONE_TASKS)
-                .remove(KEY_BASELINE_DONE)
-                .remove(KEY_LAST_FETCH)
-        }
-        check(editor.commit()) { "学习通登录态保存失败，请重试" }
-    }
 
     fun saveCookies(cookiesJson: String) {
         prefs.edit()
@@ -159,6 +130,5 @@ class XuexitongStore(context: Context) {
         const val KEY_LAST_FETCH = "last_fetch_at"
         const val KEY_NOTIFY_ENABLED = "notify_enabled"
         const val KEY_SESSION_EXPIRED = "session_expired"
-        const val KEY_WEB_LOGIN = "web_login"
     }
 }

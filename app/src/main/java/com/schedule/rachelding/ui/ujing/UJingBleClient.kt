@@ -9,8 +9,6 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.bluetooth.BluetoothStatusCodes
-import android.bluetooth.BluetoothGattService
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -22,7 +20,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -39,13 +36,13 @@ import java.util.concurrent.ConcurrentLinkedQueue
  *   [8:]  payload   负载
  *
  * ACK 包（5 字节）：
- *   hex(frameNum) + hex(total) + hex(xorOfSeq) + hex(sumLen) + ("00"收齐 / "01"未收齐)
+ *   hex(frameNum) + hex(total) + hex(xorOfSeq) + hex(sumLen) + ("00"未收齐 / "01"收齐)
  *
  * 异或算法 bitOperation(e, t)：t ^= (1 << e)，e 取 1..7
  *
  * ── 握手 ────────────────────────────────────────────────────────────────
  *   写 APP_DEVICE_DATA: "00010100FFFFFFFF"
- *   → 收 DEVICE_APP_DATA 组包 → 写 ACK("...00")
+ *   → 收 DEVICE_APP_DATA 组包 → 写 ACK("...01")
  *   → 状态 Init→RandomListening→RandomOver→DataListening
  *
  * ── 业务流程 ────────────────────────────────────────────────────────────
@@ -143,10 +140,14 @@ class UJingBleClient(private val ctx: Context) {
             val frameNum = raw[0].toInt() and 0xFF
             val total = raw[1].toInt() and 0xFF
             val seq = raw[2].toInt() and 0xFF
-            // 官方 H5 直接取包头第 4 字节作为 packageLength（握手包就是 0），
-            // 上报 dataReport 的 packagePayloadLen 与 ACK 的 sumLen 都用这个值。
-            // 以前把 0 改成 payload 实际长度，和官方不符（抓包实测官方握手包上报 len=0）。
-            val len = raw[3].toInt() and 0xFF
+            var len = raw[3].toInt() and 0xFF
+            // 实测机柜回的 DATA（如 0001010018ADEADF531F770A）第 4 字节是 0，
+            // 长度在下一个字节上（0x18）；这里兜底，否则上报给服务端是 0 字节，
+            // 服务端就认为「设备没应答」，commandInfoByType 一直回 data:null。
+            if (len == 0 && raw.size > 5) {
+                len = (raw[4].toInt() and 0xFF).takeIf { it in 1..(raw.size - 4) }
+                    ?: (raw.size - 4)
+            }
             val payload = raw.copyOfRange(4, raw.size)
             return Pkg(frameNum, total, seq, len, payload)
         }
@@ -186,16 +187,13 @@ class UJingBleClient(private val ctx: Context) {
     private var adapter: BluetoothAdapter? =
         (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
 
-    @Volatile private var gatt: BluetoothGatt? = null
+    private var gatt: BluetoothGatt? = null
 
     /** 收到的分包缓冲（按 seq 排序后判断是否收齐）。 */
     private val packets = ConcurrentLinkedQueue<Pkg>()
 
     /** 等 ACK 用：每次组包结束后完成一次。 */
-    @Volatile private var ackWaiter: CompletableDeferred<List<Pkg>>? = null
-
-    /** 等设备 ACK 用：DEVICE_APP_ACK 特征值收到通知时完成（官方状态机就是这么推进的）。 */
-    @Volatile private var deviceAckWaiter: CompletableDeferred<Unit>? = null
+    private var ackWaiter: CompletableDeferred<List<Pkg>>? = null
 
     fun isReady(): Pair<Boolean, String> {
         val a = adapter ?: return false to "设备不支持蓝牙"
@@ -251,34 +249,84 @@ class UJingBleClient(private val ctx: Context) {
         val target = runCatching { a.getRemoteDevice(prettyMac) }.getOrElse {
             fail("MAC 格式无效：$mac → $prettyMac"); return false
         }
-        val discovered = CompletableDeferred<BluetoothGattService?>()
-        val subscriptions = DryerSubscriptions()
+        val ready = CompletableDeferred<Boolean>()
+        val writable = CompletableDeferred<BluetoothGattCharacteristic>()
+        // ★ 两个 notify 描述符都写完才置位 —— 不等就发握手，设备说什么都收不到
+        val notifyReady = CompletableDeferred<Boolean>()
+        var notifyCount = 0
+        var notifyNeed = 0
+
         onState?.invoke(State.CONNECTING, "正在连接 $prettyMac")
 
         val cb = object : BluetoothGattCallback() {
             @SuppressLint("MissingPermission")
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-                if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    onRawLog?.invoke("连接断开 status=$status")
-                    subscriptions.disconnect()
-                    discovered.complete(null)
-                } else if (newState == BluetoothProfile.STATE_CONNECTED) {
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
                     onRawLog?.invoke("已连接，发现服务…")
-                    if (!g.discoverServices()) discovered.complete(null)
+                    g.discoverServices()
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    onRawLog?.invoke("连接断开 status=$status")
+                    if (!ready.isCompleted) ready.complete(false)
+                    if (!notifyReady.isCompleted) notifyReady.complete(false)
                 }
             }
 
+            @SuppressLint("MissingPermission")
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-                discovered.complete(if (status == BluetoothGatt.GATT_SUCCESS) g.getService(SERVICE) else null)
+                val svc = g.getService(SERVICE)
+                if (svc == null) {
+                    onRawLog?.invoke("未找到服务 $SERVICE")
+                    ready.complete(false); return
+                }
+                val devData = svc.getCharacteristic(DEVICE_APP_DATA)
+                val devAck = svc.getCharacteristic(DEVICE_APP_ACK)
+                val appData = svc.getCharacteristic(APP_DEVICE_DATA)
+                val appAck = svc.getCharacteristic(APP_DEVICE_ACK)
+                onRawLog?.invoke(
+                    "特征值：读data=" + (devData != null) + " 读ack=" + (devAck != null) +
+                        " 写data=" + (appData != null) + " 写ack=" + (appAck != null)
+                )
+
+                val targets = listOf(devData, devAck).filterNotNull()
+                notifyNeed = targets.size
+                if (notifyNeed == 0) {
+                    onRawLog?.invoke("没有可用的 notify 特征值")
+                    ready.complete(false); return
+                }
+                targets.forEach { ch ->
+                    runCatching {
+                        g.setCharacteristicNotification(ch, true)
+                        val d = ch.getDescriptor(CCCD)
+                        if (d == null) {
+                            onRawLog?.invoke(ch.uuid.toString().take(8) + " 缺少 CCCD")
+                            notifyCount++
+                            return@runCatching
+                        }
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                            @Suppress("DEPRECATION")
+                            g.writeDescriptor(d)
+                        }
+                        onRawLog?.invoke("正在开启 notify " + ch.uuid.toString().take(8) + "…")
+                    }.onFailure { onRawLog?.invoke("开 notify 异常：" + it.message) }
+                }
+
+                if (appData != null) writable.complete(appData) else ready.complete(false)
             }
 
+            /** 每个 notify 描述符写完回调一次，全部完成才放行 */
             override fun onDescriptorWrite(
                 g: BluetoothGatt,
                 descriptor: BluetoothGattDescriptor,
                 status: Int,
             ) {
-                if (g === gatt && descriptor.uuid == CCCD) {
-                    subscriptions.onWrite(descriptor.characteristic.uuid, status)
+                notifyCount++
+                onRawLog?.invoke("notify 描述符 status=" + status + " (" + notifyCount + "/" + notifyNeed + ")")
+                if (notifyCount >= notifyNeed && !notifyReady.isCompleted) {
+                    notifyReady.complete(status == BluetoothGatt.GATT_SUCCESS)
                 }
             }
 
@@ -287,7 +335,7 @@ class UJingBleClient(private val ctx: Context) {
                 g: BluetoothGatt,
                 ch: BluetoothGattCharacteristic,
             ) {
-                if (g === gatt) handleNotify(ch.uuid, ch.value ?: return)
+                handleNotify(ch.uuid, ch.value ?: return)
             }
 
             override fun onCharacteristicChanged(
@@ -295,7 +343,7 @@ class UJingBleClient(private val ctx: Context) {
                 ch: BluetoothGattCharacteristic,
                 value: ByteArray,
             ) {
-                if (g === gatt) handleNotify(ch.uuid, value)
+                handleNotify(ch.uuid, value)
             }
         }
 
@@ -304,33 +352,22 @@ class UJingBleClient(private val ctx: Context) {
         } else {
             target.connectGatt(ctx, false, cb)
         }
-        val connection = gatt ?: run { fail("connectGatt 返回空"); return false }
-        val svc = withTimeoutOrNull(timeoutMs) { discovered.await() }
-        val appData = svc?.getCharacteristic(APP_DEVICE_DATA)
-        if (svc == null || appData == null || svc.getCharacteristic(APP_DEVICE_ACK) == null) {
-            fail("连接失败或缺少蓝牙服务、写入通道"); return false
+        if (gatt == null) { fail("connectGatt 返回空"); return false }
+
+        val appData = try {
+            withTimeout(timeoutMs) { writable.await() }
+        } catch (e: TimeoutCancellationException) {
+            fail("连接或发现服务超时"); return false
         }
-        val notifyOk = subscriptions.enable(listOf(DEVICE_APP_DATA, DEVICE_APP_ACK),
-            log = { onRawLog?.invoke(it) }) { id ->
-            val ch = svc.getCharacteristic(id) ?: return@enable false
-            val d = ch.getDescriptor(CCCD) ?: return@enable false
-            if (!connection.setCharacteristicNotification(ch, true)) return@enable false
-            val value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-            if (Build.VERSION.SDK_INT >= 33) {
-                val result = connection.writeDescriptor(d, value)
-                if (result != BluetoothStatusCodes.SUCCESS) onRawLog?.invoke("订阅提交失败 code=$result")
-                result == BluetoothStatusCodes.SUCCESS
-            } else {
-                @Suppress("DEPRECATION")
-                d.value = value
-                @Suppress("DEPRECATION")
-                connection.writeDescriptor(d)
-            }
+
+        // ★ 关键：等 notify 真正开启再发握手
+        val notifyOk = try {
+            withTimeout(4000) { notifyReady.await() }
+        } catch (e: TimeoutCancellationException) {
+            onRawLog?.invoke("等 notify 就绪超时，仍尝试握手")
+            false
         }
-        if (!notifyOk) {
-            fail("蓝牙通知未就绪，未发送握手"); return false
-        }
-        onRawLog?.invoke("DATA / ACK 通知均已就绪")
+        onRawLog?.invoke(if (notifyOk) "notify 已就绪，可以发指令" else "notify 未确认就绪")
         delay(200)
 
         onState?.invoke(State.HANDSHAKING, "正在握手…")
@@ -341,7 +378,7 @@ class UJingBleClient(private val ctx: Context) {
         while (!handshakeOk && attempt < 3) {
             attempt++
             handshakeOk = expectReply(2500) {
-                check(write(appData, hexToBytes(READ_RANDOM)))
+                write(appData, hexToBytes(READ_RANDOM))
                 onRawLog?.invoke("发送握手包（第 $attempt 次）")
             }
             if (!handshakeOk) onRawLog?.invoke("  2.5 秒无响应")
@@ -389,16 +426,10 @@ class UJingBleClient(private val ctx: Context) {
 
     @SuppressLint("MissingPermission")
     private fun handleNotify(uuid: UUID?, value: ByteArray) {
-        if (uuid != DEVICE_APP_ACK && uuid != DEVICE_APP_DATA) return
-        onRawLog?.invoke("${if (uuid == DEVICE_APP_ACK) "ACK" else "DATA"} 收到 ${value.size} 字节")
+        val hex = value.joinToString("") { "%02X".format(it) }
+        onRawLog?.invoke("${if (uuid == DEVICE_APP_ACK) "ACK" else "DATA"} ← $hex")
 
-        if (uuid == DEVICE_APP_ACK) {
-            // 设备对我们写回的 ACK 的确认：官方 H5 靠它推进状态机
-            // （queryOrderStatus → ACK → queryDeviceStatus → ACK → startWash）。
-            val w = deviceAckWaiter
-            if (w != null && !w.isCompleted) w.complete(Unit)
-            return
-        }
+        if (uuid == DEVICE_APP_ACK) return   // ACK 通道只记录，不参与组包
 
         val pkg = parse(value) ?: run {
             onRawLog?.invoke("头部不完整，忽略")
@@ -433,7 +464,8 @@ class UJingBleClient(private val ctx: Context) {
             val ackHex = buildAck(group)
             runCatching {
                 gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_ACK)?.let { ch ->
-                    if (write(ch, hexToBytes(ackHex))) onRawLog?.invoke("ACK 已提交")
+                    write(ch, hexToBytes(ackHex))
+                    onRawLog?.invoke("ACK → $ackHex")
                 }
             }
             onPackets?.invoke(group)
@@ -442,93 +474,44 @@ class UJingBleClient(private val ctx: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun write(ch: BluetoothGattCharacteristic, data: ByteArray): Boolean {
-        val g = gatt ?: return false
-        val accepted = if (Build.VERSION.SDK_INT >= 33) {
-            g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
-        } else {
-            @Suppress("DEPRECATION")
-            ch.value = data
-            @Suppress("DEPRECATION")
-            g.writeCharacteristic(ch)
+    private fun write(ch: BluetoothGattCharacteristic, data: ByteArray) {
+        gatt?.let { g ->
+            if (Build.VERSION.SDK_INT >= 33) {
+                g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            } else {
+                @Suppress("DEPRECATION")
+                ch.value = data
+                @Suppress("DEPRECATION")
+                g.writeCharacteristic(ch)
+            }
         }
-        if (!accepted) onRawLog?.invoke("蓝牙写入未被系统接受")
-        return accepted
     }
 
-    /**
-     * 按服务端下发的帧数组逐条写入。
-     *
-     * 官方 H5 的顺序：
-     *   写帧 → 设备 DATA 组包（我们在 handleNotify 里上报 dataReport + 回 ACK）
-     *        → 设备在 DEVICE_APP_ACK 特征值上回 ACK → 才认为这条指令完成、走下一步。
-     * 握手包例外：拉完随机数就发 queryOrderStatus，不等设备 ACK。
-     *
-     * @param requireDeviceAck true 时等到设备 ACK（在 DEVICE_APP_ACK 通知）才算成功；
-     *                         false 时写完即成功（官方写 washCommand 后就是直接报成功）。
-     */
+    /** 按服务端下发的帧数组逐条写入，并等设备这一批回包。 */
     @SuppressLint("MissingPermission")
-    suspend fun sendFrames(
-        frames: List<String>,
-        timeoutMs: Long = 8000,
-        requireDeviceAck: Boolean = true,
-    ): Boolean {
+    suspend fun sendFrames(frames: List<String>, timeoutMs: Long = 8000): Boolean {
         val ch = gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_DATA) ?: return false
         if (frames.isEmpty()) return false
-        if (!requireDeviceAck) {
-            return try {
-                frames.forEach { hex ->
-                    check(write(ch, hexToBytes(hex)))
-                    onRawLog?.invoke("DATA 已提交 ${hex.length / 2} 字节")
-                    delay(120)
-                }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onRawLog?.invoke("写帧失败：${e.javaClass.simpleName}")
-                false
-            }
-        }
-        if (deviceAckWaiter != null) return false
-        val d = CompletableDeferred<Unit>()
-        deviceAckWaiter = d
-        return try {
+        return expectReply(timeoutMs) {
             frames.forEach { hex ->
-                check(write(ch, hexToBytes(hex)))
-                onRawLog?.invoke("DATA 已提交 ${hex.length / 2} 字节")
+                write(ch, hexToBytes(hex))
+                onRawLog?.invoke("DATA → $hex")
                 delay(120)
             }
-            withTimeout(timeoutMs) { d.await() }
-            onRawLog?.invoke("设备 ACK 已确认")
-            true
-        } catch (e: TimeoutCancellationException) {
-            onRawLog?.invoke("等设备 ACK 超时")
-            false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            onRawLog?.invoke("写帧失败：${e.javaClass.simpleName}")
-            false
-        } finally {
-            if (deviceAckWaiter === d) deviceAckWaiter = null
         }
     }
 
     @SuppressLint("MissingPermission")
     fun close() {
-        val connection = gatt
+        runCatching { gatt?.disconnect() }
+        runCatching { gatt?.close() }
         gatt = null
-        runCatching { connection?.disconnect() }
-        runCatching { connection?.close() }
         packets.clear()
         ackWaiter = null
-        deviceAckWaiter = null
         onState?.invoke(State.IDLE, "已断开")
     }
 
     private fun fail(msg: String) {
-        onRawLog?.invoke(msg)
         onState?.invoke(State.FAILED, msg)
         close()
     }

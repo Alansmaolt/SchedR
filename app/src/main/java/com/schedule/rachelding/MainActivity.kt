@@ -47,8 +47,6 @@ class MainActivity : ComponentActivity() {
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // 首次启动把「外卖柜」放进常用应用（只塞一次，用户删掉后不再补）
-        com.schedule.rachelding.meal.seedMealLockerQuickAppIfNeeded(this)
         handleWidgetIntent(intent)
         // 取件码通知被点开：让主界面直接落到快递页
         if (intent?.getBooleanExtra("open_express", false) == true) {
@@ -79,12 +77,6 @@ class MainActivity : ComponentActivity() {
         // 打开 App 即回写桌面 Widget（数据可能因同步/设置变化而过期）
         WidgetUpdater.requestUpdateAll(this)
         (application as TimetableApp).refreshForeground()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        // 桌面图标延后到这里才真正切 alias：此时人已要离开，不会把正在用的界面踢掉。
-        runCatching { (application as TimetableApp).container.iconStyle.applySelected() }
     }
 
     /** 桌面 Widget / 学习通通知深链 */

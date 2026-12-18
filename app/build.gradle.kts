@@ -20,9 +20,7 @@ android {
         // workflow 的 Gradle 缓存 key 就跟着变（它 hash 了所有 *.gradle* 文件）。
         versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("appVersionName") as String?) ?: "1.0"
-        // 更新清单开关：公开版读远端 update.json（见 MainViewModel.checkUpdate）
         buildConfigField("boolean", "UPDATE_MANIFEST_ENABLED", "true")
-
 
         ndk {
             // debug 保留 x86_64 以便跑模拟器；release 只发 arm64-v8a 真机包。
@@ -59,10 +57,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            // 测试版使用独立数据目录，可与已安装的正式版共存。
-            applicationIdSuffix = ".debug"
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -88,15 +82,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    testOptions {
-        unitTests {
-            // JVM 单测没有 Android 运行时：android.jar 里未实现的方法改为返回默认值，
-            // 而不是抛「Method ... not mocked」。例如 ClassAlarm.plan 里那两句
-            // android.util.Log.d 只在用户删过闹钟时才会走到，不应该把 CI 闸门弄红。
-            isReturnDefaultValues = true
-        }
     }
 }
 
@@ -161,10 +146,6 @@ dependencies {
 
 // ── APK 文件名 ────────────────────────────────────────────────────────────
 //
-// 默认产物是 app-release.apk，分发时看不出是什么 App。
-// 这里统一重命名为 SchedR-<version>-<buildType>.apk。
-// 用 androidComponents.onVariants 而不是已废弃的 archivesBaseName：
-// AGP 8 起 archivesBaseName 不再影响 APK 输出名，只对 AAR 有效。
 androidComponents {
     onVariants { variant ->
         val baseVersion = (project.findProperty("appVersionName") as String?)

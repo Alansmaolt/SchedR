@@ -332,8 +332,6 @@ fun MainScaffold(viewModel: MainViewModel) {
     var showSeat by remember { mutableStateOf(false) }
     /** 空闲教室覆盖层：和座位/作业/快递同一套 EmilRoute 入场 */
     var showFreeClassroom by remember { mutableStateOf(false) }
-    /** 外卖柜取件覆盖层 */
-    var showMealLocker by remember { mutableStateOf(false) }
 
     // ── 上滑工具栏
     //
@@ -370,7 +368,6 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.SEAT -> showSeat = true
             Q.EXPRESS -> showExpress = true
             Q.FREE_CLASSROOM -> showFreeClassroom = true
-            Q.MEAL_LOCKER -> showMealLocker = true
             Q.HOMEWORK -> {
                 homeworkFocus = null
                 homeworkAutoOpen = false
@@ -407,7 +404,6 @@ fun MainScaffold(viewModel: MainViewModel) {
             Q.SEAT -> "图书馆座位预约"
             Q.EXPRESS -> "身份码 · 包裹动态 · 取件码"
             Q.FREE_CLASSROOM -> "查空闲教室"
-            Q.MEAL_LOCKER -> "取件码开箱 · 取件记录"
             else -> if (id.startsWith(Q.FRIEND_PREFIX)) "好友课表" else ""
         }
         SheetItem(
@@ -775,12 +771,6 @@ fun MainScaffold(viewModel: MainViewModel) {
     if (showPower) {
         com.schedule.rachelding.ui.common.EmilRoute(key = "power") {
             com.schedule.rachelding.ui.power.PowerScreen(onBack = { showPower = false })
-        }
-    }
-
-    if (showMealLocker) {
-        com.schedule.rachelding.ui.common.EmilRoute(key = "meal_locker") {
-            com.schedule.rachelding.meal.MealLockerScreen(onClose = { showMealLocker = false })
         }
     }
 

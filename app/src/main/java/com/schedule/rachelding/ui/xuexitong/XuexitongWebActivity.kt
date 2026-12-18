@@ -60,21 +60,16 @@ open class XuexitongWebActivity : ComponentActivity() {
          */
         @android.webkit.JavascriptInterface
         fun onNet(tag: String, url: String, method: String, body: String, resp: String) {
-            // 这是调试信道，但文件落在外部可读目录（net_hook.txt），学生账号的
-            // 密码 / 会话会过这里 → 跟其他日志走同一套脱敏
-            val safeUrl = com.aggapp.platform.api.LogRedact.redact(url)
-            val safeBody = com.aggapp.platform.api.LogRedact.redact(body)
-            val safeResp = com.aggapp.platform.api.LogRedact.redact(resp)
-            android.util.Log.d("XuexitongNet", "$tag $method $safeUrl body=$safeBody resp=$safeResp")
+            android.util.Log.d("XuexitongNet", "$tag $method $url body=$body resp=$resp")
             runCatching {
                 java.io.File(
                     getExternalFilesDir(null) ?: filesDir,
                     "net_hook.txt",
                 ).appendText(
                     "\n----- " + tag + " " + method + " -----\n" +
-                        "URL: " + safeUrl + "\n" +
-                        "BODY: " + safeBody + "\n" +
-                        "RESP: " + safeResp + "\n"
+                        "URL: " + url + "\n" +
+                        "BODY: " + body + "\n" +
+                        "RESP: " + resp + "\n"
                 )
             }
         }

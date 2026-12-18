@@ -1,12 +1,6 @@
 package com.schedule.rachelding.ui.theme
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -19,9 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -138,29 +130,11 @@ fun applyApplicationNightMode(context: Context, mode: ThemeMode) {
 @Composable
 fun TimetableTheme(content: @Composable () -> Unit) {
     val systemDark = isSystemInDarkTheme()
-    val targetDark = when (ThemePreference.mode) {
+    val dark = when (ThemePreference.mode) {
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
         ThemeMode.System -> systemDark
     }
-    // ── 深浅切换别「闪」：淡出 → 换色 → 淡入 ─────────────────────────
-    // 颜色令牌都是读全局 themeDark 的 getter，targetDark 一变整屏同帧硬切，
-    // 看起来像闪一下。这里保留一个 appliedDark，先让内容淡到页面底色，
-    // 再把 themeDark 换掉并淡回来；系统关掉动效时直接瞬时切换。
-    var appliedDark by remember { mutableStateOf(targetDark) }
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(targetDark) {
-        if (targetDark == appliedDark) return@LaunchedEffect
-        if (!com.schedule.rachelding.ui.theme.cds.CdsReduceMotion.enabled) {
-            appliedDark = targetDark
-            fade.snapTo(1f)
-            return@LaunchedEffect
-        }
-        fade.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
-        appliedDark = targetDark
-        fade.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
-    }
-    val dark = appliedDark
     val view = LocalView.current
     val context = LocalContext.current
 
@@ -200,19 +174,6 @@ fun TimetableTheme(content: @Composable () -> Unit) {
         colorScheme = if (dark) darkScheme() else lightScheme(),
         typography = AppTypography,
         shapes = AppShapes,
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(if (dark) Color(0xFF0B0B0B) else Color(0xFFEDEDF1)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = fade.value },
-            ) {
-                content()
-            }
-        }
-    }
+        content = content,
+    )
 }

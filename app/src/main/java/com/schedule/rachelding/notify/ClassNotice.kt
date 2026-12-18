@@ -1,43 +1,63 @@
 package com.schedule.rachelding.notify
 
-import android.content.Context
-import com.schedule.rachelding.data.TermCalculator
-import com.schedule.rachelding.data.local.AppSettings
-import com.schedule.rachelding.data.local.SettingsStore
-import com.schedule.rachelding.data.model.CourseBlock
-import com.schedule.rachelding.data.model.PeriodTime
-import com.schedule.rachelding.data.model.endClock
 import com.schedule.rachelding.data.model.onDate
 import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.schedule.rachelding.MainActivity
+import com.schedule.rachelding.R
+import com.schedule.rachelding.data.TermCalculator
+import com.schedule.rachelding.data.local.AppSettings
+import com.schedule.rachelding.data.model.CourseBlock
+import com.schedule.rachelding.data.model.PeriodTime
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /**
- * 上课提醒的「通知内容」状态机。
+ * 上课提醒的「通知」实现（不依赖 AlarmManager / 精确闹钟）。
  *
- * 数据口径（不变）：教务课 + 手动添加课（由调用方用 mergedCourses / EffectiveCourses 取好，
- * 停课/调课、隐藏课已剔除）；考试优先；跨天时往前看 7 天给出「今天没有课了」。
+ * 之所以重做：1.5.3 用 setExactAndAllowWhileIdle 排闹钟，要求
+ * SCHEDULE_EXACT_ALARM 权限；未授权时退化成非精确 set()，会被系统
+ * 批量合并、延迟几分钟到几十分钟不等，「课前 10 分钟」实际误差不可控。
  *
- * 2026-12 重构：
- *   · 驱动从「前台服务 30 秒轮询」改成「AlarmManager 精确排程 + 实况通知」，
- *     状态机本身仍由本对象负责（[ClassNoticeScheduler] 调 [compute]）。
- *   · 新增 [State.occurrenceKey] / [State.startAtMs] / [State.shortText] / [State.live]，
- *     供灵动岛/实况样式与「知道了」记忆使用。
- *   · 课前窗口与上课中分别受「课前提醒」「上课提醒」两个开关控制（下课提醒已去掉）。
+ * 现在改为：一个前台服务持有一条常驻通知，每 30 秒按当前时刻重算一次，
+ * 直接把「下一节课 / 正在上课 / 即将上课」写在通知栏里。到点靠通知本身
+ * 变化来提示，不再往系统闹钟队列里塞任何东西。
+ *
+ * 状态机（[Kind]）：
+ *  - BEFORE   距上课 <= advance 分钟：切高亮通道，走 heads-up + 振动
+ *  - ONGOING  正在上课：显示进度条与剩余分钟
+ *  - NEXT     今天还有课但还早：普通优先级，静默更新
+ *  - IDLE     今天没课：显示下一节课是周几（无未来课程则不显示通知）
  */
 object ClassNotice {
+
+    /** 常驻通知通道：低打扰，静默更新 */
+    const val CHANNEL_STANDBY = "class_notice_standby"
+
+    /** 到点提醒通道：heads-up + 振动 */
+    const val CHANNEL_ALERT = "class_notice_alert"
+
+    const val NOTIFICATION_ID = 8401
+
+    /** 前台服务通知 ID，与常驻通知合并成同一条，避免通知栏出现两条 */
+    const val FOREGROUND_ID = NOTIFICATION_ID
 
     enum class Kind { BEFORE, ONGOING, NEXT, IDLE }
 
     /**
      * 一条通知要展示的全部内容，与 Android API 解耦，便于离线单测。
      *
-     * @param alert true 表示这一条是「到点那一下」（进入课前窗口 / 上课时刻），要响铃震动；
-     *              false 表示静默的进度/常驻更新
-     * @param progress 0f..1f：BEFORE 是课前窗口已走过的比例，ONGOING 是本节课已走过的比例
-     * @param remainingMinutes BEFORE 距离上课的分钟数；ONGOING 距离下课的分钟数；NEXT 距离上课
+     * @param alert true 表示这一条应该走高亮通道（已进入课前窗口或刚上课）
+     * @param progress 0f..1f，仅在 [Kind.ONGOING] 时非空，用于进度条
      */
     data class State(
         val kind: Kind,
@@ -47,20 +67,43 @@ object ClassNotice {
         val alert: Boolean,
         val progress: Float? = null,
         val remainingMinutes: Long = 0L,
-        /** 这一次课的稳定键（日期|stableKey|开始毫秒），用于「已响过」「知道了」记忆。 */
-        val occurrenceKey: String = "",
-        val startAtMs: Long = 0L,
-        val endAtMs: Long = 0L,
-        /** 实况胶囊短文本（≤7 字）：课前「N分后」、上课中「第1/2节 / 上课中 / 课间」。 */
-        val shortText: String = "",
-        /** 是否用灵动岛/实况样式（课前窗口、上课中、课间）；NEXT/IDLE 走普通静默常驻通知。 */
-        val live: Boolean = false,
-        /**
-         * 倒计时目标（毫秒）：BEFORE = 上课时刻；ONGOING 某一节 = 本节结束；
-         * 课间 = 下一节开始；考试 = 考试结束。0 表示不启用倒计时。
-         */
-        val untilMs: Long = 0L,
     )
+
+    // ------------------------------------------------------------------ 通道
+
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+
+        if (manager.getNotificationChannel(CHANNEL_STANDBY) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_STANDBY,
+                    "课程通知",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "常驻显示下一节课与上课进度，不打扰"
+                    setShowBadge(false)
+                    enableVibration(false)
+                    setSound(null, null)
+                },
+            )
+        }
+
+        if (manager.getNotificationChannel(CHANNEL_ALERT) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ALERT,
+                    "上课提醒",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = "课前提醒与上课时刻提醒"
+                    enableVibration(true)
+                    setShowBadge(true)
+                },
+            )
+        }
+    }
 
     // ------------------------------------------------------------------ 计算
 
@@ -104,185 +147,60 @@ object ClassNotice {
 
     /**
      * 按「现在」算出通知内容。返回 null 表示没有任何可展示的内容，
-     * 此时应把通知撤下（而不是留一条空壳）。
+     * 此时服务应把通知撤下（而不是留一条空壳）。
      *
      * @param now 本地墙上时间；测试时传入固定值
-     * @param dismissedKeys 用户点过「知道了」的 occurrenceKey（最多保留 24 个）
      */
     fun compute(
         now: LocalDateTime,
         courses: List<CourseBlock>,
         pts: List<PeriodTime>,
         settings: AppSettings,
-        dismissedKeys: Set<String> = emptySet(),
     ): State? {
         if (courses.isEmpty() || pts.isEmpty()) return null
 
         val advance = settings.classReminderAdvanceMinutes.coerceIn(0, 120).toLong()
         val today = now.toLocalDate()
-        val zone = ZoneId.systemDefault()
         val todayCourses = coursesOn(courses, settings, today)
 
         fun startOf(c: CourseBlock) = c.startClock(pts)?.let(today::atTime)
         fun endOf(c: CourseBlock) = c.endClock(pts)?.let(today::atTime)
-        fun toMs(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
-        fun keyOf(c: CourseBlock, start: LocalDateTime) = "$today|${c.stableKey}|${toMs(start)}"
 
         // 撞课时优先显示正在考试或进入提醒窗口的考试。
         val imminentExam = todayCourses.firstOrNull { c ->
-            if (c.exam == null) return@firstOrNull false
-            val start = startOf(c) ?: return@firstOrNull false
-            start.isAfter(now) && settings.classReminderBefore &&
-                advance > 0 && !start.isAfter(now.plusMinutes(advance)) &&
-                keyOf(c, start) !in dismissedKeys
+            val start = startOf(c)
+            c.exam != null && start != null && start.isAfter(now) && settings.classReminderBefore &&
+                advance > 0 && !start.isAfter(now.plusMinutes(advance))
         }
-        // ★「上课提醒」开关现在真的管用了：关掉它，上课中不再出状态（自然退到 NEXT/IDLE）。
-        val ongoing = if (!settings.classReminderOnStart) null else todayCourses
-            .sortedBy { it.exam == null }
-            .firstOrNull { c ->
-                if (imminentExam != null && c.exam == null) return@firstOrNull false
-                val s = startOf(c) ?: return@firstOrNull false
-                val e = endOf(c) ?: return@firstOrNull false
-                keyOf(c, s) !in dismissedKeys && !now.isBefore(s) && now.isBefore(e)
-            }
+        val ongoing = todayCourses.sortedBy { it.exam == null }.firstOrNull { c ->
+            if (imminentExam != null && c.exam == null) return@firstOrNull false
+            val s = startOf(c) ?: return@firstOrNull false
+            val e = endOf(c) ?: return@firstOrNull false
+            !now.isBefore(s) && now.isBefore(e)
+        }
         if (ongoing != null) {
             val s = startOf(ongoing)
             val e = endOf(ongoing)
             if (s != null && e != null) {
                 val total = ChronoUnit.MINUTES.between(s, e).coerceAtLeast(1)
                 val passed = ChronoUnit.MINUTES.between(s, now).coerceIn(0, total)
-                val leftAll = total - passed
-                val progress = (passed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                val place = ongoing.place.ifBlank { "地点待定" }
-                val occurrence = keyOf(ongoing, s)
-
-                // 考试：整段考试时间一条，不分小节（与之前一致）。
-                val exam = ongoing.exam
-                if (exam != null) {
-                    return State(
-                        kind = Kind.ONGOING,
-                        title = "考试中 · ${exam.course}",
-                        body = "$place · 还剩 $leftAll 分钟",
-                        bigText = buildDetail(ongoing, s, e) + "\n已过 $passed 分钟，共 $total 分钟",
-                        alert = passed <= 1L,
-                        progress = progress,
-                        remainingMinutes = leftAll,
-                        occurrenceKey = occurrence,
-                        startAtMs = toMs(s),
-                        endAtMs = toMs(e),
-                        untilMs = toMs(e),
-                        shortText = "考试中",
-                        live = true,
-                    )
-                }
-
-                // 普通课程：和首页日程卡同一套小节粒度 ——
-                //   某节进行中 → 「第x/y节 · 还有 N 分钟本节下课 / 下课」（倒计时到本节结束）
-                //   两节之间   → 「课间休息 · 还有 N 分钟上第 y 节」（倒计时到下一节开始）
-                //   进度条始终画整门课（课间停在半途是合理的）。
-                val startP = ongoing.startPeriod
-                val endP = ongoing.endPeriod
-                val multi = endP > startP
-                val totalP = (endP - startP + 1).coerceAtLeast(1)
-                fun periodStart(p: Int): LocalDateTime? = pts.getOrNull(p - 1)
-                    ?.let { today.atTime(it.startHour, it.startMinute) }
-                fun periodEnd(p: Int): LocalDateTime? = pts.getOrNull(p - 1)
-                    ?.let { today.atTime(it.endHour, it.endMinute) }
-                // 剩余分钟：秒级向上取整（和首页日程卡 minutesUntil 一致）
-                fun minutesTo(target: LocalDateTime): Long =
-                    (java.time.Duration.between(now, target).toMillis() + 59_999L)
-                        .div(60_000L).coerceAtLeast(0L)
-
-                var inPeriod = 0
-                var nextPeriodStart: LocalDateTime? = null
-                for (p in startP..endP) {
-                    val ps = periodStart(p) ?: continue
-                    val pe = periodEnd(p) ?: continue
-                    if (!now.isBefore(ps) && now.isBefore(pe)) { inPeriod = p; break }
-                    if (now.isBefore(ps) && nextPeriodStart == null) nextPeriodStart = ps
-                }
-
-                if (inPeriod != 0) {
-                    val pe = periodEnd(inPeriod) ?: e
-                    val mins = minutesTo(pe)
-                    val idx = (inPeriod - startP + 1).coerceIn(1, totalP)
-                    val suffix = if (inPeriod == endP) "下课" else "本节下课"
-                    val periodLabel = if (multi) "第${idx}/${totalP}节" else ""
-                    return State(
-                        kind = Kind.ONGOING,
-                        title = "正在上课 · ${ongoing.name}",
-                        body = listOfNotNull(
-                            periodLabel.takeIf { it.isNotBlank() },
-                            place,
-                            "还有 $mins 分钟$suffix",
-                        ).joinToString(" · "),
-                        bigText = buildDetail(ongoing, s, e) + "\n已过 $passed 分钟，共 $total 分钟" +
-                            (if (multi) " · $periodLabel" else ""),
-                        alert = passed <= 1L,
-                        progress = progress,
-                        remainingMinutes = mins,
-                        occurrenceKey = occurrence,
-                        startAtMs = toMs(s),
-                        endAtMs = toMs(e),
-                        untilMs = toMs(pe),
-                        shortText = if (multi) periodLabel else "上课中",
-                        live = true,
-                    )
-                }
-
-                val ns = nextPeriodStart
-                if (ns != null) {
-                    val mins = minutesTo(ns)
-                    var np = startP
-                    for (p in startP..endP) {
-                        val ps = periodStart(p) ?: continue
-                        if (!ps.isBefore(ns) && ps.isBefore(ns.plusSeconds(1))) { np = p; break }
-                    }
-                    val idx = (np - startP + 1).coerceIn(1, totalP)
-                    return State(
-                        kind = Kind.ONGOING,
-                        title = "课间休息 · ${ongoing.name}",
-                        body = listOfNotNull(
-                            if (multi) "下一节 第${idx}/${totalP}节" else null,
-                            place,
-                            "还有 $mins 分钟上第${idx}节",
-                        ).joinToString(" · "),
-                        bigText = buildDetail(ongoing, s, e) + "\n课间休息 · 第${idx}/${totalP}节还有 $mins 分钟开始",
-                        alert = false,
-                        progress = progress,
-                        remainingMinutes = mins,
-                        occurrenceKey = occurrence,
-                        startAtMs = toMs(s),
-                        endAtMs = toMs(e),
-                        untilMs = toMs(ns),
-                        shortText = "课间",
-                        live = true,
-                    )
-                }
-
-                // 兜底（理论上不会到）：按整门课结束算
+                val left = total - passed
                 return State(
                     kind = Kind.ONGOING,
-                    title = "正在上课 · ${ongoing.name}",
-                    body = "$place · 还剩 $leftAll 分钟",
+                    title = if (ongoing.exam != null) "考试中 · ${ongoing.exam.course}" else "正在上课 · ${ongoing.name}",
+                    body = "${ongoing.place.ifBlank { "地点待定" }} · 还剩 $left 分钟",
                     bigText = buildDetail(ongoing, s, e) + "\n已过 $passed 分钟，共 $total 分钟",
                     alert = passed <= 1L,
-                    progress = progress,
-                    remainingMinutes = leftAll,
-                    occurrenceKey = occurrence,
-                    startAtMs = toMs(s),
-                    endAtMs = toMs(e),
-                    untilMs = toMs(e),
-                    shortText = "上课中",
-                    live = true,
+                    progress = (passed.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                    remainingMinutes = left,
                 )
             }
         }
 
-        // 2) 今天还没开始的课里最近的一节（跳过已「知道了」的课）
+        // 2) 今天还没开始的课里最近的一节
         val upcoming = imminentExam?.let { it to requireNotNull(startOf(it)) } ?: todayCourses
             .mapNotNull { c -> startOf(c)?.let { c to it } }
-            .filter { it.second.isAfter(now) && keyOf(it.first, it.second) !in dismissedKeys }
+            .filter { it.second.isAfter(now) }
             .minByOrNull { it.second }
 
         if (upcoming != null) {
@@ -290,9 +208,6 @@ object ClassNotice {
             val endAt = endOf(course) ?: startAt
             val untilStart = ChronoUnit.MINUTES.between(now, startAt)
             val isBeforeWindow = settings.classReminderBefore && advance > 0 && untilStart <= advance
-            val progressInWindow = if (isBeforeWindow) {
-                ((advance - untilStart).coerceAtLeast(0).toFloat() / advance.toFloat()).coerceIn(0f, 1f)
-            } else null
             return State(
                 kind = if (isBeforeWindow) Kind.BEFORE else Kind.NEXT,
                 title = if (isBeforeWindow) {
@@ -307,14 +222,7 @@ object ClassNotice {
                 ).joinToString(" · "),
                 bigText = buildDetail(course, startAt, endAt),
                 alert = isBeforeWindow,
-                progress = progressInWindow,
                 remainingMinutes = untilStart,
-                occurrenceKey = keyOf(course, startAt),
-                startAtMs = toMs(startAt),
-                endAtMs = toMs(endAt),
-                shortText = if (isBeforeWindow) "${untilStart}分后" else "",
-                live = isBeforeWindow,
-                untilMs = if (isBeforeWindow) toMs(startAt) else 0L,
             )
         }
 
@@ -365,16 +273,52 @@ object ClassNotice {
         7 -> "周日"
         else -> ""
     }
-}
 
-/**
- * 读取设置的极薄封装。
- *
- * 给 Service / BroadcastReceiver / 小组件这类拿不到 ViewModel 的地方用：
- * 应用进程被重建时也能独立读到设置（DataStore first() 是挂起函数，调用方按需 runBlocking）。
- */
-internal object SettingsStoreHolder {
-    suspend fun load(context: Context): AppSettings? = runCatching {
-        SettingsStore(context.applicationContext).first()
-    }.getOrNull()
+    // ------------------------------------------------------------------ 构建
+
+    /** 把 [State] 组装成一条通知；[ongoing] 决定是否用前台服务形态 */
+    fun buildNotification(context: Context, state: State, ongoing: Boolean): Notification {
+        ensureChannels(context)
+
+        val channel = if (state.alert) CHANNEL_ALERT else CHANNEL_STANDBY
+
+        val open = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            open,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_notice)
+            .setContentTitle(state.title)
+            .setContentText(state.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(state.bigText))
+            .setContentIntent(contentIntent)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(!state.alert)
+            .setShowWhen(false)
+            .setOngoing(ongoing)
+            .setAutoCancel(false)
+
+        if (state.alert) {
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+        } else {
+            builder.setPriority(NotificationCompat.PRIORITY_LOW)
+            builder.setSilent(true)
+        }
+
+        // 进度条只在「正在上课」时出现，其他状态显式清掉，避免残影
+        val progress = state.progress
+        if (state.kind == Kind.ONGOING && progress != null) {
+            builder.setProgress(100, (progress * 100).toInt().coerceIn(0, 100), false)
+            builder.setSubText("${state.remainingMinutes} 分钟后下课")
+        }
+
+        return builder.build()
+    }
 }

@@ -45,7 +45,7 @@ class DryerLauncher(
      * 官方 bleTest.js 里是 `v`：每发一轮帧 ++v，到 255 归零。
      * 设备按这个序号判断是不是新帧，固定值会被当重复帧丢弃。
      */
-    private var frameNum = 1  // 握手使用 0
+    private var frameNum = 0
 
     /** 取下一个帧号并自增。 */
     private fun nextFrameNum(): Int {
@@ -121,11 +121,16 @@ class DryerLauncher(
         //                              → startWash({orderId})
         //
         //      我们按同样顺序走，但不依赖事件回调，改为「发指令→等 ACK」同步推进。
-        syncByType(ble, mac, deviceIndex, "queryOrderStatus")
-        syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
+        log("同步订单状态…")
+        val orderOk = syncByType(ble, mac, deviceIndex, "queryOrderStatus")
+        log(if (orderOk) "订单状态已同步" else "订单状态未收到 ACK（继续尝试）")
 
-        // 官方 H5：设备状态 ACK 之后 delay 1s 再取启动指令（tt → ct()）
-        delay(1000)
+        log("同步设备状态…")
+        val deviceOk = syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
+        log(if (deviceOk) "设备状态已同步" else "设备状态未收到 ACK（继续尝试）")
+
+        // 官方这里固定等 2 秒再拉设备详情
+        delay(2000)
 
         // ⑥ 取启动指令
         log("正在获取启动指令…")
@@ -166,6 +171,8 @@ class DryerLauncher(
         //   也算成功的情况 —— 而服务端仍记着设备在跑（订单没绑定上），
         //   用户切到官方 App 就撞「设备已占用」。
         //   两组帧（orderCommand / washCommand）必须都 ACK 成功才算启动成功。
+        //   变量名带 frame：上面 `orderOk` 已经是「订单状态查询帧有没有 ACK」的意思，
+        //   两者含义不同，不能混用一个名字。
         val orderFrameOk = if (frames.first.isNotEmpty()) {
             log("写入订单指令 ${frames.first.size} 帧…")
             ble.sendFrames(frames.first, 6000)
@@ -173,12 +180,9 @@ class DryerLauncher(
             log("服务端未下发订单指令帧")
             false
         }
-        // 官方：写 orderCommand → 等设备 ACK → delay 500ms → 写 washCommand → 直接成功
-        if (frames.second.isNotEmpty()) delay(500)
         val washFrameOk = if (frames.second.isNotEmpty()) {
             log("写入启动指令 ${frames.second.size} 帧…")
-            // 官方写 washCommand 后立即报成功，不等设备 ACK
-            ble.sendFrames(frames.second, 6000, requireDeviceAck = false)
+            ble.sendFrames(frames.second, 6000)
         } else {
             log("服务端未下发启动指令帧")
             false
@@ -197,74 +201,147 @@ class DryerLauncher(
         return true to "已启动，吹风机会在几秒内运行"
     }
 
-    /** 只读同步；手动探测和建单前共用，不在这里下单或支付。 */
-    internal suspend fun probe(mac: String, deviceIndex: Int): DryerSync {
-        val reportsOk = java.util.concurrent.atomic.AtomicBoolean(true)
-        val log: (String) -> Unit = { onProgress?.invoke(it) }
+    /**
+     * 本地探测：只连机柜查状态，不下发启动、不需要订单。
+     *
+     * 用来分辨「服务端说占用」到底是哪种情况：
+     *   · 机柜有回包 → 机柜活着，回包里的内容就是它自己的真实状态
+     *   · 机柜无回包 → 机柜离线/故障，服务端那个「占用」是它掉线前留下的
+     *
+     * 顺带把收到的包上报服务端（和启动流程一致），有机会让它自己复位。
+     */
+    suspend fun probe(mac: String, deviceIndex: Int): Pair<Boolean, String> {
+        val log = { msg: String -> onProgress?.invoke(msg) }
+
         val ble = UJingBleClient(ctx).also { client = it }
-        ble.onRawLog = log
+        ble.onRawLog = { line -> log("  $line") }
+        ble.onPackets = { pkgs -> log("  ↳ 收到 ${pkgs.size} 包") }
         ble.onPacketsBeforeAck = { pkgs ->
-            val list = pkgs.map { p ->
-                JSONObject().put("packagePayload", p.payloadHex)
-                    .put("packagePayloadLen", p.len).put("packageSerialNum", p.seq)
+            runCatching {
+                val reportData = org.json.JSONArray()
+                pkgs.forEach { p ->
+                    reportData.put(
+                        org.json.JSONObject()
+                            .put("packagePayload", p.payloadHex)
+                            .put("packagePayloadLen", p.len)
+                            .put("packageSerialNum", p.seq)
+                    )
+                }
+                val list = (0 until reportData.length()).map { reportData.getJSONObject(it) }
+                val r = kotlinx.coroutines.runBlocking {
+                    withContext(Dispatchers.IO) { api.dryerDataReport(token, mac, list) }
+                }
+                log("  上报 ${pkgs.size} 包 → ${if (r.ok) "成功" else "失败(${r.code})"}")
+            }.onFailure {
+                log("  上报失败：${it.javaClass.simpleName}")
             }
-            val result = runCatching { withContext(Dispatchers.IO) { api.dryerDataReport(token, mac, list) } }.getOrNull()
-            if (result?.ok != true) reportsOk.set(false)
-            log(if (result?.ok == true) "上报成功" else "上报失败（code=${result?.code}）")
         }
-        return try {
-            val found = ble.scanFor(mac, 10_000) ?: return DryerSync(false, "未扫到机柜，请靠近后重试")
-            log("已扫到 RSSI=${found.rssi}dBm")
-            if (!ble.connectAndHandshake(mac)) return DryerSync(false, "蓝牙连接或握手失败")
-            log("握手完成，查询机位 $deviceIndex")
-            syncByType(ble, mac, deviceIndex, "queryOrderStatus")
-            val received = syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
-            delay(2000)
-            when {
-                !reportsOk.get() -> DryerSync(false, "机柜数据上报失败")
-                received -> DryerSync(true, "已收到并上报设备查询数据")
-                else -> DryerSync(false, "仅确认机柜在线，未收到机位查询数据")
-            }
-        } finally {
+
+        val found = ble.scanFor(mac, 10_000)
+            ?: return false to "扫不到机柜 $mac —— 离太远、机柜没通电，或被别人连着"
+        log("已扫到 RSSI=${found.rssi}dBm")
+
+        if (!ble.connectAndHandshake(mac)) {
             ble.close()
-            client = null
+            return false to "蓝牙握手失败（机柜在广播但连不上，可能已被别的手机占用）"
+        }
+        log("握手完成，开始查状态…")
+
+        val orderOk = syncByType(ble, mac, deviceIndex, "queryOrderStatus")
+        log(if (orderOk) "订单状态：有应答" else "订单状态：无应答")
+        val devOk = syncByType(ble, mac, deviceIndex, "queryDeviceStatus")
+        log(if (devOk) "设备状态：有应答" else "设备状态：无应答")
+
+        delay(1500)
+        ble.close()
+
+        return if (devOk || orderOk) {
+            true to "机柜有应答（订单=$orderOk 设备=$devOk）——机柜是活的，回包内容见日志"
+        } else {
+            // ★ 能走到这里，说明前面的握手已经成功收到回包（握手失败会提前 return），
+            //   机柜蓝牙通道是通的、一定在线。订单/设备状态查询没回包，多半是当前
+            //   没有对应订单、或该查询帧设备不响应，并不代表离线/卡死。
+            true to "机柜在线（握手已回包）；订单/设备状态查询未回 —— 可能当前无订单或该查询不受支持，不代表离线"
         }
     }
 
+    /**
+     * 发一条状态查询指令并等设备 ACK。
+     *
+     * 对应官方 q(type)：POST commandInfoByType 拿帧 → 逐帧写入 APP_DEVICE_DATA。
+     * 返回是否收到设备回包（收不到不算致命，继续走后续流程）。
+     */
     private suspend fun syncByType(
         ble: UJingBleClient,
         mac: String,
         deviceIndex: Int,
         type: String,
     ): Boolean = withContext(Dispatchers.IO) {
-        val label = if (type == "queryDeviceStatus") "设备查询" else "订单查询"
-        fun failed(reason: String): Boolean {
-            onProgress?.invoke("$label：$reason")
-            return false
-        }
-        suspend fun fetch(): DryerQuery {
-            val r = try {
-                api.dryerCommandFrames(token, type, mac, deviceIndex)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return DryerQuery(emptyList(), "取指令异常 ${e.javaClass.simpleName}")
+        val r = runCatching {
+            api.dryerCommandFrames(token, type, mac, deviceIndex)
+        }.getOrNull()
+        if (r == null || !r.ok) return@withContext false
+
+        val arr: JSONArray = r.obj?.optJSONArray("data") ?: return@withContext false
+        if (arr.length() == 0) return@withContext false
+
+        // commandInfoByType 返回的是包对象数组：
+        //   {packageSerialNum, packagePayLength, packagePayload, ...}
+        // 官方 B(frameNum, packages) 的组帧规则：
+        //   toString16(frameNum) + toString16(packages.length)
+        //     + toString16(pkg.packageSerialNum) + toString16(pkg.packagePayLength)
+        //     + pkg.packagePayload
+        //
+        // ★ 同一批的所有包共用**同一个 frameNum**。
+        //   原来在循环里调 nextFrameNum()，导致 2 个包拿到 2 个不同的帧号，
+        //   设备会把它们当成两批不同的数据，组包永远收不齐 → 不回 ACK
+        //   → 服务端认为设备没响应 → startWash 返回 data:null。
+        val frames = ArrayList<String>()
+        val total = arr.length()
+        val frameNum = nextFrameNum()
+        for (i in 0 until total) {
+            val o = arr.optJSONObject(i) ?: continue
+            // seq 必须按数值处理（官方 parseInt 后 toString16）
+            val seqNum = o.optInt("packageSerialNum", i + 1)
+            // 长度字段官方用 packagePayLength，兜底才看 packageLength
+            val lenNum = if (o.has("packagePayLength")) {
+                o.optInt("packagePayLength", 0)
+            } else {
+                o.optInt("packageLength", 0)
             }
-            if (!r.ok) return DryerQuery(emptyList(), "取指令失败 code=${r.code}")
-            return decodeDryerQuery(r.data, ::nextFrameNum)
+            val payload = o.optString("packagePayload")
+            if (payload.isBlank()) continue
+            frames += buildFrame(frameNum, total, seqNum.toString(), lenNum.toString(), payload)
         }
-        var result = fetch()
-        if (result.emptyData) {
-            onProgress?.invoke("$label：${result.problem}，稍后重查一次")
-            delay(1000)
-            result = fetch()
-        }
-        val frames = result.frames
-        if (frames.isEmpty()) return@withContext failed("${result.problem}，未发送")
-        onProgress?.invoke("$label：取到 ${frames.size} 帧")
-        val received = ble.sendFrames(frames, 6000)
-        onProgress?.invoke("$label：" + if (received) "收到数据" else "写入失败或未收到数据")
-        received
+        if (frames.isEmpty()) return@withContext false
+
+        ble.sendFrames(frames, 6000)
+    }
+
+    /**
+     * 按官方 B() 的规则组帧：
+     *   toString16(frameNum) + toString16(total) + toString16(seq)
+     *     + toString16(len) + payload
+     *
+     * ★ frameNum 必须是**每轮自增**的 1 字节计数（官方 v 从 0 开始，
+     *   每发一轮 ++v，到 255 归零）。用固定值会让设备认为是重复帧而丢包。
+     */
+    private fun buildFrame(
+        frameNum: Int,
+        total: Int,
+        seq: String,
+        len: String,
+        payload: String,
+    ): String {
+        fun h2(v: Int) = v.toString(16).padStart(2, '0').uppercase()
+        val seqByte = seq.toIntOrNull()?.let { h2(it) }
+            ?: seq.padStart(2, '0').uppercase()
+        val lenByte = len.toIntOrNull()?.let { h2(it) }
+            ?: run {
+                // len 可能是十六进制串（"1F"），直接用
+                len.padStart(2, '0').uppercase()
+            }
+        return h2(frameNum) + h2(total) + seqByte + lenByte + payload.uppercase()
     }
 
     /**
@@ -295,7 +372,7 @@ class DryerLauncher(
         }.getOrNull() ?: return@withContext StartFrames(emptyList(), emptyList())
 
         // ★ 1223「订单已启动，无法下发启动指令」：服务端已受理，不是失败。
-        //   见官方 HAR：startWash(343055055) 首调返回双帧，8 秒后再调即 1223。
+        //   见官方 HAR：startWash 首调返回双帧，8 秒后再调即 1223。
         if (r.code == CODE_ORDER_ALREADY_STARTED || r.message.contains("已启动")) {
             return@withContext StartFrames(emptyList(), emptyList(), alreadyStarted = true)
         }

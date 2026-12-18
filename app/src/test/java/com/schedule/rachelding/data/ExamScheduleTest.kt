@@ -36,7 +36,7 @@ class ExamScheduleTest {
         assertEquals(studyWz.termWeeks, studyWz.displayWeeks(monday))
         val scheduleWz = studyWz.copy(baseUrl = WZZY_BASE_URL)
         assertEquals(wz, mergedCourses(null, scheduleWz, monday).single().exam)
-        assertEquals(17, scheduleWz.copy(termWeeks = 16).displayWeeks(monday))
+        assertEquals(17, scheduleWz.displayWeeks(monday))
         assertEquals(old, both.changed(wz.copy(place = "C1"), false).changed(wz, true))
     }
 
@@ -67,7 +67,7 @@ class ExamScheduleTest {
         assertEquals(490 to 585, custom.examMinutes(1..2))
         assertEquals(1..2, examPeriods(490, 600, custom))
         assertEquals(2..3, examPeriods(535, 601, custom))
-        assertEquals(1..3, examPeriods(540, 660, pts))
+        assertEquals(2..4, examPeriods(540, 660, pts))
         val block = exam.asCourse(monday, pts)
         assertEquals(LocalTime.of(9, 0), block.startClock(pts))
         assertEquals(LocalTime.of(11, 0), block.endClock(pts))
@@ -78,8 +78,8 @@ class ExamScheduleTest {
         val positions = cardPositions(listOf(ordinary, exam.asCourse(monday, pts)), pts)
         assertEquals(2, positions.size)
         val card = positions.single { it.course.exam != null }
-        assertEquals(0.8889f, card.top, 0.001f)
-        assertEquals(2.8889f, card.bottom, 0.001f)
+        assertEquals(1.375f, card.top, 0.001f)
+        assertEquals(3.875f, card.bottom, 0.001f)
         assertEquals(2, card.lanes)
         assertNotEquals(positions.first().lane, card.lane)
     }
@@ -99,7 +99,7 @@ class ExamScheduleTest {
         fun plan(e: ManualExam) = ClassAlarm.plan(settings, listOf(e.asCourse(monday, pts)), 0, pts,
             monday, monday.atTime(6, 0))
         assertEquals(monday.atTime(6, 55), plan(exam).triggerAt)
-        assertEquals(monday.atTime(8, 35), plan(exam.copy(start = 620, end = 720)).triggerAt)
+        assertEquals(monday.atTime(8, 35), plan(exam.copy(start = 580)).triggerAt)
         assertNull(plan(exam.copy(start = 870, end = 960)).triggerAt)
         assertNull(plan(exam.copy(day = exam.day + 14)).triggerAt)
     }
@@ -107,13 +107,11 @@ class ExamScheduleTest {
     @Test fun reminderUsesRealMinutesEvenAfterTeachingWeeks() {
         val date = monday.plusWeeks(16)
         val final = exam.copy(day = date.toEpochDay())
-        val s = settings.copy(termWeeks = 16, manualExams = emptyList(), schoolExams = listOf(final))
+        val s = settings.copy(manualExams = emptyList(), schoolExams = listOf(final))
         assertEquals(17, s.displayWeeks(monday))
         val courses = mergedCourses(null, s, monday)
         fun notice(h: Int, m: Int) = ClassNotice.compute(date.atTime(h, m), courses, pts, s)
-        // 默认提前 20 分钟：8:40 就进课前窗口，8:35 还是「下一节」
-        assertEquals(ClassNotice.Kind.NEXT, notice(8, 35)?.kind)
-        assertEquals(ClassNotice.Kind.BEFORE, notice(8, 45)?.kind)
+        assertEquals(ClassNotice.Kind.NEXT, notice(8, 45)?.kind)
         assertEquals(ClassNotice.Kind.BEFORE, notice(8, 50)?.kind)
         assertEquals(ClassNotice.Kind.ONGOING, notice(9, 0)?.kind)
         assertEquals(1L, notice(10, 59)?.remainingMinutes)

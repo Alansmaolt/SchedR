@@ -286,20 +286,17 @@ fun ProfileScreen(
                 }
                 ProfilePage.HOLIDAY -> HolidaySettingsPage(s, viewModel)
                 ProfilePage.PERIODS -> {
-                    val preset = com.schedule.rachelding.data.model.PeriodPreset.ofName(s.periodPreset)
-                        ?: com.schedule.rachelding.data.model.PeriodPreset.detect(s.periodTimes())
-                        ?: com.schedule.rachelding.data.model.PeriodPreset.TGU
                     SettingsSection {
-                        SettingsItem(
-                            "作息方案",
-                            CdsIcons.Schedule,
-                            subtitle = "内置作息，选择后不支持逐节修改",
-                            value = preset.label,
-                            divider = true,
-                        ) { editor = "periods" }
                         s.periodTimes().forEach { SettingsValue("第 ${it.period} 节", "${it.startText()} – ${it.endText()}") }
+                        SettingsItem("编辑上课时间", CdsIcons.Edit, divider = true) { editor = "periods" }
+                        SettingsSwitchItem(
+                            "节次跟随教务",
+                            CdsIcons.Sync,
+                            "同步后按课表里用到的节次自动补齐（只补不删）",
+                            s.periodsFollowSync,
+                            viewModel::setPeriodsFollowSync,
+                        )
                     }
-                    SettingsHint("两套内置作息：天津工业大学（12 节）与梧州职业学院（13 节）。")
                 }
                 ProfilePage.COURSES -> CourseManagement(state, viewModel)
                 ProfilePage.SYNC -> {
@@ -319,7 +316,7 @@ fun ProfileScreen(
                 }
                 ProfilePage.SERVICES -> {
                     SettingsSection {
-                        AccountItem("学习通账户", CdsIcons.Notifications, maskAccount(xuexitong.phone).ifBlank { if (xuexitong.loggedIn) "网页登录" else "" }, xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy, { go(ProfilePage.XUEXITONG) })
+                        AccountItem("学习通账户", CdsIcons.Notifications, maskAccount(xuexitong.phone), xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy, { go(ProfilePage.XUEXITONG) })
                     }
                     SettingsHint("学习通通知与教务账户相互独立")
                 }

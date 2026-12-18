@@ -154,12 +154,26 @@ enum class NoteKind(val label: String) {
 }
 
 /**
- * 默认作息 = 天津工业大学内置作息（见 [PeriodPreset]）。
+ * 学校作息时间表。上限 10 节（主人学校实际只到第十节）。
  *
- * 作息现在是两套内置方案二选一、不支持逐节修改：设置里选了哪套就整表替换，
- * 只有从未保存过时才落到这里。
+ * 原来默认列了 12 节，多出的第11、第12节在设置页会列出来、
+ * 在课表里也占位，对实际上课没意义。
+ *
+ * 注意这只是**默认值**：设置里已保存的时间表不会被覆盖；
+ * 课表网格行数也是按实际课程动态算的（maxOf(8, 最大节次)）。
  */
-fun defaultPeriodTimes(): List<PeriodTime> = PeriodPreset.TGU.times()
+fun defaultPeriodTimes(): List<PeriodTime> = listOf(
+    PeriodTime(1, 8, 0, 8, 40),
+    PeriodTime(2, 8, 45, 9, 25),
+    PeriodTime(3, 9, 35, 10, 15),
+    PeriodTime(4, 10, 25, 11, 5),
+    PeriodTime(5, 11, 10, 11, 50),
+    PeriodTime(6, 14, 30, 15, 10),
+    PeriodTime(7, 15, 15, 15, 55),
+    PeriodTime(8, 16, 5, 16, 45),
+    PeriodTime(9, 16, 50, 17, 30),
+    PeriodTime(10, 19, 30, 20, 10),
+)
 
 /**
  * 连堂合并：把「同一门课、同一天、节次相连」的几条合成一条。

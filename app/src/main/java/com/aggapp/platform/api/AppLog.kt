@@ -44,13 +44,10 @@ object AppLog {
     private fun record(level: String, tag: String, msg: String, err: Throwable?) {
         val ts = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US)
             .format(java.util.Date())
-        val raw = buildString {
+        val line = buildString {
             append(ts).append(' ').append(level).append('/').append(tag).append(": ").append(msg)
             err?.let { append("  !! ").append(it.javaClass.simpleName).append(": ").append(it.message) }
         }
-        // ★ 兜底脱敏：内存环 / logcat / aggapp.log / 「我的」页导出 全都来自这一行，
-        //   在这里做一次，任何调用点（包括第三方回调）顺手把凭据写进日志也不会泄漏。
-        val line = LogRedact.redact(raw)
         synchronized(lines) {
             if (lines.size >= CAP) lines.removeFirst()
             lines.addLast(line)

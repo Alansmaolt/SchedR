@@ -21,7 +21,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Surface
@@ -64,16 +63,6 @@ class HomeworkActivity : ComponentActivity() {
             TimetableTheme {
                 val vm: HomeworkViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
-                // 学习通账户（与主界面共用同一个 Activity/进程级仓库）：作业页未登录时给出登录入口
-                val xm: com.schedule.rachelding.ui.xuexitong.XuexitongViewModel = viewModel()
-                val xs by xm.state.collectAsStateWithLifecycle()
-                var showXuexitongLogin by remember { mutableStateOf(false) }
-                LaunchedEffect(xs.loggedIn, xs.sessionExpired) {
-                    if (showXuexitongLogin && xs.loggedIn && !xs.sessionExpired) {
-                        showXuexitongLogin = false
-                        vm.refresh(force = true)
-                    }
-                }
 
                 LaunchedEffect(Unit) { vm.enter(focusKey, autoOpen) }
 
@@ -108,8 +97,6 @@ class HomeworkActivity : ComponentActivity() {
                         onDismissCaptcha = vm::dismissCaptcha,
                         onDismissBanner = vm::dismissBanner,
                         onConsumeToast = vm::consumeToast,
-                        needsLogin = !xs.loggedIn || xs.sessionExpired,
-                        onLogin = { showXuexitongLogin = true },
                     )
 
                     // ② 作答页 / 骨架屏覆盖层（平滑滑动 + 缩放转场）
@@ -285,61 +272,6 @@ class HomeworkActivity : ComponentActivity() {
                                     hint = state.message.orEmpty(),
                                     hintIsError = state.messageIsError,
                                 )
-                            }
-                        }
-                    }
-                }
-
-                // ④ 学习通登录弹窗：「还没有登录学习通」错误卡点「登录学习通」进来
-                if (showXuexitongLogin) {
-                    Dialog(onDismissRequest = { if (!xs.busy) showXuexitongLogin = false }) {
-                        SyncSystemBarIcons()
-                        val loginShape = CdsRadius.shapeXxl
-                        Surface(
-                            shape = loginShape,
-                            color = HwColor.card,
-                            modifier = Modifier
-                                .then(CdsShadow.popover(loginShape))
-                                .border(0.5.dp, HwColor.hairline, loginShape),
-                        ) {
-                            androidx.compose.foundation.layout.Column(
-                                Modifier.padding(CdsSpace.lg),
-                            ) {
-                                androidx.compose.foundation.layout.Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                ) {
-                                    androidx.compose.material3.Text(
-                                        "登录学习通",
-                                        color = HwColor.ink,
-                                        fontSize = com.schedule.rachelding.ui.theme.cds.CdsType.titleLg,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    androidx.compose.material3.IconButton(
-                                        onClick = { if (!xs.busy) showXuexitongLogin = false },
-                                    ) {
-                                        androidx.compose.material3.Icon(
-                                            com.schedule.rachelding.ui.theme.cds.CdsIcons.Close,
-                                            contentDescription = "关闭",
-                                            tint = HwColor.sub,
-                                        )
-                                    }
-                                }
-                                com.schedule.rachelding.ui.xuexitong.XuexitongLogin(
-                                    state = xs,
-                                    model = xm,
-                                    showHeading = false,
-                                    submitLabel = "登录学习通",
-                                )
-                                xs.message?.let { msg ->
-                                    androidx.compose.material3.Text(
-                                        msg,
-                                        color = if (xs.error) HwColor.danger else HwColor.sub,
-                                        fontSize = com.schedule.rachelding.ui.theme.cds.CdsType.bodySm,
-                                        modifier = Modifier.padding(top = CdsSpace.sm),
-                                    )
-                                }
                             }
                         }
                     }

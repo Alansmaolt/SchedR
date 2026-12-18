@@ -371,14 +371,6 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material.icons.rounded.Terrain
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.outlined.Backspace
-import androidx.compose.material.icons.rounded.Backspace
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.outlined.TakeoutDining
-import androidx.compose.material.icons.rounded.TakeoutDining
 import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.material.icons.outlined.Today
@@ -662,10 +654,6 @@ object CdsIcons {
         if (rounded) Icons.Rounded.LocationCity else Icons.Outlined.LocationCity
     val LocationOn: ImageVector get() =
         if (rounded) Icons.Rounded.LocationOn else Icons.Outlined.LocationOn
-    val LockOpen: ImageVector get() =
-        if (rounded) Icons.Rounded.LockOpen else Icons.Outlined.LockOpen
-    val Backspace: ImageVector get() =
-        if (rounded) Icons.Rounded.Backspace else Icons.Outlined.Backspace
     val Lock: ImageVector get() =
         if (rounded) Icons.Rounded.Lock else Icons.Outlined.Lock
     val Map: ImageVector get() =
@@ -788,10 +776,6 @@ object CdsIcons {
         if (rounded) Icons.Rounded.Storage else Icons.Outlined.Storage
     val Storefront: ImageVector get() =
         if (rounded) Icons.Rounded.Storefront else Icons.Outlined.Storefront
-    val TakeoutDining: ImageVector get() =
-        if (rounded) Icons.Rounded.TakeoutDining else Icons.Outlined.TakeoutDining
-    val MoreVert: ImageVector get() =
-        if (rounded) Icons.Rounded.MoreVert else Icons.Outlined.MoreVert
     val Storm: ImageVector get() =
         if (rounded) Icons.Rounded.Storm else Icons.Outlined.Storm
     val Straighten: ImageVector get() =

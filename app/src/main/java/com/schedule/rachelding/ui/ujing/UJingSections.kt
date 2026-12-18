@@ -537,26 +537,23 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     // 探测要先记住「探哪一侧」：授权弹窗回来时列表可能已经变了，
     // 不能再靠 firstOrNull 去猜（猜错就一直探另一台）。
     var pendingProbeId by remember(s.dryerHubId) { mutableStateOf("") }
-    var pickAfterGrant by remember(s.dryerHubId) { mutableStateOf(false) }
     val blePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         val id = pendingProbeId
         pendingProbeId = ""
         if (id.isNotBlank() && grants.isNotEmpty() && grants.values.all { it }) {
-            if (pickAfterGrant) s.dryers.singleOrNull { it.subDeviceId == id && it.canStart }?.let { model.loadDryerModels(it) }
-            else model.probeDryerLocal(ctx, id)
+            model.probeDryerLocal(ctx, id)
         } else {
-            android.widget.Toast.makeText(ctx, "请允许蓝牙权限后再试", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(ctx, "没给蓝牙权限，探测做不了", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    fun probeUnit(unit: DryerUnit, pick: Boolean = false) {
+    fun probeUnit(unit: com.schedule.rachelding.ui.ujing.DryerUnit) {
         if (s.dryerBusy) return
         if (hasBlePerm()) {
-            if (pick) model.loadDryerModels(unit) else model.probeDryerLocal(ctx, unit.subDeviceId)
+            model.probeDryerLocal(ctx, unit.subDeviceId)
         } else {
             pendingProbeId = unit.subDeviceId
-            pickAfterGrant = pick
             blePermLauncher.launch(blePerms)
         }
     }
@@ -770,7 +767,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                         .clickable(enabled = !s.dryerBusy) {
                             // 没绑机柜时，这块就是绑定入口；绑好之后才是「选设备启动」
                             if (placeholder) model.requestScan(UJingTab.Dryer)
-                            else probeUnit(unit, pick = unit.canStart)
+                            else if (unit.idle || unit.stuckBusy) model.loadDryerModels(unit)
+                            // ★ status ∉ {1,3,-1} 的卡片文案是「不可用」，以前压根点不动，
+                            //   用户只能干看着；现在点它 = 强制刷新这台的状态（只打 /status）。
+                            //   刷出 1 就能继续点选档，刷出 3 至少知道是被占了。
+                            else model.refreshDryerStatuses()
                         }
                         .padding(vertical = CdsSpace.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -790,14 +791,19 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                             // status==-1：这次没查到状态。最常见的原因是
                             // 不在设备附近（BLE 状态由设备上报）或网络抖动。
                             unit.status == -1 -> "状态未知"
-                            unit.orderRejected -> "建单报占用 · 点击复查"
-                            unit.busy -> "服务端报占用"
+                            // status=3 但 orderId=0：没人下单占用，只是状态没刷新。
+                            // 不写「占用」——那会让人以为真有人在用。
+                            unit.stuckBusy -> "状态待确认 · 可尝试启动"
+                            unit.busy -> "使用中"
                             unit.idle -> "空闲 · 点击启动"
                             else -> "不可用"
                         },
                         fontSize = CdsType.caption,
                         color = when {
                             placeholder -> InkGray
+                            // 「状态待确认」是机柜侧未复位，不是真占用；
+                            // 已放开可点击尝试，所以用正文色提示可以点。
+                            unit.stuckBusy -> UJingInk
                             unit.idle -> UJingInk
                             else -> InkGray
                         },
@@ -882,10 +888,14 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
 
         // 左右机各自一个探测入口。原来只有一个「探测机柜」按钮，
         // 内部靠 firstOrNull 选机 —— 想查右机却总在问左机，等于白探。
-        val probeTargets = s.dryers.filter { it.subDeviceId.isNotBlank() }
+        val probeTargets = s.dryers.filter { it.stuckBusy || it.status == -1 }
         if (probeTargets.isNotEmpty()) {
             Spacer(Modifier.height(CdsSpace.sm))
-            UJingHint("在机柜旁探测可同步对应机位。探测不会下单或付款。")
+            UJingHint(
+                probeTargets.joinToString("、") { it.name } +
+                    " 的服务端状态不可信（占用但无订单 / 查询失败）。" +
+                    "点下面的按钮分别探测：会先记下服务端状态，连机柜同步完再读一次，两个数写在提示里。"
+            )
             probeTargets.forEach { unit ->
                 Spacer(Modifier.height(CdsSpace.xs))
                 Box(
@@ -895,7 +905,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                         .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                 ) {
                     Text(
-                        "蓝牙探测${unit.name}",
+                        if (s.dryerBusy) "探测中…" else "蓝牙探测${unit.name}",
                         fontSize = CdsType.caption,
                         color = UJingInk,
                     )
@@ -925,15 +935,10 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     // 建单成功后自动拉起支付宝（与充值走同一套 PayTask）
     val dryCtx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(s.dryerPayOrderInfo) {
-        val oid = s.dryerOrderId
-        if (s.dryerPayOrderInfo.isBlank() || !model.beginDryerPayment(oid)) return@LaunchedEffect
-        val act = dryCtx as? android.app.Activity
-        if (act == null) {
-            model.onDryerPaid(oid, false, "无法打开支付宝，请查看未完成订单", dryCtx)
-            return@LaunchedEffect
-        }
+        if (s.dryerPayOrderInfo.isBlank()) return@LaunchedEffect
+        val act = dryCtx as? android.app.Activity ?: return@LaunchedEffect
         UJingPay.payAlipay(act, s.dryerPayOrderInfo) { ok, msg ->
-            model.onDryerPaid(oid, ok, msg, dryCtx)
+            model.onDryerPaid(ok, msg, dryCtx)
         }
     }
 
@@ -948,7 +953,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 200.dp)
-                .verticalScroll(rememberScrollState())
                 .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle)
                 .padding(CdsSpace.sm),

@@ -6,8 +6,6 @@
     <!-- 快递模块：从短信里提取取件码（用户主动点「读取短信」时才读，仅存本机） -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Android 16+ 实况通知（灵动岛）权限：上课提醒用；未授权自动降级为常驻通知 -->
-    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- U净 扫码：饮水 / 吹风 / 洗衣 需要扫描设备二维码 -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -22,12 +20,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- 上课提醒的电池优化豁免（保活引导） -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- 笔记提醒是「今晚 20:00」这类分钟级时刻，需要精确闹钟；未授权时自动退化为非精确 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
-    <!-- 洗衣监控前台服务仍用 specialUse 类型 -->
+    <!-- 上课提醒改为常驻通知：前台服务持有一条低优先级通知，每 30 秒重算 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
@@ -128,7 +124,6 @@
             android:name=".MainActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Timetable" />
 
@@ -186,12 +181,17 @@
                 android:value="洗衣监控：轮询订单进度与洗衣房空位，到点提醒" />
         </service>
 
-        <!-- 上课提醒：AlarmManager 精确排程的闹钟 / 通知「知道了」动作回执 -->
-        <receiver
-            android:name=".notify.ClassNoticeReceiver"
-            android:exported="false" />
+        <!-- 上课提醒：常驻通知服务（不再依赖系统闹钟） -->
+        <service
+            android:name=".notify.ClassNoticeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="课程通知常驻展示：按课表时间刷新下一节课与上课进度" />
+        </service>
 
-        <!-- 开机/更新/改时间后重排上课提醒（goAsync 里跑 scheduler.syncNow，失败静默） -->
+        <!-- 开机/更新后尽力恢复常驻通知服务（受系统限制时静默失败） -->
         <receiver
             android:name=".notify.ClassNoticeBootReceiver"
             android:exported="false">
@@ -362,15 +362,5 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:screenOrientation="portrait" />
 
-        <!-- 外卖柜微信授权抓取：VpnService 只覆盖微信 + cs.guangeiot.com -->
-        <service
-            android:name="com.schedule.rachelding.meal.MealLockerVpnService"
-            android:exported="false"
-            android:label="外卖柜授权抓取"
-            android:permission="android.permission.BIND_VPN_SERVICE">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-        </service>
     </application>
 </manifest>

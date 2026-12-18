@@ -16,12 +16,6 @@ object Net {
         val logging = HttpLoggingInterceptor().apply {
             level = if (debugLogging) HttpLoggingInterceptor.Level.BODY
             else HttpLoggingInterceptor.Level.NONE
-            // header 走 OkHttp 自带的 redactHeader；
-            // ★ BODY 级日志无法脱敏（会把表单 / 响应原文打进 logcat），
-            //   只在临时排查时打开，并自行确认请求体里没有密码 / token。
-            redactHeader("Cookie")
-            redactHeader("Set-Cookie")
-            redactHeader("Authorization")
         }
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)

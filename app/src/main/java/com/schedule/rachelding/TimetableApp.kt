@@ -87,7 +87,6 @@ class TimetableApp : Application() {
         startup.launch {
             val app = this@TimetableApp
             runCatching { com.schedule.rachelding.notify.NoteReminders.reschedule(app) }
-            runCatching { container.settings.migrateClassReminderAdvanceTo20() }
             val settings = runCatching { container.settings.first() }.getOrNull() ?: return@launch
             if (settings.urpHeartbeatServiceEnabled) {
                 runCatching { com.schedule.rachelding.data.ScorePollScheduler.ensure(app) }

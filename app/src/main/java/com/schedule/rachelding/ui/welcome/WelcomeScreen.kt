@@ -1,18 +1,11 @@
 package com.schedule.rachelding.ui.welcome
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.animateColorAsState
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
-import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
-import com.schedule.rachelding.ui.theme.cds.CdsSegmented
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
-import com.schedule.rachelding.ui.glass.liquidPress
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -39,12 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -73,18 +63,10 @@ import com.schedule.rachelding.ui.xuexitong.XuexitongViewModel
 private enum class WelcomeStep(val label: String, val title: String, val subtitle: String) {
     INTRO("欢迎", "欢迎使用 SchedR", "课程、日程与提醒，一站搞定"),
     TEACHING("教务", "连接教务账户", "使用学校教务系统的学号和密码，导入本学期课表。"),
-    SERVICES("服务", "连接校园服务", "连接 U净 与学习通账户，按需登录；不登录也能先用课表。"),
+    SERVICES("服务", "连接校园服务", "学习通账户单独管理，登录后可汇总作业、签到与课程公告。"),
     PREFERENCES("偏好", "按你的习惯看课表", "调整常用设置，之后也能在“我的”里修改。"),
     READY("完成", "设置好了", "你的校园日常，准备就绪。"),
 }
-
-/** 顶栏进度只数真正要配置的 4 步：欢迎页不显示头部，进度条也不含欢迎页。 */
-private val SetupSteps = listOf(
-    WelcomeStep.TEACHING,
-    WelcomeStep.SERVICES,
-    WelcomeStep.PREFERENCES,
-    WelcomeStep.READY,
-)
 
 @Composable
 fun WelcomeScreen(mainModel: MainViewModel) {
@@ -92,16 +74,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
     // Same activity-scoped models as the bottom navigation and account settings.
     val xuexitongModel: XuexitongViewModel = viewModel()
     val xuexitong by xuexitongModel.state.collectAsStateWithLifecycle()
-    val currentIcon by mainModel.iconStyle.collectAsStateWithLifecycle()
-    // U净 与主界面共用同一个 Activity 级 ViewModel（同 key），登录态与「U净」页实时互通。
-    val context = LocalContext.current
-    val ujingFactory = remember(context) {
-        com.schedule.rachelding.ui.ujing.UJingViewModel.Factory(
-            com.schedule.rachelding.data.ujing.UJingStore(context.applicationContext),
-        )
-    }
-    val ujingModel: com.schedule.rachelding.ui.ujing.UJingViewModel = viewModel(factory = ujingFactory)
-    val ujing by ujingModel.state.collectAsStateWithLifecycle()
     XuexitongNotificationPermissionEffect(xuexitongModel)
     var step by rememberSaveable { mutableIntStateOf(main.settings.welcomeStep) }
     var service by rememberSaveable { mutableStateOf<String?>(null) }
@@ -109,7 +81,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
     val holder = rememberSaveableStateHolder()
     val keyboard = LocalSoftwareKeyboardController.current
     val busy = main.loginBusy || main.firstFetchActive || main.welcomeSaving ||
-        xuexitong.busy || ujing.loginBusy
+        xuexitong.busy
 
     fun go(next: Int) {
         keyboard?.hide()
@@ -140,10 +112,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                 step = current,
                 onBack = if (current == WelcomeStep.INTRO) null else ::back,
                 backEnabled = !main.loginBusy && !main.firstFetchActive && !main.welcomeSaving,
-                onJumpStep = { target ->
-                    // 只允许回跳已走过的配置步，且服务子页/保存中不动。
-                    if (!busy && !isService && target < step) go(target)
-                },
                 nextLabel = when {
                     isService -> "返回账户列表"
                     current == WelcomeStep.INTRO -> "开始设置"
@@ -151,17 +119,17 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                     else -> "下一步"
                 },
                 nextEnabled = if (isService) !busy else canContinue,
-                finishIcon = current == WelcomeStep.READY && main.loggedIn,
                 saving = main.welcomeSaving,
                 onNext = {
                     if (isService) { keyboard?.hide(); service = null }
                     else if (current == WelcomeStep.READY) mainModel.finishWelcome()
                     else go(current.ordinal + 1)
                 },
-                // 跳过：只越过当前这一步、停在下一步，不再一步跳完整段引导。
-                // 只有最后一步才收尾（「完成并去登录」/「开始使用」）。
+                // 跳过：任何一步都能一步到位直接进主界面。
+                // 以前只在「教务登录」且没登录时才给，导致第一次装完必须
+                // 一路点到底；现在偏好、教务、学习通都可以不填就跳过。
                 skip = if (current != WelcomeStep.READY && !busy)
-                    ({ go(current.ordinal + 1) }) else null,
+                    ({ mainModel.finishWelcome() }) else null,
                 error = main.welcomeError,
                 servicePage = isService,
             ) {
@@ -190,38 +158,12 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                     WelcomeStep.TEACHING -> TeachingSetup(main, mainModel)
                                     WelcomeStep.SERVICES -> {
                                         SettingsSection {
-                                            SetupAccountItem("U净账户", com.schedule.rachelding.ui.ujing.UJingIcon,
-                                                if (ujing.loggedIn) maskAccount(ujing.mobile) else "手机号 + 验证码登录，饮水、洗浴、吹风与洗衣",
-                                                ujing.loggedIn, ujing.loginBusy) { ujingModel.openLogin() }
                                             SetupAccountItem("学习通账户", CdsIcons.Notifications,
-                                                if (xuexitong.loggedIn) maskAccount(xuexitong.phone).ifBlank { "网页登录" } else "自动汇总作业、签到与课程公告",
+                                                if (xuexitong.loggedIn) maskAccount(xuexitong.phone) else "自动汇总作业、签到与课程公告",
                                                 xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy) { service = "xuexitong" }
                                         }
                                     }
                                     WelcomeStep.PREFERENCES -> {
-                                        SettingsSection("外观") {
-                                            Column(Modifier.fillMaxWidth().padding(CdsSpace.lg),
-                                                verticalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
-                                                Text("深浅模式", color = InkMid, fontSize = CdsType.bodySm)
-                                                CdsSegmented(
-                                                    items = listOf("跟随系统", "浅色", "深色"),
-                                                    selectedIndex = ThemeMode.entries.indexOf(ThemeMode.of(main.settings.themeMode)),
-                                                    onSelect = { i -> mainModel.setThemeMode(ThemeMode.entries[i]) },
-                                                )
-                                                Text("界面风格", color = InkMid, fontSize = CdsType.bodySm)
-                                                CdsSegmented(
-                                                    items = listOf("经典", "极简", "质感", "活泼"),
-                                                    selectedIndex = StyleMode.entries.indexOf(StyleMode.of(main.settings.styleMode)),
-                                                    onSelect = { i -> mainModel.setStyleMode(StyleMode.entries[i]) },
-                                                )
-                                                Text("桌面图标", color = InkMid, fontSize = CdsType.bodySm)
-                                                com.schedule.rachelding.ui.profile.IconStylePicker(
-                                                    current = currentIcon,
-                                                    onPick = { mainModel.setIconStyle(it) },
-                                                )
-                                                Text("点选即预览，返回桌面后生效", color = InkGray, fontSize = CdsType.caption)
-                                            }
-                                        }
                                         SettingsSection {
                                             SettingsSwitchItem("显示周末", CdsIcons.DateRange,
                                                 "显示周六、周日", main.settings.showWeekend,
@@ -234,10 +176,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                             SettingsItem("学期周数", CdsIcons.CalendarMonth,
                                                 value = "${main.settings.termWeeks} 周", divider = true, valueColor = InkMid) { editor = "weeks" }
                                             SettingsItem("上课时间", CdsIcons.Schedule,
-                                                "内置作息，可选不可改",
-                                                value = (com.schedule.rachelding.data.model.PeriodPreset.ofName(main.settings.periodPreset)
-                                                    ?: com.schedule.rachelding.data.model.PeriodPreset.detect(main.settings.periodTimes())
-                                                    ?: com.schedule.rachelding.data.model.PeriodPreset.TGU).label) { editor = "periods" }
+                                                "查看并调整每一节课的时间") { editor = "periods" }
                                         }
                                         if (main.settings.passwordEnc.isBlank())
                                             SettingsHint("教务登录需要验证码，课表在登录时导入一次即可。")
@@ -246,13 +185,10 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                         ReadyMark()
                                         SettingsSection("账户连接") {
                                             SetupStatus("教务账户", if (main.loggedIn) "已保存" else "稍后登录", main.loggedIn)
-                                            SetupStatus("U净账户", if (ujing.loggedIn) "已登录" else "稍后登录", ujing.loggedIn)
                                             SetupStatus("学习通账户", if (xuexitong.loggedIn) "已登录" else "稍后登录", xuexitong.loggedIn && !xuexitong.sessionExpired)
                                         }
                                         SettingsSection("课表偏好") {
                                             SettingsValue("显示周末", if (main.settings.showWeekend) "开启" else "关闭", InkMid)
-                                            SettingsValue("外观", ThemeMode.of(main.settings.themeMode).label + " · " +
-                                                StyleMode.of(main.settings.styleMode).label, InkMid)
                                             SettingsValue("课表来源", "URP 教务系统", InkMid)
                                             SettingsValue("学期周数", "${main.settings.termWeeks} 周", InkMid)
                                         }
@@ -266,10 +202,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
             }
         }
 
-        if (ujing.loginDialog) {
-            com.schedule.rachelding.ui.ujing.UJingLoginDialog(ujing, ujingModel)
-        }
-
         ProfileEditors(editor, main.settings,
             mainModel.termStartOf(main.settings, main.term ?: TermCalculator.autoTerm()), mainModel) { editor = null }
     }
@@ -278,112 +210,55 @@ fun WelcomeScreen(mainModel: MainViewModel) {
 @Composable
 private fun WelcomeLayout(
     step: WelcomeStep, onBack: (() -> Unit)?, backEnabled: Boolean,
-    onJumpStep: (Int) -> Unit,
-    nextLabel: String, nextEnabled: Boolean, finishIcon: Boolean = false,
-    saving: Boolean, onNext: () -> Unit,
+    nextLabel: String, nextEnabled: Boolean, saving: Boolean, onNext: () -> Unit,
     skip: (() -> Unit)?, error: String?, servicePage: Boolean, content: @Composable () -> Unit,
 ) {
-    val showHeader = step != WelcomeStep.INTRO
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) .98f else 1f, tween(if (pressed) 80 else 160), label = "welcome-button")
     Column(Modifier.fillMaxSize().background(appBackground())
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
         .navigationBarsPadding().imePadding()) {
-        AnimatedVisibility(
-            visible = showHeader,
-            enter = fadeIn(tween(CdsMotion.durSnap)) + expandVertically(tween(CdsMotion.durSheet, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(CdsMotion.durFast)) + shrinkVertically(tween(CdsMotion.durFast, easing = FastOutSlowInEasing)),
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg).height(48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        if (onBack != null) {
-                            Box(
-                                Modifier.size(38.dp).clip(CircleShape)
-                                    .liquidPress(enabled = backEnabled, pressedScale = .90f, onClick = onBack),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(CdsIcons.AutoMirroredArrowBack, "上一步",
-                                    tint = InkDark.copy(alpha = if (backEnabled) 1f else .4f))
-                            }
-                        }
-                    }
-                    Text(
-                        text = if (servicePage) "服务账户连接" else "初次设置",
-                        color = InkMid, fontSize = CdsType.body, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    val setupIdx = step.ordinal.coerceIn(1, SetupSteps.size)
-                    Text(
-                        text = "$setupIdx / ${SetupSteps.size}",
-                        color = InkMid, fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(CdsRadius.lg))
-                            .background(if (IsDark) Color.White.copy(alpha = .08f) else Color.Black.copy(alpha = .05f))
-                            .padding(horizontal = CdsSpace.sm, vertical = 4.dp),
-                    )
+        Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                if (onBack != null) IconButton(onClick = onBack, enabled = backEnabled) {
+                    Icon(CdsIcons.AutoMirroredArrowBack, "上一步", tint = InkDark)
                 }
-                WelcomeProgressBar(step = step, interactive = !servicePage && backEnabled, onJumpStep = onJumpStep)
             }
+            Text("初次设置", color = InkMid, fontSize = CdsType.body, modifier = Modifier.weight(1f))
+            Text("${step.ordinal + 1} / ${WelcomeStep.entries.size}", color = InkMid, fontSize = CdsType.bodySm)
         }
-
+        WelcomeProgressBar(step)
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = CdsSpace.sm, bottom = CdsSpace.lg)) {
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = CdsType.bodySm,
                 modifier = Modifier.padding(bottom = CdsSpace.sm))
-
-            val buttonBg by animateColorAsState(
-                targetValue = if (nextEnabled) BrandGreen else BrandGreen.copy(alpha = .36f),
-                animationSpec = tween(CdsMotion.durFast), label = "welcome-button-bg",
-            )
-            val buttonFg = Color.White.copy(alpha = if (nextEnabled) 1f else .72f)
-            Box(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(CdsRadius.xxl)).background(buttonBg)
-                    .liquidPress(enabled = nextEnabled, pressedScale = .975f, onClick = onNext),
-                contentAlignment = Alignment.Center,
-            ) {
+            Button(onClick = onNext, enabled = nextEnabled, interactionSource = interaction,
+                modifier = Modifier.fillMaxWidth().height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                shape = RoundedCornerShape(CdsRadius.xxl), colors = ButtonDefaults.buttonColors(containerColor = BrandGreen)) {
                 if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                 else {
-                    AnimatedContent(
-                        targetState = Triple(nextLabel, servicePage, finishIcon),
-                        transitionSpec = { fadeIn(tween(CdsMotion.durSnap)) togetherWith fadeOut(tween(CdsMotion.durFast)) },
-                        label = "welcome-action-label",
-                    ) { (label, isBackAction, isFinish) ->
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-                            if (isBackAction) Icon(CdsIcons.AutoMirroredArrowBack, null, tint = buttonFg, modifier = Modifier.size(18.dp))
-                            Text(label, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = buttonFg)
-                            if (!isBackAction) Icon(
-                                if (isFinish) CdsIcons.Check else CdsIcons.AutoMirroredArrowForward,
-                                null, tint = buttonFg, modifier = Modifier.size(18.dp),
-                            )
+                    AnimatedContent(nextLabel, transitionSpec = {
+                        fadeIn(tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSnap)) togetherWith fadeOut(tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durFast))
+                    }, label = "welcome-action-label") { label ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(CdsSpace.sm))
+                            Icon(CdsIcons.AutoMirroredArrowForward, null, Modifier.size(18.dp))
                         }
                     }
                 }
             }
-
-            Box(Modifier.fillMaxWidth().height(42.dp), contentAlignment = Alignment.Center) {
-                if (skip != null) {
-                    Text(
-                        text = "暂时跳过，先看后续设置",
-                        color = InkMid, fontSize = CdsType.bodySm, fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(CdsRadius.md))
-                            .liquidPress(pressedScale = .96f, onClick = skip)
-                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                    )
-                } else {
+            Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+                if (skip != null) TextButton(onClick = skip) { Text("暂时跳过", color = InkMid) }
+                else {
                     val hint = when {
-                        servicePage -> "连接成功后将自动返回，也可稍后再添"
-                        step == WelcomeStep.INTRO -> "约 1 分钟完成 · 所有偏好随时可在「我的」修改"
-                        step == WelcomeStep.SERVICES -> "全部可选，U净与学习通页面内也能随时登录"
-                        step == WelcomeStep.PREFERENCES -> "深浅与界面风格即时生效，随时可再调整"
-                        step == WelcomeStep.READY -> "之后可在「我的 → 应用设置」重新打开本引导"
+                        servicePage -> "可以稍后登录"
+                        step == WelcomeStep.SERVICES -> "可跳过，之后也能添加"
+                        step == WelcomeStep.READY -> "之后可在“我的”中修改设置"
                         else -> null
                     }
-                    if (hint != null) Text(hint, color = InkGray, fontSize = CdsType.bodySm, textAlign = TextAlign.Center)
+                    if (hint != null) Text(hint, color = InkMid, fontSize = CdsType.bodySm)
                 }
             }
         }
@@ -391,30 +266,23 @@ private fun WelcomeLayout(
 }
 
 @Composable
-private fun WelcomeProgressBar(step: WelcomeStep, interactive: Boolean, onJumpStep: (Int) -> Unit) {
+private fun WelcomeProgressBar(step: WelcomeStep) {
+    val position by animateFloatAsState(step.ordinal.toFloat(), tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSheet, easing = FastOutSlowInEasing), label = "welcome-step-marker")
     Column(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-            verticalAlignment = Alignment.CenterVertically) {
-            SetupSteps.forEachIndexed { index, item ->
-                val isActive = item == step
-                val isCompleted = item.ordinal < step.ordinal
-                val barColor by animateColorAsState(
-                    targetValue = when {
-                        isActive -> BrandGreen
-                        isCompleted -> BrandGreen.copy(alpha = .42f)
-                        else -> Hairline
-                    },
-                    animationSpec = tween(CdsMotion.durSheet), label = "stepBarColor",
-                )
-                Box(
-                    Modifier.weight(1f).height(4.dp).clip(CircleShape).background(barColor)
-                        .liquidPress(
-                            enabled = interactive && index < step.ordinal,
-                            pressedScale = .94f,
-                            onClick = { onJumpStep(item.ordinal) },
-                        ),
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = (maxWidth - 24.dp) / WelcomeStep.entries.size
+            Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+                WelcomeStep.entries.forEach { _ ->
+                    Box(Modifier.width(width).height(3.dp).clip(CircleShape).background(Hairline))
+                }
             }
+            Box(Modifier.offset(x = (width + 6.dp) * position).width(width).height(3.dp)
+                .clip(CircleShape).background(BrandGreen))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = CdsSpace.sm), horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+            WelcomeStep.entries.forEach { item -> Text(item.label, Modifier.weight(1f),
+                color = if (item == step) BrandGreen else InkMid, textAlign = TextAlign.Center,
+                fontSize = CdsType.bodySm, fontWeight = if (item == step) FontWeight.SemiBold else FontWeight.Normal) }
         }
     }
 }
@@ -445,63 +313,23 @@ private fun WelcomeBody(step: WelcomeStep, title: String, subtitle: String, isSe
 private fun WelcomeIntro() {
     IntroReveal(0, scale = true) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // 图标背后的柔光晕：品牌蓝径向渐变，深色下更亮一点
-            Box(
-                Modifier.size(156.dp).clip(CircleShape).background(
-                    Brush.radialGradient(
-                        listOf(BrandGreen.copy(alpha = if (IsDark) .24f else .14f), Color.Transparent),
-                    ),
-                ),
-            )
-            Image(
-                painter = painterResource(R.drawable.ic_app_logo),
-                contentDescription = "SchedR App 图标",
-                modifier = Modifier.size(104.dp)
-                    .shadow(16.dp, RoundedCornerShape(24.dp),
-                        ambientColor = BrandGreen.copy(alpha = .26f), spotColor = BrandGreen.copy(alpha = .26f))
-                    .clip(RoundedCornerShape(24.dp)),
-            )
+            Image(painterResource(R.drawable.ic_app_logo), "SchedR App 图标", modifier = Modifier.size(128.dp))
         }
     }
     IntroReveal(70) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
-            Text(
-                text = "校园课表与生活助手",
-                color = BrandGreen, fontSize = CdsType.bodySm, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(CdsRadius.pill))
-                    .background(BrandGreenSoft).padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
-            )
-            Text(WelcomeStep.INTRO.title, color = InkDark, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+            Text(WelcomeStep.INTRO.title, color = InkDark, fontSize = CdsType.numLg, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             Text(WelcomeStep.INTRO.subtitle, color = InkMid, fontSize = CdsType.body, lineHeight = 22.sp,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
         }
     }
-    IntroReveal(150) {
+    IntroReveal(140) {
         SettingsSection {
-            WelcomeFeature("课表与日程", "教务自动同步，课前提醒与桌面微件跟着走", CdsIcons.CalendarMonth, divider = true)
-            WelcomeFeature("校园生活", "U净洗衣饮水、宿舍电费、座位预约一个入口", CdsIcons.WaterDrop, divider = true)
-            WelcomeFeature("学习与通知", "学习通作业公告、空教室与成绩查询", CdsIcons.School, divider = true)
-            WelcomeFeature("个性外观", "深浅外观、四种界面风格与桌面微件随心配", CdsIcons.Palette)
+            WelcomeFeature("课程", "教务同步与课表", CdsIcons.CalendarMonth)
         }
     }
-}
-
-@Composable
-private fun WelcomeFeature(title: String, detail: String, icon: ImageVector, divider: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(CdsRadius.md)).background(BrandGreenSoft),
-            contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = InkMid, fontSize = CdsType.bodySm, lineHeight = 18.sp)
-        }
-    }
-    if (divider) HorizontalDivider(Modifier.padding(start = 68.dp), thickness = .5.dp, color = Hairline)
 }
 
 @Composable
@@ -521,6 +349,16 @@ private fun IntroReveal(delayMillis: Long, scale: Boolean = false, content: @Com
         scaleX = if (scale) .96f + .04f * reveal.value else 1f
         scaleY = scaleX
     }) { content() }
+}
+
+@Composable
+private fun WelcomeFeature(title: String, detail: String, icon: ImageVector) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
+        Icon(icon, null, tint = BrandGreen, modifier = Modifier.size(22.dp))
+        Text(title, color = InkDark, fontSize = CdsType.title, fontWeight = FontWeight.Medium)
+        Text(detail, color = InkMid, fontSize = CdsType.body, lineHeight = 20.sp, modifier = Modifier.weight(1f))
+    }
 }
 
 @Composable
