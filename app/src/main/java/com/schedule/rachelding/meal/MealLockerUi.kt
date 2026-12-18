@@ -104,6 +104,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URLDecoder
+import java.net.URLEncoder
 
 /** 一次开箱流程（openMark → takeCode → 可能直接 takeOpen）的结果 */
 private data class TakeFlow(
@@ -304,7 +305,15 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
 
     fun authUrl(): String {
         val cab = cabCode.trim().ifBlank { MealLockerStore.DEFAULT_CAB }
-        return "http://cs.guangeiot.com/meal/?cabCode=$cab&ut=out"
+        val land = "http://cs.guangeiot.com/meal/?cabCode=$cab&ut=out"
+        // 直接给微信 OAuth 授权链接：网页端本地可能缓存着 token，不会再主动跳授权；
+        // 直接走 open.weixin.qq.com 授权 → 回调到 cs.guangeiot.com/meal/?…&code=… 由 VPN 截获
+        val redirect = runCatching { URLEncoder.encode(land, "UTF-8") }.getOrElse { land }
+        return "https://open.weixin.qq.com/connect/oauth2/authorize" +
+            "?appid=wx4a520b563f0235f7" +
+            "&redirect_uri=$redirect" +
+            "&response_type=code&scope=snsapi_base&state=STATE" +
+            "&component_appid=wx38ff8774c89deae8#wechat_redirect"
     }
 
     fun copyAuthUrl() {
