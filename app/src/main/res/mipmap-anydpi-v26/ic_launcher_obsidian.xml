@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    新版桌面图标（adaptive icon）：obsidian
+    背景色 + 108dp 前景（标志落在直径 66dp 安全区内，最远半径 ≤ 32dp）+ Android 13 主题单色层。
+    资源与图标一一对应，不要复用其它图标的 drawable。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_obsidian_background" />
+    <foreground android:drawable="@drawable/ic_launcher_obsidian_fg" />
+    <monochrome android:drawable="@drawable/ic_launcher_obsidian_mono" />
+</adaptive-icon>

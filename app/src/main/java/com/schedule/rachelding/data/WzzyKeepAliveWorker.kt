@@ -20,6 +20,8 @@ import java.io.File
 import java.time.Duration
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
+import com.schedule.rachelding.data.local.replaceTextAtomically
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -41,7 +43,9 @@ class WzzyKeepAliveWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = WzzyPollRules.gate.withLock { poll() }
+
+    private suspend fun poll(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
         val settings = runCatching { SettingsStore(ctx).firstBlocking() }.getOrNull()
             ?: return@withContext Result.success()
@@ -51,12 +55,13 @@ class WzzyKeepAliveWorker(
         val stateStore = WzzyKeepAliveStore(ctx)
 
         // 时段外不跑（与 URP 那套同一个语义：到点自动开、过了自动关）
-        if (!inWindow(settings.wzzyPollStart, settings.wzzyPollEnd)) {
+        if (!settings.copy(urpHeartbeatServiceEnabled = true, pollWindowStart = settings.wzzyPollStart,
+                pollWindowEnd = settings.wzzyPollEnd).shouldPollNow()) {
             log.append("不在轮询时段（${settings.wzzyPollStart}–${settings.wzzyPollEnd}），跳过")
             return@withContext Result.success()
         }
 
-        val base = settings.studyBaseUrl.ifBlank { WZZY_BASE_URL }
+        val base = WZZY_BASE_URL
         val saved = runCatching { StudyAccountsStore(ctx).get(base) }.getOrNull()
         if (saved == null || saved.account.isBlank()) {
             log.append("还没有填梧州账号，跳过")
@@ -67,12 +72,19 @@ class WzzyKeepAliveWorker(
         }
 
         val settingsStore = SettingsStore(ctx)
+        suspend fun active(): Boolean {
+            val latest = settingsStore.first()
+            return latest.wzzyKeepAliveEnabled && StudyAccountsStore(ctx).get(base) == saved &&
+                latest.copy(urpHeartbeatServiceEnabled = true, pollWindowStart = latest.wzzyPollStart,
+                    pollWindowEnd = latest.wzzyPollEnd).shouldPollNow()
+        }
         val repo = WzzyRepository(ctx, settingsStore)
 
         val pwd = runCatching { Crypto.decrypt(saved.passwordEnc) }.getOrNull().orEmpty()
 
         // ① 保证有会话：能用就用，不能用就替用户登录一次
         val ensured = repo.ensureSession(base, saved.account, pwd)
+        if (!active()) return@withContext Result.success()
         if (ensured.isFailure) {
             val msg = ensured.exceptionOrNull()?.message ?: "登录失败"
             log.append("登录失败：$msg")
@@ -99,6 +111,7 @@ class WzzyKeepAliveWorker(
         val result = repo.fetchScores(
             mode = "sjxz1", baseUrl = base, account = saved.account, password = pwd,
         )
+        if (!active()) return@withContext Result.success()
         val pair = result.getOrNull()
         if (pair == null) {
             val msg = result.exceptionOrNull()?.message ?: "抓取失败"
@@ -112,7 +125,9 @@ class WzzyKeepAliveWorker(
         // ③ 比对
         val headers = pair.first
         val rows = pair.second
-        val current = fingerprintOf(headers, rows)
+        val current = WzzyPollRules.fingerprintOf(headers, rows)
+        com.schedule.rachelding.data.local.WzzyScoreCacheStore(ctx).put(
+            WzzyPollRules.cacheKey(base, saved.account), headers, rows, System.currentTimeMillis())
         val store = WzzyScoreFingerprint(ctx, saved.account)
         val previous = store.load()
 
@@ -132,7 +147,7 @@ class WzzyKeepAliveWorker(
             runCatching { ScoreNotifier.notifyScoreLines(ctx, lines) }
         }
 
-        store.save(current)
+        if (current.isNotEmpty()) store.save(current)
         stateStore.write(
             WzzyKeepAliveState(
                 System.currentTimeMillis(), "alive",
@@ -140,32 +155,6 @@ class WzzyKeepAliveWorker(
             ),
         )
         Result.success()
-    }
-
-    private fun inWindow(start: String, end: String): Boolean {
-        val now = LocalTime.now()
-        val s = parse(start) ?: LocalTime.of(7, 0)
-        val e = parse(end) ?: LocalTime.of(23, 0)
-        return if (s <= e) !now.isBefore(s) && !now.isAfter(e) else now >= s || now <= e
-    }
-
-    private fun parse(text: String): LocalTime? = runCatching {
-        val h = text.substringBefore(":").toInt()
-        val m = text.substringAfter(":", "0").toInt()
-        LocalTime.of(h.coerceIn(0, 23), m.coerceIn(0, 59))
-    }.getOrNull()
-
-    /** 课名 → 成绩，用来和上一轮比 */
-    private fun fingerprintOf(headers: List<String>, rows: List<List<String>>): Map<String, String> {
-        val ci = SchoolReports.courseIndex(headers)
-        val si = SchoolReports.scoreIndex(headers)
-        val out = LinkedHashMap<String, String>()
-        for (r in rows) {
-            val name = r.getOrNull(ci)?.trim().orEmpty()
-            if (name.isBlank()) continue
-            out[name] = r.getOrNull(si)?.trim().orEmpty()
-        }
-        return out
     }
 
     companion object {
@@ -212,7 +201,7 @@ class WzzyPollLog(context: Context) {
             val all = ("[$stamp] $line" to readLines().take(299)).let { (new, old) ->
                 listOf(new) + old
             }
-            file.writeText(all.joinToString("\n"))
+            file.replaceTextAtomically(all.joinToString("\n"))
         }
     }
 
@@ -227,12 +216,13 @@ class WzzyPollLog(context: Context) {
 
 /** 梧州成绩基线：课名 → 成绩 */
 class WzzyScoreFingerprint(context: Context, private val account: String) {
+    private val owner = com.schedule.rachelding.data.local.courseOwner(WZZY_BASE_URL, account)
     private val file = File(context.applicationContext.filesDir, "wzzy_score_fingerprint.json")
 
     fun load(): Map<String, String> = runCatching {
         if (!file.exists()) return emptyMap()
         val root = JSONObject(file.readText())
-        val obj = root.optJSONObject(account) ?: return emptyMap()
+        val obj = root.optJSONObject(owner) ?: root.optJSONObject(account) ?: return emptyMap()
         val out = LinkedHashMap<String, String>()
         obj.keys().forEach { k -> out[k] = obj.optString(k) }
         out
@@ -245,8 +235,28 @@ class WzzyScoreFingerprint(context: Context, private val account: String) {
                 .getOrDefault(JSONObject()) else JSONObject()
             val obj = JSONObject()
             data.forEach { (k, v) -> obj.put(k, v) }
-            root.put(account, obj)
-            file.writeText(root.toString())
+            root.remove(account)
+            root.put(owner, obj)
+            file.replaceTextAtomically(root.toString())
         }
+    }
+}
+
+internal object WzzyPollRules {
+    val gate = kotlinx.coroutines.sync.Mutex()
+    fun cacheKey(base: String, account: String, exam: Boolean = false, mode: String = "sjxz1") =
+        com.schedule.rachelding.data.local.courseOwner(base, account) + "|$exam|$mode"
+
+    /** 相同课名按学期、课程号和考试批次分组，保留重复成绩。 */
+    fun fingerprintOf(headers: List<String>, rows: List<List<String>>): Map<String, String> {
+        val ci = SchoolReports.courseIndex(headers)
+        val si = SchoolReports.scoreIndex(headers)
+        val identity = headers.indices.filter { i ->
+            listOf("学期", "学年", "课程号", "课程代码", "考试类型", "考试时间", "考试性质").any { headers[i].contains(it) }
+        }
+        return rows.filter { it.getOrNull(ci)?.isNotBlank() == true }.groupBy { row ->
+            (listOf(row[ci].trim()) + identity.map { row.getOrNull(it).orEmpty().trim() })
+                .filter { it.isNotBlank() }.joinToString(" · ")
+        }.mapValues { (_, records) -> records.map { it.getOrNull(si).orEmpty().trim() }.sorted().joinToString(" / ") }
     }
 }

@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.homework
 
+import com.schedule.rachelding.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,8 +79,11 @@ import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilEnter
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.rememberEmilEnter
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.cds.CdsCard
 import com.schedule.rachelding.ui.theme.cds.CdsDotMode
@@ -94,6 +99,8 @@ import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.orInstant
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -106,68 +113,115 @@ fun HomeworkDetailScreen(
     /** 列表里的剩余时间文案（「剩余329小时20分钟」），没有就空。 */
     leftText: String = "",
     submitting: Boolean,
+    uploading: Boolean,
+    confirmedAnswers: Map<String, String>?,
+    localAnswers: Map<String, String>?,
+    awaitingCheck: Boolean,
+    verifiedSubmission: Boolean,
+    localSaveFailed: Boolean,
+    onEdit: (Map<String, String>) -> Unit,
+    onRecheck: () -> Unit,
     message: String?,
     messageIsError: Boolean,
     onBack: () -> Unit,
     onSaveDraft: (Map<String, String>) -> Unit,
     onSubmit: (Map<String, String>) -> Unit,
     onConsumeMessage: () -> Unit,
-    onUploadImage: (String, ByteArray) -> Unit = { _, _ -> },
+    onUploadImage: (String, ByteArray, String, String) -> Unit = { _, _, _, _ -> },
     onOpenAttachment: (String) -> Unit = {},
     attachmentEvent: HomeworkUiState.AttachmentEvent? = null,
-    onConsumeAttachment: () -> Unit = {},
+    onConsumeAttachment: (Long) -> Unit = {},
     onRedo: () -> Unit = {},
-    onUploadFile: (String, ByteArray, String) -> Unit = { _, _, _ -> },
+    onUploadFile: (String, ByteArray, String, String) -> Unit = { _, _, _, _ -> },
     /** 加载作业图片（答案图），带会话。 */
     imageLoader: suspend (String) -> ByteArray = { ByteArray(0) },
 ) {
     val ctx = LocalContext.current
-    var pickFor by remember { mutableStateOf<String?>(null) }
-    var fileFor by remember { mutableStateOf<String?>(null) }
-    val filePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
-    ) { uri ->
-        val qid = fileFor
-        if (uri != null && qid != null) {
-            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "attachment.bin"
-            val bytes = runCatching {
-                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()
-            if (bytes != null) onUploadFile(qid, bytes, name)
+    val scope = rememberCoroutineScope()
+    var reading by remember(detail) { mutableStateOf(0) }
+    val locked = detail.readOnly || awaitingCheck || verifiedSubmission
+    val busy = submitting || uploading || reading > 0 || attachmentEvent != null
+    fun readAnswer(uri: android.net.Uri, qid: String, photo: Boolean) {
+        if (locked || submitting || reading > 0) return
+        reading++
+        scope.launch {
+            try {
+                val (name, bytes, mime) = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val resolver = ctx.contentResolver
+                    val mime = resolver.getType(uri)?.takeIf { '/' in it }
+                        ?: if (photo) "image/jpeg" else "application/octet-stream"
+                    val col = android.provider.OpenableColumns.DISPLAY_NAME
+                    val name = runCatching { resolver.query(uri, arrayOf(col), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    } }.getOrNull() ?: "attachment.bin"
+                    val bytes = resolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(32768)
+                        while (true) {
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            require(out.size() + n <= 16 * 1024 * 1024) { "附件超过 16 MiB，请先压缩" }
+                            out.write(buffer, 0, n)
+                        }
+                        require(out.size() > 0) { "不能上传空文件" }
+                        out.toByteArray()
+                    } ?: error("无法读取所选文件")
+                    Triple(name, bytes, mime)
+                }
+                if (photo) onUploadImage(qid, bytes, name, mime) else onUploadFile(qid, bytes, name, mime)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                android.widget.Toast.makeText(ctx, e.message ?: "附件读取失败", android.widget.Toast.LENGTH_LONG).show()
+            } finally { reading-- }
         }
+    }
+    var pickFor by remember(detail) { mutableStateOf<String?>(null) }
+    var fileFor by remember(detail) { mutableStateOf<String?>(null) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) fileFor?.let { readAnswer(uri, it, false) }
         fileFor = null
     }
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
-    ) { uri ->
-        val qid = pickFor
-        if (uri != null && qid != null) {
-            val bytes = runCatching {
-                ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()
-            if (bytes != null) onUploadImage(qid, bytes)
-        }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) pickFor?.let { readAnswer(uri, it, true) }
         pickFor = null
     }
-
+    val initial = remember(detail) { detail.questions.filter { it.existingAnswer.isNotBlank() }
+        .associate { it.questionId to it.existingAnswer } }
     val answers = remember(detail) {
-        mutableStateMapOf<String, String>().apply {
-            detail.questions.forEach { q ->
-                if (q.existingAnswer.isNotBlank()) put(q.questionId, q.existingAnswer)
-            }
+        mutableStateMapOf<String, String>().apply { putAll(initial); putAll(localAnswers.orEmpty()) }
+    }
+    fun edit(questionId: String, value: String) {
+        if (locked || submitting) return
+        answers[questionId] = value
+        onEdit(answers.toMap())
+    }
+    var leave by remember(detail) { mutableStateOf(false) }
+    val back: () -> Unit = {
+        when {
+            submitting -> android.widget.Toast.makeText(ctx, "正在提交，请稍候", android.widget.Toast.LENGTH_SHORT).show()
+            busy || (!locked && answers.toMap() != (confirmedAnswers ?: initial)) -> leave = true
+            else -> onBack()
         }
     }
-
+    androidx.activity.compose.BackHandler(onBack = back)
+    if (leave) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { leave = false },
+        title = { Text("离开作答页？") },
+        text = { Text(if (localSaveFailed) "本机草稿保存失败，离开可能丢失答案。请先重试或暂存。"
+            else "未暂存的答案仅保留在本机。离开会取消尚未完成的附件处理。") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { leave = false; onBack() }) { Text("离开") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { leave = false }) { Text("继续作答") } },
+    )
     LaunchedEffect(attachmentEvent) {
         val e = attachmentEvent ?: return@LaunchedEffect
+        if (e.work != detail.workId) return@LaunchedEffect
         val cur = answers[e.questionId].orEmpty()
-        answers[e.questionId] = if (cur.isBlank()) e.html else cur + e.html
-        onConsumeAttachment()
+        edit(e.questionId, if (cur.isBlank()) e.html else cur + e.html)
+        onConsumeAttachment(e.id)
     }
 
     var viewer by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
     val questionListState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     var confirmSubmit by remember { mutableStateOf(false) }
     var sheetExpanded by remember { mutableStateOf(false) }
     var confirmClearQuestion by remember { mutableStateOf<HomeworkQuestion?>(null) }
@@ -178,10 +232,10 @@ fun HomeworkDetailScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(HwColor.bg).imePadding()) {
+    Column(Modifier.fillMaxSize().background(appBackground()).imePadding()) {
         HwTopBar(
             title = "作业详情",
-            onBack = onBack,
+            onBack = back,
         ) {
             if (detail.questions.isNotEmpty()) {
                 Row(
@@ -195,13 +249,13 @@ fun HomeworkDetailScreen(
                     Icon(
                         imageVector = CdsIcons.AutoMirroredList,
                         contentDescription = "答题卡",
-                        tint = if (sheetExpanded) Color.White else HwColor.brandOnSoft,
+                        tint = if (sheetExpanded) com.schedule.rachelding.ui.theme.AccentOnColor else HwColor.brandOnSoft,
                         modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "$answered/${detail.questions.size}",
-                        color = if (sheetExpanded) Color.White else HwColor.brandOnSoft,
+                        color = if (sheetExpanded) com.schedule.rachelding.ui.theme.AccentOnColor else HwColor.brandOnSoft,
                         fontSize = CdsType.label,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -249,6 +303,16 @@ fun HomeworkDetailScreen(
             }
         }
 
+        if (awaitingCheck) {
+            androidx.compose.material3.TextButton(enabled = !submitting, onClick = onRecheck) {
+                Text(if (submitting) "正在核对…" else "重新核对记录（不会再次提交）")
+            }
+        }
+        if (localSaveFailed) {
+            if (!locked) androidx.compose.material3.TextButton(onClick = { onEdit(answers.toMap()) }) {
+                Text("本机草稿保存失败，点此重试")
+            } else Text("本机草稿更新失败，请保留当前页面并核对记录")
+        }
         if (detail.attachments.isNotEmpty()) {
             Column(
                 Modifier
@@ -338,10 +402,10 @@ fun HomeworkDetailScreen(
                 QuestionCard(
                     question = q,
                     value = answers[q.questionId].orEmpty(),
-                    editable = !detail.readOnly,
-                    canUpload = detail.upload.ready,
+                    editable = !locked && !submitting,
+                    canUpload = detail.upload.ready && !locked && !submitting,
                     isAnswered = q.answeredBy(answers[q.questionId].orEmpty()),
-                    onChange = { answers[q.questionId] = it },
+                    onChange = { edit(q.questionId, it) },
                     onPickImage = {
                         pickFor = q.questionId
                         picker.launch("image/*")
@@ -376,7 +440,7 @@ fun HomeworkDetailScreen(
         }
 
         // 底部唯一操作栏（只读栏 / 双按钮提交栏）
-        if (detail.readOnly) {
+        if (locked) {
             Column(Modifier.fillMaxWidth().background(HwColor.card).navigationBarsPadding()) {
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(HwColor.hairline))
                 Row(
@@ -408,7 +472,11 @@ fun HomeworkDetailScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "仅可查看作答详情，当前不可提交",
+                            when {
+                                awaitingCheck -> "等待核对，已暂停再次提交"
+                                verifiedSubmission -> "已提交并核对"
+                                else -> "仅可查看作答详情，当前不可提交"
+                            },
                             color = HwColor.muted,
                             fontSize = CdsType.caption,
                         )
@@ -435,18 +503,18 @@ fun HomeworkDetailScreen(
                         CdsButton(
                             text = if (submitting) "处理中…" else "暂存草稿",
                             onClick = { onSaveDraft(answers.toMap()) },
-                            enabled = !submitting,
-                            loading = submitting,
+                            enabled = !busy,
+                            loading = busy,
                             icon = CdsIcons.EditNote,
                             size = CdsButtonSize.LG,
                             variant = CdsButtonVariant.Outline,
                             modifier = Modifier.weight(1f),
                         )
                         CdsButton(
-                            text = if (submitting) "提交中…" else "提交作业",
+                            text = if (busy && !submitting) "处理附件中…" else if (submitting) "提交中…" else stringResource(R.string.homework_submit),
                             onClick = { confirmSubmit = true },
-                            enabled = !submitting,
-                            loading = submitting,
+                            enabled = !busy,
+                            loading = busy,
                             icon = CdsIcons.CloudUpload,
                             size = CdsButtonSize.LG,
                             variant = CdsButtonVariant.Primary,
@@ -480,7 +548,7 @@ fun HomeworkDetailScreen(
             title = { Text("确认提交作业", color = HwColor.ink, fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "提交后通常不能撤回。\n已答 $answered/${detail.questions.size} 题，建议先「暂存草稿」核对一遍。",
+                    stringResource(R.string.homework_submit_summary, answered, detail.questions.size),
                     color = HwColor.sub,
                     fontSize = CdsType.body,
                     lineHeight = 20.sp,
@@ -491,7 +559,7 @@ fun HomeworkDetailScreen(
                     text = "确认交卷",
                     onClick = {
                         confirmSubmit = false
-                        onSubmit(answers.toMap())
+                        if (!busy) onSubmit(answers.toMap())
                     },
                     icon = CdsIcons.CheckCircle,
                     size = CdsButtonSize.MD,
@@ -529,7 +597,7 @@ fun HomeworkDetailScreen(
                 CdsButton(
                     text = "确认清空",
                     onClick = {
-                        answers[q.questionId] = ""
+                        edit(q.questionId, "")
                         confirmClearQuestion = null
                     },
                     icon = CdsIcons.DeleteOutline,
@@ -1029,16 +1097,14 @@ private fun HwAsyncImageBox(
     onClick: () -> Unit,
     overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
 ) {
-    var bytes by remember(url) { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(url) {
-        if (url.isNotBlank()) bytes = runCatching { loader(url) }.getOrNull()
-    }
-    val bmp = remember(bytes) {
-        bytes?.takeIf { it.isNotEmpty() }?.let {
-            runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                .getOrNull()?.asImageBitmap()
+    val thumbnails = LocalHomeworkThumbnails.current
+    var decoded by remember(thumbnails, url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(thumbnails, url) {
+        if (url.isNotBlank()) decoded = withContext(kotlinx.coroutines.Dispatchers.IO) {
+            thumbnails.get(url, loader)
         }
     }
+    val bmp = decoded
     Box(
         modifier
             .clip(shape)
@@ -1433,7 +1499,7 @@ private fun OptionList(
                 ) {
                     Text(
                         opt.label.take(1),
-                        color = if (checked) Color.White else HwColor.sub,
+                        color = if (checked) com.schedule.rachelding.ui.theme.AccentOnColor else HwColor.sub,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1550,7 +1616,7 @@ private fun InputBox(
 /** 作答页加载骨架（105° CDS 斜向扫光）。 */
 @Composable
 fun HomeworkDetailSkeleton(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(HwColor.bg)) {
+    Column(Modifier.fillMaxSize().background(appBackground())) {
         HwTopBar(title = "作业详情", onBack = onBack)
 
         Column(

@@ -26,11 +26,16 @@ class SchoolNetworkPolicyTest {
         }.toSet()
     }
 
-    @Test fun schoolHttpExceptionOnlyCoversExactHost() {
+    @Test fun privatePolicyOnlyAddsExactWzzyHost() {
+        // 公开源码导出副本不含 src/priv（私有网络配置只存在于私有仓库/私有源集），
+        // 此时跳过私有与公开配置的比对，避免公开副本单测因文件不存在而红。
+        org.junit.Assume.assumeTrue(
+            "公开源码副本不含 src/priv，跳过私有网络配置比对",
+            File("src/priv/res/xml/network_security_config.xml").exists(),
+        )
         val school = URI(WZZY_BASE_URL)
-        val hosts = exceptions("main")
-        val expected = if (school.scheme == "http") setOf(school.host to "false") else emptySet()
-        assertEquals(expected, hosts.filter { it.first == school.host }.toSet())
+        val extra = if (school.scheme == "http") setOf(school.host to "false") else emptySet()
+        assertEquals(exceptions("main") + extra, exceptions("priv"))
     }
 
     @Test fun schoolClientRejectsChangesToHostPortOrProtocol() {

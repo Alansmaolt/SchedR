@@ -61,6 +61,8 @@ class WidgetPreviewActivity : ComponentActivity() {
         }
         pinRow.addView(pinButton("添加 2×2 到桌面", Widget2x2Provider::class.java))
         pinRow.addView(pinButton("添加 4×2 到桌面", Widget4x2Provider::class.java))
+        pinRow.addView(pinButton("添加 喝水 到桌面", WaterControlWidgetProvider::class.java))
+        pinRow.addView(pinButton("添加 洗澡 到桌面", ShowerControlWidgetProvider::class.java))
         column.addView(pinRow)
         if (intent.getBooleanExtra("screenshot", false)) pinRow.visibility = View.GONE
 

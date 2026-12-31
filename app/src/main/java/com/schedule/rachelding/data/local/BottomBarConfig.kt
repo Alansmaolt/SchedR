@@ -46,12 +46,12 @@ data class BottomBarConfig(
          * 课表退到第二位，点一下就到，但不再抢占首屏。
          */
         val DEFAULT_VISIBLE = listOf(
-            TabId.SCHEDULE, TabId.COURSE, TabId.UJING, TabId.STUDY, TabId.PROFILE,
+            TabId.SCHEDULE, TabId.COURSE, TabId.UJING, TabId.STUDY,
         )
 
         /** 改造前的默认顺序，仅用于迁移判定 */
         private val LEGACY_VISIBLE = listOf(
-            TabId.COURSE, TabId.SCHEDULE, TabId.UJING, TabId.STUDY, TabId.PROFILE,
+            TabId.COURSE, TabId.SCHEDULE, TabId.UJING, TabId.STUDY,
         )
 
         /** 最少保留几个：只剩 1 个时底栏失去意义，也撑不满宽度 */
@@ -116,19 +116,21 @@ data class BottomBarConfig(
 object TabId {
     const val COURSE = "course"      // 课程（课表）
     const val SCHEDULE = "schedule"  // 日程
-    const val UJING = "ujing"        // U净
+    /** 原 U净：现为「服务」（U净 / 外卖 / 哈啰） */
+    const val UJING = "ujing"        // 服务（原 U净）
     const val STUDY = "study"        // 学习
-    const val PROFILE = "profile"    // 我的
+    /** 已从底栏移除：个人中心改由首页/课表右上角头像进入（常量保留，供旧配置识别与丢弃） */
+    const val PROFILE = "profile"
 
-    val ALL = listOf(COURSE, SCHEDULE, UJING, STUDY, PROFILE)
+    val ALL = listOf(COURSE, SCHEDULE, UJING, STUDY)
 
     /** 展示名，与 MainScaffold.TabDefs 的 label 一致 */
     fun label(id: String): String = when (id) {
         COURSE -> "课程"
         // 「日程」原本是今日时间轴，内容已经不止课程：天气、常用应用、今日安排都在这里，
         // 改名首页更贴实际用途，也不再和「课程」两个字撞在一起。
-        SCHEDULE -> "首页"
-        UJING -> "U净"
+        SCHEDULE -> "今日"
+        UJING -> "服务"
         STUDY -> "学习"
         PROFILE -> "我的"
         else -> id

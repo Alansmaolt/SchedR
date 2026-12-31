@@ -1,6 +1,7 @@
 package com.schedule.rachelding.data.ujing
 
 import android.content.Context
+import com.schedule.rachelding.data.local.replaceTextAtomically
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -22,6 +23,9 @@ private val Context.ujingDataStore by preferencesDataStore(name = "ujing_account
  * U净 是消费类账号，与学号体系无关，混在一起会在退出登录时误清。
  */
 class UJingStore(private val context: Context) {
+
+    /** 供需要 Context 的旁路组件（如桌面小组件刷新）使用 */
+    val appContext: Context get() = context.applicationContext
 
     /**
      * 收藏的洗衣房（只存 storeId）。
@@ -54,7 +58,7 @@ class UJingStore(private val context: Context) {
     }.getOrDefault("")
 
     fun saveStoresCacheRaw(raw: String) {
-        runCatching { storesFile.writeText(raw) }
+        runCatching { storesFile.replaceTextAtomically(raw) }
     }
 
     /**

@@ -11,6 +11,12 @@ class XuexitongStore(context: Context) {
     private val prefs = context.getSharedPreferences("xuexitong_account", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
+    fun homeworkScope(): String = synchronized(prefs) {
+        prefs.getString("homework_scope", null)?.let { return@synchronized it }
+        if (!prefs.contains(KEY_COOKIES)) return@synchronized ""
+        java.util.UUID.randomUUID().toString().also { prefs.edit().putString("homework_scope", it).apply() }
+    }
+
     fun phone(): String = prefs.getString(KEY_PHONE, "").orEmpty()
 
     fun password(): String? = prefs.getString(KEY_PASSWORD, null)
@@ -25,6 +31,7 @@ class XuexitongStore(context: Context) {
             .putString(KEY_COOKIES, runCatching { Crypto.encrypt(cookiesJson) }.getOrDefault(""))
             .putBoolean(KEY_WEB_LOGIN, false)
             .putBoolean(KEY_SESSION_EXPIRED, false)
+        if (changed || homeworkScope().isBlank()) editor.putString("homework_scope", java.util.UUID.randomUUID().toString())
         if (changed) {
             editor.remove(KEY_NOTICES)
                 .remove(KEY_LOCAL_READ)
@@ -53,6 +60,7 @@ class XuexitongStore(context: Context) {
         val switching = phone().isNotBlank() || !isWebLogin()
         val editor = prefs.edit()
             .putString(KEY_COOKIES, runCatching { Crypto.encrypt(cookiesJson) }.getOrDefault(""))
+            .putString("homework_scope", java.util.UUID.randomUUID().toString())
             .putBoolean(KEY_WEB_LOGIN, true)
             .putBoolean(KEY_SESSION_EXPIRED, false)
             .remove(KEY_PHONE)

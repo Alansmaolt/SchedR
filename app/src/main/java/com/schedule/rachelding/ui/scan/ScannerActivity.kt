@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.scan
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import android.Manifest
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -53,8 +55,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +85,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,6 +119,7 @@ class ScannerActivity : ComponentActivity() {
         const val EXTRA_TITLE = "scan_title"
         const val EXTRA_HINT = "scan_hint"
         const val EXTRA_SUB = "scan_sub"
+        const val EXTRA_SECONDARY_ACTION = "scan_secondary_action"
         const val EXTRA_RESULT = "scan_result"
     }
 
@@ -126,15 +134,18 @@ class ScannerActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
 
+        com.schedule.rachelding.ui.theme.ThemeMirror.restore(this)
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "扫码"
         val hint = intent.getStringExtra(EXTRA_HINT) ?: "把二维码放进取景框"
         val sub = intent.getStringExtra(EXTRA_SUB).orEmpty()
+        val manualDeviceNumber = intent.getBooleanExtra(EXTRA_SECONDARY_ACTION, false)
 
         setContent {
             ScannerScreen(
                 title = title,
                 hint = hint,
                 subHint = sub,
+                manualDeviceNumber = manualDeviceNumber,
                 onBack = { if (!isFinishing) finish() },
                 onDecoded = { raw ->
                     if (delivered.compareAndSet(false, true)) {
@@ -154,6 +165,7 @@ class ScanContract : ActivityResultContract<ScanContract.Request, String?>() {
         val title: String = "扫码",
         val hint: String = "把二维码放进取景框",
         val subHint: String = "",
+        val manualDeviceNumber: Boolean = false,
     )
 
     override fun createIntent(context: Context, input: Request): Intent =
@@ -161,6 +173,7 @@ class ScanContract : ActivityResultContract<ScanContract.Request, String?>() {
             .putExtra(ScannerActivity.EXTRA_TITLE, input.title)
             .putExtra(ScannerActivity.EXTRA_HINT, input.hint)
             .putExtra(ScannerActivity.EXTRA_SUB, input.subHint)
+            .putExtra(ScannerActivity.EXTRA_SECONDARY_ACTION, input.manualDeviceNumber)
 
     override fun parseResult(resultCode: Int, intent: Intent?): String? =
         if (resultCode == Activity.RESULT_OK) {
@@ -175,6 +188,7 @@ private fun ScannerScreen(
     title: String,
     hint: String,
     subHint: String,
+    manualDeviceNumber: Boolean,
     onBack: () -> Unit,
     onDecoded: (String) -> Unit,
 ) {
@@ -205,6 +219,9 @@ private fun ScannerScreen(
     var torchOn by remember { mutableStateOf(false) }
     var zoomRatio by remember { mutableStateOf(1f) }
     var providerRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    val scanPaused = remember { AtomicBoolean(false) }
+    var showManualEntry by remember { mutableStateOf(false) }
+    var deviceNumber by remember { mutableStateOf("") }
     val previewView = remember {
         PreviewView(ctx).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -224,13 +241,14 @@ private fun ScannerScreen(
             .build()
         analysis.setAnalyzer(analysisExecutor) { proxy ->
             try {
+                if (scanPaused.get()) return@setAnalyzer
                 // 单线程复用亮度缓冲区，每秒最多分析 8 帧，预览不降帧。
                 val now = SystemClock.elapsedRealtime()
                 if (now < nextFrame) return@setAnalyzer
                 nextFrame = now + 125L
                 val y = proxy.planes.firstOrNull() ?: return@setAnalyzer
                 val value = decoder.frame(y.buffer, proxy.width, proxy.height, y.rowStride, y.pixelStride)
-                if (value != null) scope.launch { onDecoded(value) }
+                if (value != null) scope.launch { if (!scanPaused.get()) onDecoded(value) }
             } finally {
                 proxy.close()
             }
@@ -255,19 +273,25 @@ private fun ScannerScreen(
         }
     }
 
-    // 相册里的码：截图、别人发来的图也能扫
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    // 系统照片选择器只授权用户选中的图片，不请求整库媒体权限。
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri == null) {
+            scanPaused.set(false)
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 try {
                     ctx.decodePhoto(uri)
                 } catch (_: Exception) {
-                    null // 相册可在选中后撤回权限，或返回损坏的图片。
+                    null // 选中后撤回 URI 授权或返回损坏图片时安全失败。
                 }
             }
             if (text != null) onDecoded(text)
-            else Toast.makeText(ctx, "未识别到二维码，请换张图片重试", Toast.LENGTH_SHORT).show()
+            else {
+                Toast.makeText(ctx, "未识别到二维码，请换张图片重试", Toast.LENGTH_SHORT).show()
+                scanPaused.set(false)
+            }
         }
     }
 
@@ -291,82 +315,62 @@ private fun ScannerScreen(
         }
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val holeSide: Dp = (maxWidth - 124.dp).coerceAtMost(330.dp)
-            val holeTop: Dp = maxHeight * 0.30f
-
-            val line = rememberInfiniteTransition(label = "scan")
-            val t by line.animateFloat(
+            val sweep = rememberInfiniteTransition(label = "scanner_sweep")
+            val progress by sweep.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(2800, easing = LinearEasing),
+                    animation = tween(2400, easing = LinearEasing),
                     repeatMode = RepeatMode.Reverse,
                 ),
-                label = "line",
+                label = "scanner_line",
             )
-
             Canvas(Modifier.fillMaxSize()) {
-                val side = holeSide.toPx()
-                val left = (size.width - side) / 2f
-                val top = holeTop.toPx()
-                val hole = Rect(left, top, left + side, top + side)
-                val radius = 28.dp.toPx()
-
-                // 压暗：EvenOdd 一次画完，取景洞里是透出来的画面
-                val mask = Path().apply {
-                    fillType = PathFillType.EvenOdd
-                    addRect(Rect(0f, 0f, size.width, size.height))
-                    addRoundRect(RoundRect(hole, CornerRadius(radius)))
-                }
-                drawPath(mask, Color.Black.copy(alpha = 0.66f))
-
-                // 四角：只画角，不画整框
-                val ln = 38.dp.toPx()
-                val sw = 5.dp.toPx()
-                val pad = 2.dp.toPx()
-                val corners = listOf(
-                    Offset(hole.left + pad, hole.top + pad) to (1f to 1f),
-                    Offset(hole.right - pad, hole.top + pad) to (-1f to 1f),
-                    Offset(hole.left + pad, hole.bottom - pad) to (1f to -1f),
-                    Offset(hole.right - pad, hole.bottom - pad) to (-1f to -1f),
-                )
-                corners.forEach { (p, dir) ->
-                    val (dx, dy) = dir
-                    drawLine(BrandGreen, p, Offset(p.x + dx * ln, p.y), strokeWidth = sw, cap = StrokeCap.Round)
-                    drawLine(BrandGreen, p, Offset(p.x, p.y + dy * ln), strokeWidth = sw, cap = StrokeCap.Round)
-                }
-
-                // 扫描线：一条 1.5dp 的细线，两头渐隐，下面一层很淡的柔光。
-                // 之前是一条 28dp 高的渐变带，粗、糊、抢视线。
-                val inset = 12.dp.toPx()
-                val y = hole.top + inset + t * (hole.height - inset * 2)
-                val lw = 1.5.dp.toPx()
-                val glow = 5.dp.toPx()
+                val lineY = size.height * (0.15f + progress * 0.60f)
+                val tail = 48.dp.toPx()
                 drawRect(
                     brush = Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.5f to BrandGreen.copy(alpha = 0.20f),
+                        0.5f to Color(0xFF7CE2B0).copy(alpha = 0.22f),
                         1f to Color.Transparent,
-                        startY = y - glow,
-                        endY = y + glow,
+                        startY = lineY - tail,
+                        endY = lineY + tail,
                     ),
-                    topLeft = Offset(hole.left + inset, y - glow),
-                    size = Size(hole.width - inset * 2, glow * 2),
+                    topLeft = Offset(0f, lineY - tail),
+                    size = Size(size.width, tail * 2),
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.62f),
+                        1f to Color.Transparent,
+                        startY = 0f,
+                        endY = 260.dp.toPx(),
+                    ),
+                    size = Size(size.width, 260.dp.toPx()),
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.76f),
+                        startY = size.height - 390.dp.toPx(),
+                        endY = size.height,
+                    ),
+                    topLeft = Offset(0f, size.height - 390.dp.toPx()),
+                    size = Size(size.width, 390.dp.toPx()),
                 )
                 drawRect(
                     brush = Brush.horizontalGradient(
                         0f to Color.Transparent,
-                        0.14f to BrandGreen.copy(alpha = 0.30f),
-                        0.5f to BrandGreen,
-                        0.86f to BrandGreen.copy(alpha = 0.30f),
+                        0.12f to Color(0xFF7CE2B0).copy(alpha = 0.48f),
+                        0.5f to Color(0xFF7CE2B0),
+                        0.88f to Color(0xFF7CE2B0).copy(alpha = 0.48f),
                         1f to Color.Transparent,
                     ),
-                    topLeft = Offset(hole.left + inset, y - lw / 2f),
-                    size = Size(hole.width - inset * 2, lw),
+                    topLeft = Offset(0f, lineY - 1.dp.toPx()),
+                    size = Size(size.width, 2.dp.toPx()),
                 )
             }
 
-            // 顶部：返回 + 标题
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -378,7 +382,7 @@ private fun ScannerScreen(
                     Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.12f))
+                        .background(Color.Black.copy(alpha = 0.26f))
                         .emilTap(onTap = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -388,35 +392,41 @@ private fun ScannerScreen(
                 Text(title, fontSize = CdsType.titleLg, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
 
-            // 取景洞下面的提示
             Column(
-                Modifier.fillMaxWidth().padding(top = holeTop + holeSide + CdsSpace.xxl),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(hint, fontSize = CdsType.title, color = Color.White.copy(alpha = 0.94f))
-                if (subHint.isNotBlank()) {
-                    Spacer(Modifier.height(CdsSpace.xs))
-                    Text(subHint, fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.55f))
-                }
-            }
-
-            // 底部：手电筒 + 相册
-            Row(
                 Modifier
                     .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(bottom = CdsSpace.huge),
-                horizontalArrangement = Arrangement.spacedBy(56.dp),
+                    .padding(horizontal = CdsSpace.xl)
+                    .padding(bottom = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ScanRoundButton(
-                    label = if (torchOn) "关灯" else "开灯",
-                    enabled = hasFlash,
-                ) {
-                    val cam = camera ?: return@ScanRoundButton
-                    torchOn = !torchOn
-                    runCatching { cam.cameraControl.enableTorch(torchOn) }
+                Text(hint, fontSize = CdsType.title, color = Color.White.copy(alpha = 0.96f))
+                if (subHint.isNotBlank()) {
+                    Spacer(Modifier.height(CdsSpace.xs))
+                    Text(subHint, fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.72f))
                 }
-                ScanRoundButton(label = "相册") { pickImage.launch("image/*") }
+                Spacer(Modifier.height(26.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                    ScanRoundButton(
+                        label = if (torchOn) "关灯" else "手电筒",
+                        enabled = hasFlash,
+                    ) {
+                        val cam = camera ?: return@ScanRoundButton
+                        torchOn = !torchOn
+                        runCatching { cam.cameraControl.enableTorch(torchOn) }
+                    }
+                    ScanRoundButton(label = if (manualDeviceNumber) "输入设备编号" else "相册") {
+                        if (manualDeviceNumber) {
+                            deviceNumber = ""
+                            scanPaused.set(true)
+                            showManualEntry = true
+                        } else {
+                            scanPaused.set(true)
+                            pickImage.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    }
+                }
             }
         }
 
@@ -426,13 +436,27 @@ private fun ScannerScreen(
                 onBack = onBack,
             )
         }
+        if (showManualEntry) {
+            DeviceNumberDialog(
+                value = deviceNumber,
+                onValueChange = { deviceNumber = it.filter { c -> c in '0'..'9' }.take(10) },
+                onDismiss = {
+                    showManualEntry = false
+                    scanPaused.set(false)
+                },
+                onConfirm = {
+                    showManualEntry = false
+                    onDecoded(deviceNumber)
+                },
+            )
+        }
     }
 }
 
 @Composable
 private fun PermissionCard(onGrant: () -> Unit, onBack: () -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)),
+        Modifier.fillMaxSize().padding(bottom = 150.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -458,20 +482,52 @@ private fun PermissionCard(onGrant: () -> Unit, onBack: () -> Unit) {
                     .emilTap(onTap = onGrant)
                     .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
             ) {
-                Text("去授权", fontSize = CdsType.body, color = Color.White)
+                Text("去授权", fontSize = CdsType.body, color = AccentOnColor)
             }
             Spacer(Modifier.height(CdsSpace.sm))
             Box(
                 Modifier
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(Color.White.copy(alpha = 0.10f))
+                    .background(AccentOnColor.copy(alpha = 0.10f))
                     .emilTap(onTap = onBack)
                     .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.md),
             ) {
-                Text("返回", fontSize = CdsType.body, color = Color.White)
+                Text("返回", fontSize = CdsType.body, color = AccentOnColor)
             }
         }
     }
+}
+
+@Composable
+private fun DeviceNumberDialog(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    com.schedule.rachelding.ui.common.AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("输入设备编号") },
+        text = {
+            Column {
+                Text("请输入车身上的 10 位数字编号")
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    placeholder = { Text("10 位编号") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = value.length == 10 && value.all { it in '0'..'9' }) {
+                Text("确认")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 @Composable
@@ -488,6 +544,8 @@ private fun ScanRoundButton(label: String, enabled: Boolean = true, onClick: () 
             Icon(
                 when (label) {
                     "相册" -> CdsIcons.PhotoLibrary
+                    "输入设备编号" -> CdsIcons.Numbers
+                    "手电筒", "开灯" -> CdsIcons.FlashOff
                     "关灯" -> CdsIcons.FlashOn
                     else -> CdsIcons.FlashOff
                 },

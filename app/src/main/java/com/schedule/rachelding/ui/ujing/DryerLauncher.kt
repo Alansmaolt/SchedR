@@ -5,7 +5,6 @@ import com.schedule.rachelding.data.ujing.UJingApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -168,10 +167,14 @@ class DryerLauncher(
         //   两组帧（orderCommand / washCommand）必须都 ACK 成功才算启动成功。
         val orderFrameOk = if (frames.first.isNotEmpty()) {
             log("写入订单指令 ${frames.first.size} 帧…")
-            ble.sendFrames(frames.first, 6000)
+            ble.sendFrames(frames.first, 6000, renumber = ::renumber)
         } else {
             log("服务端未下发订单指令帧")
             false
+        }
+        if (!orderFrameOk) {
+            ble.close()
+            return false to "订单指令未获设备确认，未下发启动指令；回到吹风页点「继续启动」可用同一订单重试，确认不用了再释放机位"
         }
         // 官方：写 orderCommand → 等设备 ACK → delay 500ms → 写 washCommand → 直接成功
         if (frames.second.isNotEmpty()) delay(500)
@@ -184,10 +187,9 @@ class DryerLauncher(
             false
         }
 
-        if (!orderFrameOk || !washFrameOk) {
+        if (!washFrameOk) {
             ble.close()
-            return false to "指令下发不完整（order=$orderFrameOk wash=$washFrameOk），" +
-                "设备可能没有启动；可在吹风页「未完成订单」里取消后重试"
+            return false to "启动指令写入失败；回到吹风页点「继续启动」可用同一订单重试，确认不用了再释放机位"
         }
 
         // ⑧ 保持连接，等机器启动
@@ -197,7 +199,7 @@ class DryerLauncher(
         return true to "已启动，吹风机会在几秒内运行"
     }
 
-    /** 只读同步；手动探测和建单前共用，不在这里下单或支付。 */
+    /** 只读探测：确认机位空闲后弹选档位，不在这里下单或支付。 */
     internal suspend fun probe(mac: String, deviceIndex: Int): DryerSync {
         val reportsOk = java.util.concurrent.atomic.AtomicBoolean(true)
         val log: (String) -> Unit = { onProgress?.invoke(it) }
@@ -262,7 +264,7 @@ class DryerLauncher(
         val frames = result.frames
         if (frames.isEmpty()) return@withContext failed("${result.problem}，未发送")
         onProgress?.invoke("$label：取到 ${frames.size} 帧")
-        val received = ble.sendFrames(frames, 6000)
+        val received = ble.sendFrames(frames, 6000, renumber = ::renumber)
         onProgress?.invoke("$label：" + if (received) "收到数据" else "写入失败或未收到数据")
         received
     }
@@ -303,29 +305,20 @@ class DryerLauncher(
         if (!r.ok) return@withContext StartFrames(emptyList(), emptyList())
 
         val data = r.obj ?: return@withContext StartFrames(emptyList(), emptyList())
-        val orderCmd = parseFrameList(data.optJSONObject("orderCommand"))
-        val washCmd = parseFrameList(data.optJSONObject("washCommand"))
-        StartFrames(orderCmd, washCmd)
+        // ★ 按官方 B() 组帧：frameNum + total + packageSerialNum + packagePayLength + packagePayload。
+        //   原来只写 packagePayload（没有 4 字节帧头），设备解析不出帧号/总包数，直接丢包不回 ACK，
+        //   日志表现就是「等设备 ACK 超时（第 1/2 次）」→「订单指令未获设备确认」。
+        val orderCmd = decodeDryerQuery(data.opt("orderCommand"), ::nextFrameNum)
+        val washCmd = decodeDryerQuery(data.opt("washCommand"), ::nextFrameNum)
+        if (orderCmd.frames.isEmpty()) onProgress?.invoke("订单指令：${orderCmd.problem}")
+        if (washCmd.frames.isEmpty()) onProgress?.invoke("启动指令：${washCmd.problem}")
+        StartFrames(orderCmd.frames, washCmd.frames)
     }
 
-    /**
-     * 从 {"data": [...]} 或 {"data": {"data":[...]}} 里抽帧。
-     * 服务端结构不统一，两种都兜。
-     */
-    private fun parseFrameList(o: JSONObject?): List<String> {
-        if (o == null) return emptyList()
-        val arr: JSONArray = o.optJSONArray("data")
-            ?: o.optJSONObject("data")?.optJSONArray("data")
-            ?: return emptyList()
-        return (0 until arr.length()).mapNotNull { i ->
-            when (val v = arr.opt(i)) {
-                is String -> v
-                is JSONObject -> v.optString("packagePayload").ifBlank {
-                    v.optString("frame").ifBlank { v.optString("value") }
-                }
-                else -> null
-            }?.takeIf { it.isNotBlank() }
-        }
+    /** 重发时换一个新帧号：设备按帧号去重，原样重发会被当成重复帧丢掉。 */
+    private fun renumber(frames: List<String>): List<String> {
+        val prefix = "%02X".format(nextFrameNum() and 0xFF)
+        return frames.map { if (it.length >= 2) prefix + it.substring(2) else it }
     }
 
     fun cancel() {

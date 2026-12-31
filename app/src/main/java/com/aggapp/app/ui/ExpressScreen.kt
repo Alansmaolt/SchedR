@@ -40,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +71,9 @@ import com.aggapp.core.model.ExpressStatus
 import com.aggapp.core.model.TrackPoint
 import com.schedule.rachelding.ui.common.CdsSheetHandle
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.common.cdsPress
+import com.schedule.rachelding.ui.common.rememberAppHaptics
+import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.cds.CdsBorder
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsCard
@@ -99,6 +103,8 @@ fun ExpressScreen(
     /** 点包裹上的平台标识 → 切到该平台的身份码（由外层 AggScaffold 处理） */
     onOpenPlatformCode: (com.aggapp.core.model.Platform) -> Unit = {},
     viewModel: ExpressViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = AppGraph.expressFactory()),
+    /** 嵌在「服务 → 快递」里：见 [AggPage] */
+    embedded: Boolean = false,
 ) {
     val ui by viewModel.ui.collectAsState()
     var waybillInput by remember { mutableStateOf("") }
@@ -134,23 +140,14 @@ fun ExpressScreen(
     AggPage(
         title = "快递",
         subtitle = "包裹动态与取件码查询",
-        action = {
-            IconButton(
-                onClick = { viewModel.refresh(force = true) },
-                enabled = !ui.loading,
-            ) {
-                if (ui.loading) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        "刷新",
-                        tint = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
-                    )
-                }
-            }
-        },
+        // 刷新改成下拉刷新（PullToRefreshBox）：右上角不再放刷新按钮，省一行也贴合手势
+        embedded = embedded,
     ) { pagePad ->
+    PullToRefreshBox(
+        isRefreshing = ui.loading,
+        onRefresh = { viewModel.refresh(force = true) },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     Column(
         Modifier
             .fillMaxSize()
@@ -165,36 +162,63 @@ fun ExpressScreen(
                 // 尾号验证引导弹出时，点空白处收回（卡片内控件自行消费点击，不受影响）
                 .clickable(enabled = ui.needSuffixFor != null) { viewModel.dismissSuffix() },
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (embedded) 4.dp else 16.dp))
 
-            // ============ 运单号查询卡 ============
-            CdsCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // ============ 一体化运单号查询卡 ============
+            CdsCard(Modifier.fillMaxWidth(), padding = 12.dp) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     ExpressField(
                         value = waybillInput,
                         onValueChange = { waybillInput = it },
-                        placeholder = "运单号",
+                        placeholder = "输入运单号查件 / 查取件码",
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(CdsSpace.sm))
-                    Button(
-                        onClick = {
-                            viewModel.lookupByTrackingNo(waybillInput)
-                            waybillInput = "" // 查询后清空输入框（结果已在下方展示/加入跟踪）
-                        },
-                        enabled = waybillInput.isNotBlank() && !ui.searching,
-                    ) {
-                        if (ui.searching) {
-                            CircularProgressIndicator(
-                                Modifier.size(18.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp,
+                    val queryEnabled = waybillInput.isNotBlank() && !ui.searching
+                    Box(
+                        Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(CdsRadius.xl))
+                            .background(
+                                if (queryEnabled) CdsBrand.fill
+                                else if (IsDark) Color.White.copy(alpha = 0.08f)
+                                else Color.Black.copy(alpha = 0.06f),
                             )
-                        } else {
-                            Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
+                            .cdsPress(enabled = queryEnabled) {
+                                viewModel.lookupByTrackingNo(waybillInput)
+                                waybillInput = ""
+                            }
+                            .padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (ui.searching) {
+                                CircularProgressIndicator(
+                                    Modifier.size(15.dp),
+                                    color = com.schedule.rachelding.ui.theme.AccentOnColor,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Filled.Search,
+                                    null,
+                                    Modifier.size(16.dp),
+                                    tint = if (queryEnabled) buttonTextOnBrand else CdsText.disabled,
+                                )
+                            }
+                            Text(
+                                "查询",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (queryEnabled) buttonTextOnBrand else CdsText.disabled,
+                            )
                         }
-                        Spacer(Modifier.width(4.dp))
-                        Text("查询")
                     }
                 }
 
@@ -280,9 +304,7 @@ fun ExpressScreen(
             CdsSegmented(
                 items = ExpressTab.entries.map { tab ->
                     val n = when (tab) {
-                        ExpressTab.WAIT ->
-                            ui.stations.sumOf { it.items.size } +
-                                ui.smsPickups.count { it.id !in ui.smsPickedIds }
+                        ExpressTab.WAIT -> ui.pendingCount()
                         ExpressTab.TRANSIT -> ui.inTransit.sumOf { it.items.size }
                         ExpressTab.PICKED -> ui.picked.sumOf { it.items.size }
                     }
@@ -305,21 +327,22 @@ fun ExpressScreen(
                 ExpressTab.TRANSIT -> ui.inTransit
                 ExpressTab.PICKED -> ui.picked
             }
+            // 错误不再整屏顶掉列表：顶部一条提示条 + 各分区照常展示（可能含上次数据）
+            if (ui.error != null && !ui.loading) {
+                ExpressErrorBanner(text = ui.error!!, onRetry = { viewModel.refresh(force = true) })
+                Spacer(Modifier.height(CdsSpace.sm))
+            }
             when {
                 ui.loading && groups.isEmpty() && smsWaiting.isEmpty() -> ExpressListSkeleton()
-
-                ui.error != null && groups.isEmpty() && smsWaiting.isEmpty() -> CdsEmptyState(
-                    title = ui.error ?: "未知错误",
-                    action = {
-                        Button(onClick = { viewModel.refresh(force = true) }) { Text("重试") }
-                    },
-                )
 
                 groups.isEmpty() && smsWaiting.isEmpty() -> CdsEmptyState(
                     title = when (ui.tab) {
                         ExpressTab.WAIT -> "暂无待取件包裹"
                         ExpressTab.TRANSIT -> "暂无运输中包裹"
                         ExpressTab.PICKED -> "暂无已签收包裹"
+                    },
+                    action = {
+                        Button(onClick = { viewModel.refresh(force = true) }) { Text("重试") }
                     },
                 )
 
@@ -333,17 +356,19 @@ fun ExpressScreen(
                             )
                         }
                         items(smsWaiting, key = { "sms_${it.id}" }) { p ->
-                            SmsPickupRow(
-                                p = p,
-                                onPicked = {
-                                    viewModel.markSmsPicked(p.id)
-                                    toast("已标记已取")
-                                },
-                                onDelete = {
-                                    viewModel.deleteSmsPickup(p.id)
-                                    toast("已删除")
-                                },
-                            )
+                            Box(Modifier.animateItem()) {
+                                SmsPickupRow(
+                                    p = p,
+                                    onPicked = {
+                                        viewModel.markSmsPicked(p.id)
+                                        toast("已标记已取")
+                                    },
+                                    onDelete = {
+                                        viewModel.deleteSmsPickup(p.id)
+                                        toast("已删除")
+                                    },
+                                )
+                            }
                         }
                     }
                     groups.forEach { group ->
@@ -351,16 +376,18 @@ fun ExpressScreen(
                             ExpressGroupHeader(title = group.stationName)
                         }
                         items(group.items, key = { "pkg_${ui.tab.name}_${it.id}" }) { item ->
-                            ExpressItemRow(
-                                item = item,
-                                showPickedAction = ui.tab != ExpressTab.PICKED, // 待取件/运输中均可手动标记已取出
-                                onPicked = {
-                                    viewModel.markPicked(item)
-                                    toast("已移入已签收")
-                                },
-                                onClick = { viewModel.loadDetail(item) },
-                                onOpenPlatform = { onOpenPlatformCode(item.platform) },
-                            )
+                            Box(Modifier.animateItem()) {
+                                ExpressItemRow(
+                                    item = item,
+                                    showPickedAction = ui.tab != ExpressTab.PICKED, // 待取件/运输中均可手动标记已取出
+                                    onPicked = {
+                                        viewModel.markPicked(item)
+                                        toast("已移入已签收")
+                                    },
+                                    onClick = { viewModel.loadDetail(item) },
+                                    onOpenPlatform = { onOpenPlatformCode(item.platform) },
+                                )
+                            }
                         }
                     }
                     item { Spacer(Modifier.height(CdsSpace.xl)) }
@@ -390,6 +417,7 @@ fun ExpressScreen(
         }
     }
     }
+    }
 }
 
 /** 扁平输入框：跟作业模块同一套（s1 底 + 发丝边 + 占位文字），没有 Material 的浮动标签。 */
@@ -400,27 +428,40 @@ private fun ExpressField(
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(CdsRadius.lg)
-    Box(
+    val shape = RoundedCornerShape(CdsRadius.xl)
+    Row(
         modifier
             .height(44.dp)
             .clip(shape)
-            .background(CdsSurface.s1)
-            .border(0.5.dp, CdsBorder.normal, shape)
-            .padding(horizontal = CdsSpace.md),
-        contentAlignment = Alignment.CenterStart,
+            .background(if (IsDark) Color.White.copy(alpha = 0.055f) else CdsSurface.s1)
+            .border(0.7.dp, CdsBorder.normal, shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (value.isEmpty()) {
-            Text(placeholder, fontSize = CdsType.body, color = CdsText.disabled)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(placeholder, fontSize = 13.5.sp, color = CdsText.disabled, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = CdsText.primary, fontSize = 14.sp),
+                cursorBrush = SolidColor(CdsBrand.fill),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = TextStyle(color = CdsText.primary, fontSize = CdsType.body),
-            cursorBrush = SolidColor(CdsBrand.fill),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (value.isNotEmpty()) {
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = "清除",
+                tint = CdsText.muted,
+                modifier = Modifier
+                    .size(15.dp)
+                    .clickable { onValueChange("") },
+            )
+        }
     }
 }
 
@@ -565,14 +606,22 @@ private fun SmsPickupRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
             ) {
-                Text(
-                    p.code,
-                    fontSize = CdsType.titleLg,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.clickable { copy(p.code) },
-                    color = CdsBrand.fill,
-                )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(CdsRadius.lg))
+                        .background(CdsBrand.soft)
+                        .border(0.6.dp, CdsBrand.fill.copy(alpha = 0.35f), RoundedCornerShape(CdsRadius.lg))
+                        .cdsPress { copy(p.code) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        p.code,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = CdsBrand.ink,
+                    )
+                }
                 TextButton(
                     onClick = onPicked,
                     modifier = Modifier.height(30.dp),
@@ -708,16 +757,25 @@ private fun ExpressItemRow(
             ) {
                 item.pickupCode?.let {
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            it,
-                            fontSize = CdsType.titleLg,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.clickable { copy(it) },
-                            color = CdsBrand.fill,
-                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(CdsRadius.lg))
+                                .background(CdsBrand.soft)
+                                .border(0.6.dp, CdsBrand.fill.copy(alpha = 0.35f), RoundedCornerShape(CdsRadius.lg))
+                                .cdsPress { copy(it) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                it,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = CdsBrand.ink,
+                            )
+                        }
                         // 互补查询命中时标注取件码来源渠道（如「来自淘宝」）
                         item.pickupCodeSource?.let { src ->
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 "来自${src.label}",
                                 fontSize = CdsType.caption,
@@ -1031,5 +1089,36 @@ private fun TrackTimeline(tracks: List<TrackPoint>) {
                 }
             }
         }
+    }
+}
+
+/** 顶部错误提示条：展示各平台失败原因，可点「重试」，不遮挡下方列表。 */
+@Composable
+private fun ExpressErrorBanner(text: String, onRetry: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CdsRadius.lg))
+            .background(com.schedule.rachelding.ui.theme.cds.CdsRole.warningSoft)
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text,
+            fontSize = CdsType.caption,
+            color = com.schedule.rachelding.ui.theme.InkMid,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(CdsSpace.sm))
+        Text(
+            "重试",
+            fontSize = CdsType.caption,
+            fontWeight = FontWeight.SemiBold,
+            color = com.schedule.rachelding.ui.theme.cds.CdsRole.warning,
+            modifier = Modifier
+                .clip(RoundedCornerShape(CdsRadius.panel))
+                .clickable { onRetry() }
+                .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+        )
     }
 }

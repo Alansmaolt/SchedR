@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -161,7 +163,7 @@ private fun FilterChip(label: String, on: Boolean, onClick: () -> Unit) {
             label,
             fontSize = CdsType.bodySm,
             fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-            color = if (on) Color.White else InkMid,
+            color = if (on) AccentOnColor else InkMid,
         )
     }
 }

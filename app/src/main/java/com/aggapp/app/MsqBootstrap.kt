@@ -24,8 +24,8 @@ object MsqBootstrap {
                 else -> android.util.Log.d(tag, line)
             }
         }
-        val logFile = java.io.File(context.filesDir, "aggapp.log")
-        val logOld = java.io.File(context.filesDir, "aggapp.log.1")
+        val logFile = java.io.File(context.cacheDir, "aggapp.log")
+        val logOld = java.io.File(context.cacheDir, "aggapp.log.1")
         val logIo = java.util.concurrent.Executors.newSingleThreadExecutor()
         com.aggapp.platform.api.AppLog.fileSink = { line ->
             logIo.execute {
@@ -51,7 +51,7 @@ object MsqBootstrap {
         // 取件码巡检：60 分钟一次（带抖动、夜间停摆），只有新取件码才通知；
         // 用户可以在「我的 → 快递」里关掉
         if (com.aggapp.app.ExpressSettings.notifyEnabled(context)) {
-            com.aggapp.app.notify.ExpressNotifyWorker.schedule(context)
+            com.aggapp.app.notify.ExpressNotifyWorker.schedule(context, keepExisting = true)
         }
     }
 }

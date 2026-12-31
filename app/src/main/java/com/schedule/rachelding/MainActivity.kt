@@ -49,11 +49,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // 首次启动把「外卖柜」放进常用应用（只塞一次，用户删掉后不再补）
         com.schedule.rachelding.meal.seedMealLockerQuickAppIfNeeded(this)
-        handleWidgetIntent(intent)
-        // 取件码通知被点开：让主界面直接落到快递页
-        if (intent?.getBooleanExtra("open_express", false) == true) {
-            com.aggapp.app.notify.ExpressOpenRequest.pending = true
-        }
+        if (savedInstanceState == null) handleWidgetIntent(intent)
         // 自动备份：一天最多一次，保留上限由 BackupManager 统一处理；失败静默，绝不挡主流程
         lifecycleScope.launch {
             kotlinx.coroutines.delay(2000)
@@ -84,11 +80,16 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // 桌面图标延后到这里才真正切 alias：此时人已要离开，不会把正在用的界面踢掉。
-        runCatching { (application as TimetableApp).container.iconStyle.applySelected() }
+        (application as TimetableApp).container.iconStyle.applyAfterStop()
     }
 
     /** 桌面 Widget / 学习通通知深链 */
     private fun handleWidgetIntent(intent: Intent?) {
+        // 取件码通知被点开：让主界面直接落到快递页
+        if (intent?.getBooleanExtra("open_express", false) == true) {
+            com.aggapp.app.notify.ExpressOpenRequest.pending = true
+            intent.removeExtra("open_express")
+        }
         when (intent?.action) {
             WidgetClicks.ACTION_OPEN_COURSE -> {
                 val key = intent.getStringExtra(WidgetClicks.EXTRA_COURSE_KEY)
@@ -100,6 +101,10 @@ class MainActivity : ComponentActivity() {
                 intent.getStringExtra(com.schedule.rachelding.notify.NoteReminders.EXTRA_COURSE)
                     ?.takeIf { it.isNotBlank() }
                     ?.let { viewModel.openNotesForCourse(it) }
+            WidgetClicks.ACTION_OPEN_UJING ->
+                viewModel.openUJing(intent.getStringExtra(WidgetClicks.EXTRA_UJING_TAB).orEmpty())
+            com.schedule.rachelding.data.update.UpdateCheckWorker.ACTION_OPEN_UPDATE ->
+                viewModel.checkUpdate(manual = false)
         }
     }
 }
@@ -107,6 +112,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val backdropReady = com.schedule.rachelding.ui.theme.appBackdropImage != null
+    com.schedule.rachelding.ui.theme.ColdStartMask(ready = state.bootstrapped && backdropReady) {
     when {
         !state.bootstrapped -> Box(
             Modifier.fillMaxSize().background(SageBg),
@@ -137,5 +144,6 @@ private fun AppRoot(viewModel: MainViewModel) {
         !state.loggedIn && !state.guestMode -> LoginScreen(viewModel)
 
         else -> MainScaffold(viewModel)
+    }
     }
 }

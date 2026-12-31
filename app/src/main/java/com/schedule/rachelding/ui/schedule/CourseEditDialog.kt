@@ -1,5 +1,11 @@
 package com.schedule.rachelding.ui.schedule
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.schedule.rachelding.R
+import androidx.compose.ui.res.stringResource
+import com.schedule.rachelding.data.model.editedCourse
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -95,27 +101,12 @@ fun CourseEditDialog(
             error = "周次范围不对（1–30，且起始不大于结束）"
             return
         }
-        // ★ 单双周必须保住。教务课有的是「单周上」，weeks 里只有奇数周；
-        //   这里只给出「起始周／结束周」两个输入框，如果按 sw..ew 全周次生成，
-        //   保存后这门课会悄悄变成每周都上 —— 改个结束周顺手把单双周弄丢，
-        //   比原来「改了不生效」更难发现。
-        //   判据：原有 weeks 全奇数 → 单周；全偶数 → 双周；否则就是普通每周课。
-        val oddOnly = course.weeks.isNotEmpty() && course.weeks.all { it % 2 == 1 }
-        val evenOnly = !oddOnly && course.weeks.isNotEmpty() && course.weeks.all { it % 2 == 0 }
-        onSave(
-            CustomCourse(
-                name = n,
-                place = place.trim(),
-                teacher = teacher.trim(),
-                dayOfWeek = course.dayOfWeek,
-                startPeriod = course.startPeriod,
-                endPeriod = course.endPeriod,
-                startWeek = sw,
-                endWeek = ew,
-                oddOnly = oddOnly,
-                evenOnly = evenOnly,
-            ),
-        )
+        val edit = course.editedCourse(n, place, teacher, campus, sw, ew)
+        if (edit.toCourseBlock().weeks.isEmpty()) {
+            error = "所选范围内没有对应的上课周"
+            return
+        }
+        onSave(edit)
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -180,10 +171,10 @@ fun CourseEditDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                     Column(Modifier.weight(1f)) {
-                        Field("起始周", startWeek, KeyboardType.Number) { startWeek = it }
+                        Field(stringResource(R.string.course_start_week), startWeek, KeyboardType.Number) { startWeek = it }
                     }
                     Column(Modifier.weight(1f)) {
-                        Field("结束周", endWeek, KeyboardType.Number) { endWeek = it }
+                        Field(stringResource(R.string.course_end_week), endWeek, KeyboardType.Number) { endWeek = it }
                     }
                 }
                 Field("教师", teacher) { teacher = it }
@@ -227,7 +218,8 @@ private fun Field(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = label },
         )
     }
 }

@@ -67,6 +67,29 @@ class DryerProbeTest {
         }
     }
 
+    @Test fun startWashPayloadsAreWrappedWithOfficialFrameHeader() {
+        // 官方 bleTest.js 的 B()：frameNum + total + packageSerialNum + packagePayLength + packagePayload
+        val order = JSONObject().put("data", JSONArray()
+            .put(JSONObject().put("packageSerialNum", 1).put("packagePayLength", 12)
+                .put("packagePayload", "6E6211EAC842B23BE2BC1F7142BCECFF"))
+            .put(JSONObject().put("packageSerialNum", 2).put("packagePayLength", 16)
+                .put("packagePayload", "8122A83B38CDEBC9A6F1FAAF7BB5F2AB"))
+            .put(JSONObject().put("packageSerialNum", 3).put("packagePayLength", 7)
+                .put("packagePayload", "910F346663917B51")))
+        var next = 7
+        val q = decodeDryerQuery(order) { next++ }
+        assertEquals(
+            listOf(
+                "0703010C6E6211EAC842B23BE2BC1F7142BCECFF",
+                "070302108122A83B38CDEBC9A6F1FAAF7BB5F2AB",
+                "07030307910F346663917B51",
+            ),
+            q.frames,
+        )
+        assertEquals(8, next)
+        assertTrue(decodeDryerQuery(JSONObject().put("data", JSONObject.NULL)) { error("consumed id") }.frames.isEmpty())
+    }
+
     @Test fun invalidOrPartialBatchIsNotWritten() {
         val good = JSONObject().put("packageSerialNum", 1).put("packagePayload", "aa")
         for (response in listOf(null, JSONObject.NULL, JSONArray(), JSONArray().put(good).put(good),

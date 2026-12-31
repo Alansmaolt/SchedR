@@ -1,6 +1,7 @@
 package com.schedule.rachelding.data
 
 import android.content.Context
+import com.schedule.rachelding.data.local.replaceTextAtomically
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -111,7 +112,7 @@ data class ScorePollStatus(
 
         fun save(context: Context, s: ScorePollStatus) = runCatching {
             val f = File(context.applicationContext.filesDir, "score_poll_status.json")
-            f.writeText(Json.encodeToString(s))
+            f.replaceTextAtomically(Json.encodeToString(s))
         }.let { }
 
         /**
@@ -126,6 +127,7 @@ data class ScorePollStatus(
          *
          * @return 更新后的状态
          */
+        @Synchronized
         fun update(context: Context, mutate: (ScorePollStatus) -> ScorePollStatus): ScorePollStatus {
             val fresh = load(context)
             val next = mutate(fresh)
@@ -156,14 +158,14 @@ object ScoreFingerprint {
     fun keyOf(course: String, score: String, term: String): String =
         "$term|$course|$score".trim().lowercase()
 
-    fun load(context: Context): State = runCatching {
-        val f = File(context.applicationContext.filesDir, "score_fingerprint.json")
+    fun load(context: Context, scope: String): State = runCatching {
+        val f = File(context.applicationContext.filesDir, "score_fingerprint_$scope.json")
         if (!f.exists()) return@runCatching State()
         Json { ignoreUnknownKeys = true }.decodeFromString<State>(f.readText())
     }.getOrDefault(State())
 
-    fun save(context: Context, s: State) = runCatching {
-        val f = File(context.applicationContext.filesDir, "score_fingerprint.json")
-        f.writeText(Json.encodeToString(s))
+    fun save(context: Context, s: State, scope: String) = runCatching {
+        val f = File(context.applicationContext.filesDir, "score_fingerprint_$scope.json")
+        f.replaceTextAtomically(Json.encodeToString(s))
     }.let { }
 }

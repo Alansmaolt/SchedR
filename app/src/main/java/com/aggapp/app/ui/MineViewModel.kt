@@ -922,8 +922,8 @@ class MineViewModel (
 
         appendLine()
         appendLine("===== 4. aggapp.log 落盘（全量：当前 .log + 上一代 .log.1 按时间序合并，覆盖自安装以来日志） =====")
-        val cur = java.io.File(appContext.filesDir, "aggapp.log")
-        val old = java.io.File(appContext.filesDir, "aggapp.log.1")
+        val cur = java.io.File(appContext.cacheDir, "aggapp.log")
+        val old = java.io.File(appContext.cacheDir, "aggapp.log.1")
         // 先旧后新：.log.1 是上一代（更早），.log 是当前
         for ((label, f) in listOf("（上一代 aggapp.log.1）" to old, "（当前 aggapp.log）" to cur)) {
             if (f.exists()) {

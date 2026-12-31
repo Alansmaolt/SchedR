@@ -75,6 +75,8 @@ fun CourseActionSheet(
     onAdjust: () -> Unit = {},
     /** 拖动调课：进入网格拖动模式，把课程拖到目标格 */
     onDragAdjust: () -> Unit = {},
+    /** 编辑课程信息（SchedR 独有；详情页视觉照 youwu 后编辑入口挪到这里） */
+    onEdit: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var confirmDelete by remember { mutableStateOf(false) }
@@ -142,6 +144,14 @@ fun CourseActionSheet(
                 icon = { Icon(CdsIcons.EditNote, null, tint = InkDark, modifier = Modifier.size(18.dp)) },
                 bg = cardBg,
             ) { onViewDetail() }
+
+            Spacer(Modifier.height(CdsSpace.sm))
+
+            ActionRow(
+                text = "编辑课程信息",
+                icon = { Icon(CdsIcons.Edit, null, tint = InkDark, modifier = Modifier.size(18.dp)) },
+                bg = cardBg,
+            ) { onEdit() }
 
             Spacer(Modifier.height(CdsSpace.sm))
 

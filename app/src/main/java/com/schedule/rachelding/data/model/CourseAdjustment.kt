@@ -144,9 +144,11 @@ fun applyAdjustments(
 
     // 追加调课后的新位置
     moves.forEach { m ->
-        val origin = courses.firstOrNull { it.stableKey == m.courseKey } ?: return@forEach
+        val origin = courses.firstOrNull { it.stableKey == m.courseKey && it.coversWeek(week) } ?: return@forEach
+        if (m.targetStartPeriod < 1 || m.targetEndPeriod < m.targetStartPeriod) return@forEach
         result += ScheduleSlot(
             origin.copy(
+                originalKey = "",
                 place = m.targetPlace.ifBlank { origin.place },
                 dayOfWeek = m.targetDayOfWeek,
                 startPeriod = m.targetStartPeriod,

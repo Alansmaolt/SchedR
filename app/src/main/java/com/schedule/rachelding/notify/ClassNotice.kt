@@ -71,34 +71,29 @@ object ClassNotice {
      * 时才写入 DataStore，绝大多数装机状态里它是 0。旧代码 `?: return` 直接放弃排程，
      * 导致一条提醒都不生成。现在改成用 lastXnm/lastTerm 或校历规则兜底推算。
      */
-    fun resolveTermStart(settings: AppSettings): LocalDate {
-        if (settings.termStartEpochDay > 0L) {
-            return LocalDate.ofEpochDay(settings.termStartEpochDay)
-        }
-        val auto = TermCalculator.autoTerm()
-        val xnm = settings.lastXnm.takeIf { it > 0 } ?: auto.xnm
-        val term = settings.lastTerm.takeIf { it > 0 } ?: auto.term
-        return TermCalculator.defaultTermStart(xnm, term)
-    }
+    fun resolveTermStart(settings: AppSettings): LocalDate =
+        com.schedule.rachelding.data.local.EffectiveCourses.termStart(settings)
 
-    /** 指定日期处于第几周；低于 1 夹到 1，方便跨假期时仍能算出合理的展示 */
-    fun weekOf(termStart: LocalDate, day: LocalDate): Int {
-        val days = ChronoUnit.DAYS.between(termStart, day)
-        if (days < 0) return 1
-        return (days / 7).toInt() + 1
-    }
+    fun weekOf(termStart: LocalDate, day: LocalDate): Int = TermCalculator.rawWeekOf(termStart, day)
 
-    /** 某天该上的课，已按开始节次排序，并过滤隐藏课程与不覆盖当周的课 */
+    /**
+     * 某天该上的课，已按开始节次排序，并过滤隐藏课程与不覆盖当周的课。
+     *
+     * [holidays]：法定放假的日期。课表按「星期几 + 周次」算，不认节假日，
+     * 不传这一项的话元旦、春节照样会出「3 分钟后上课」的通知。
+     */
     fun coursesOn(
         courses: List<CourseBlock>,
         settings: AppSettings,
         day: LocalDate,
+        holidays: Set<LocalDate> = emptySet(),
     ): List<CourseBlock> {
+        if (day in holidays) return emptyList()
         val termStart = resolveTermStart(settings)
         val week = weekOf(termStart, day)
         val pts = settings.periodTimes()
         return courses.filter {
-            it.onDate(day, week, week <= settings.termWeeks.coerceAtLeast(1)) && it.stableKey !in settings.hiddenCourses
+            it.onDate(day, week, week in 1..settings.termWeeks) && it.stableKey !in settings.hiddenCourses
         }.sortedBy { it.startClock(pts) }
     }
 
@@ -115,13 +110,15 @@ object ClassNotice {
         pts: List<PeriodTime>,
         settings: AppSettings,
         dismissedKeys: Set<String> = emptySet(),
+        /** 法定放假的日期（博主从 HolidayRepo 取，见 ClassAlarm.holidayOffDates） */
+        holidays: Set<LocalDate> = emptySet(),
     ): State? {
         if (courses.isEmpty() || pts.isEmpty()) return null
 
         val advance = settings.classReminderAdvanceMinutes.coerceIn(0, 120).toLong()
         val today = now.toLocalDate()
         val zone = ZoneId.systemDefault()
-        val todayCourses = coursesOn(courses, settings, today)
+        val todayCourses = coursesOn(courses, settings, today, holidays)
 
         fun startOf(c: CourseBlock) = c.startClock(pts)?.let(today::atTime)
         fun endOf(c: CourseBlock) = c.endClock(pts)?.let(today::atTime)
@@ -321,7 +318,7 @@ object ClassNotice {
         // 3) 今天没课了：往后找 7 天内的下一节
         val next = (1..7).firstNotNullOfOrNull { offset ->
             val day = today.plusDays(offset.toLong())
-            val list = coursesOn(courses, settings, day)
+            val list = coursesOn(courses, settings, day, holidays)
             list.firstOrNull()?.let { day to it }
         }
         if (next == null) return null

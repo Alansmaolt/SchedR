@@ -5,6 +5,7 @@ package com.schedule.rachelding.meal
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import android.content.Intent
 import android.os.SystemClock
 import android.view.View
@@ -67,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -89,6 +92,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.schedule.rachelding.ui.common.AppAlertDialog
+import com.schedule.rachelding.ui.common.MainDockInset
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.glass.GlassElevation
 import com.schedule.rachelding.ui.glass.liquidGlassSurface
@@ -97,6 +101,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.cds.CdsField
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -121,14 +126,19 @@ private data class TakeFlow(
  *          → 快捷入口（取件记录 / 添加柜子）→ 底部常驻自定义数字键盘。
  * 业务（授权 token、取件码开箱、记录、多柜收藏）全部沿用原有接口与存储。
  */
-/** 外卖柜取件整页（常用应用 / 快捷面板入口）。 */
+/**
+ * 外卖柜取件。
+ *
+ * @param embedded 嵌在「服务」页里：不画整页背景 / 不吃状态栏 / 底部让出主底栏，
+ *                 标题也让给服务页（这里只留右上角「更多」）。
+ */
 @Composable
-fun MealLockerScreen(onClose: () -> Unit) {
-    MealLockerScreenImpl(onClose)
+fun MealLockerScreen(onClose: () -> Unit, embedded: Boolean = false) {
+    MealLockerScreenImpl(onClose, embedded)
 }
 
 @Composable
-internal fun MealLockerScreenImpl(onClose: () -> Unit) {
+internal fun MealLockerScreenImpl(onClose: () -> Unit, embedded: Boolean = false) {
     val ctx = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -167,7 +177,7 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
     var vpnPermitted by remember { mutableStateOf<Boolean?>(null) }
 
     val openAnim = remember { Animatable(0f) }
-    val loadingPhase = remember { mutableStateOf(0f) }
+    val loadingPhase = rememberLockerPhase(busy)
     val glassBackdrop = rememberLayerBackdrop()
 
     // VPN 授权弹窗结果：true 才开始抓取并拉起微信
@@ -178,19 +188,6 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
     }
 
     // 开箱请求进行中：控制屏加载光点循环
-    LaunchedEffect(busy) {
-        if (!busy) {
-            loadingPhase.value = 0f
-            return@LaunchedEffect
-        }
-        while (true) {
-            delay(16)
-            loadingPhase.value = (loadingPhase.value + 0.045f) % 1f
-        }
-    }
-
-    // ── 柜子管理 ─────────────────────────────────────────────
-
     fun selectCab(code: String) {
         if (code.isBlank() || busy) return
         if (cabCode == code) return
@@ -201,7 +198,8 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
         chooseCards = emptyList()
         status = ""
         val nm = cabinets.firstOrNull { it.code == code }?.name.orEmpty()
-        status = "已切换到 " + nm.ifBlank { code }
+        val label = nm.ifBlank { code }
+        Toast.makeText(ctx.applicationContext, "已切换到 $label", Toast.LENGTH_SHORT).show()
     }
 
     fun upsertCabinet(code: String, name: String = "") {
@@ -262,7 +260,8 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
         records = emptyList()
         recordsLoaded = false
         val nm = cabinets.firstOrNull { it.code == code }?.name.orEmpty()
-        status = "已切换到外卖柜 " + nm.ifBlank { code }
+        val label = nm.ifBlank { code }
+        Toast.makeText(ctx.applicationContext, "已切换到 $label", Toast.LENGTH_SHORT).show()
         val t = token
         if (!t.isNullOrBlank()) refreshCabinetNames(t)
     }
@@ -540,31 +539,19 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
         status = "已清除授权，请重新绑定微信授权"
     }
 
-    // 输入操作（数字键盘）
+    fun applyInput(next: LockerInput) {
+        codeInput = next.text
+        cursor = next.position
+        errorMsg = ""
+    }
     fun inputDigit(d: Char) {
-        if (busy || successFlag) return
-        if (codeInput.length >= 4) return
-        val idx = cursor.coerceIn(0, codeInput.length)
-        val next = codeInput.substring(0, idx) + d + codeInput.substring(idx)
-        codeInput = next.take(4)
-        cursor = (idx + 1).coerceAtMost(codeInput.length)
-        errorMsg = ""
+        if (!busy && !successFlag) applyInput(LockerInput(codeInput, cursor).insert(d))
     }
-
     fun deleteDigit() {
-        if (busy || successFlag) return
-        if (cursor <= 0 || codeInput.isEmpty()) return
-        val idx = cursor.coerceIn(1, codeInput.length)
-        codeInput = codeInput.removeRange(idx - 1, idx)
-        cursor = (idx - 1).coerceIn(0, codeInput.length)
-        errorMsg = ""
+        if (!busy && !successFlag) applyInput(LockerInput(codeInput, cursor).delete())
     }
-
     fun clearDigits() {
-        if (busy || successFlag) return
-        codeInput = ""
-        cursor = 0
-        errorMsg = ""
+        if (!busy && !successFlag) applyInput(LockerInput("", 0))
     }
 
     // 从微信返回时自动读剪贴板：授权链接里带 code
@@ -704,7 +691,8 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
         if (!t.isNullOrBlank()) refreshCabinetNames(t)
     }
 
-    BackHandler(enabled = true) {
+    // 嵌入服务页时没有「关掉整页」这回事：菜单开着就只收菜单，其余交回主界面（回首页）
+    BackHandler(enabled = !embedded || menuOpen) {
         if (menuOpen) menuOpen = false else onClose()
     }
 
@@ -713,60 +701,68 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(LockerColors.pageBg)
-            .statusBarsPadding(),
+            .background(if (embedded) appBackground() else SolidColor(LockerColors.pageBg))
+            .then(if (embedded) Modifier else Modifier.statusBarsPadding()),
     ) {
         Box(Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
             Column(
                 Modifier
                     .fillMaxSize()
+                    // 导航栏内边距照旧。嵌入服务页时不再额外让出主底栏：
+                    // 底栏是浮层，整页固定布局的键盘贴在导航栏 padding 之上 = 紧挨底栏上沿，
+                    // 中间那段空白正好是底栏本体，不会浪费也不会被挡住点击。
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp),
             ) {
-                // 顶部标题 + 更多菜单
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "外卖柜",
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = LockerColors.textPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
+                // 顶部标题 + 更多菜单。
+                // 嵌入服务页时大标题由服务页承担，「更多」挪进柜名卡片右上角（见 DevicePagerSection），
+                // 这一行整行不占高度 —— 2.1.101 真机上它独占一行，把柜名卡和「输入取件码」顶到屏幕外。
+                if (!embedded) {
+                    Row(
                         Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { menuOpen = !menuOpen },
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = CdsIcons.MoreVert,
-                            contentDescription = "更多",
-                            tint = LockerColors.textPrimary,
-                            modifier = Modifier.size(22.dp),
+                        Text(
+                            "外卖柜",
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = LockerColors.textPrimary,
+                            modifier = Modifier.weight(1f),
                         )
+                        MoreMenuButton(onClick = { menuOpen = !menuOpen })
                     }
                 }
 
-                // 可滚动内容区（小屏时压缩/滚动，把键盘留给底部）
+                // 固定布局：这一块不再滚动，高度固定按内容撑开（放进 Column 里让键盘永远完整可见）
                 Column(
                     Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .fillMaxWidth()
                         .padding(bottom = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (embedded) 10.dp else 14.dp),
                 ) {
                     if (cabinets.isEmpty()) {
-                        EmptyLockerCard(onAdd = { showAddMenu = true })
+                        Box(Modifier.fillMaxWidth()) {
+                            EmptyLockerCard(onAdd = { showAddMenu = true }, compact = embedded)
+                            // 嵌入服务页时没有顶部那一行，「更多」叠在空态卡右上角
+                            if (embedded) {
+                                MoreMenuButton(
+                                    onClick = { menuOpen = !menuOpen },
+                                    buttonSize = 32.dp,
+                                    iconSize = 18.dp,
+                                    translucent = true,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
+                                )
+                            }
+                        }
                     } else {
+                        // 嵌入服务页时「更多」叠在柜名卡右上角；整页打开时顶部那一行已经有按钮，这里不传
+                        val moreAction: (() -> Unit)? = if (embedded) {
+                            { menuOpen = !menuOpen }
+                        } else {
+                            null
+                        }
                         DevicePagerSection(
                             cabinets = cabinets,
                             currentCode = cabCode,
@@ -777,6 +773,8 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
                             onSelect = { code -> selectCab(code) },
                             onOpenPicker = { showPicker = true },
                             onLongPress = { c -> pendingDelete = c },
+                            compact = embedded,
+                            onMore = moreAction,
                         )
                     }
 
@@ -904,21 +902,16 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
                 }
 
                 // 底部常驻：快捷入口固定一行 + 数字键盘（仅已登录时显示）
+                // 整页固定布局：上面的内容块 + 这一块加起来正好铺满（不滚动、不留多余空白），
+                // 键盘最下面一行贴着底栏上沿，RHD（空键区）不会被底栏压住。
                 if (!token.isNullOrBlank()) {
-                    QuickActionRow(
-                        onRecords = {
-                            showRecords = true
-                            if (!recordsLoaded) loadRecords()
-                        },
-                        onAdd = { showAddMenu = true },
-                    )
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(if (embedded) 10.dp else 12.dp))
                     NumericKeypad(
                         enabled = !busy && !successFlag,
                         onDigit = { d -> inputDigit(d) },
                         onDelete = { deleteDigit() },
                         onClear = { clearDigits() },
-                        modifier = Modifier.padding(bottom = 6.dp),
+                        modifier = Modifier.padding(bottom = if (embedded) 2.dp else 6.dp),
                     )
                 }
             }
@@ -937,7 +930,8 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 52.dp, end = 18.dp)
+                    // 嵌入时「更多」在柜名卡右上角（卡片右缘 = 20dp 列内边距 + 6dp 卡内缩进），菜单贴着它下面展开
+                    .padding(top = if (embedded) 42.dp else 52.dp, end = if (embedded) 26.dp else 18.dp)
                     .width(148.dp)
                     .liquidGlassSurface(
                         backdrop = glassBackdrop,
@@ -949,20 +943,18 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
                     )
                     .padding(vertical = 6.dp),
             ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            menuOpen = false
-                            clearAuth()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("清除授权", fontSize = 14.sp, color = LockerColors.error)
+                MenuItem("添加柜子", LockerColors.textPrimary) {
+                    menuOpen = false
+                    showAddMenu = true
+                }
+                MenuItem("取件记录", LockerColors.textPrimary) {
+                    menuOpen = false
+                    showRecords = true
+                    if (!recordsLoaded) loadRecords()
+                }
+                MenuItem("清除授权", LockerColors.error) {
+                    menuOpen = false
+                    clearAuth()
                 }
             }
         }
@@ -978,6 +970,7 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
             containerColor = LockerColors.card,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
+            com.schedule.rachelding.ui.common.SyncSystemBarIcons()
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1069,6 +1062,7 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
             containerColor = LockerColors.card,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
+            com.schedule.rachelding.ui.common.SyncSystemBarIcons()
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1125,6 +1119,7 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
             containerColor = LockerColors.card,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
+            com.schedule.rachelding.ui.common.SyncSystemBarIcons()
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1387,6 +1382,40 @@ internal fun MealLockerScreenImpl(onClose: () -> Unit) {
 
 // ── 设备展示卡片（可左右滑动） ───────────────────────────────
 
+/**
+ * 右上角「更多」圆钮。
+ *
+ * 默认形态（40dp 圆 + 22dp 图标）就是整页打开时标题行右侧那一颗；
+ * 嵌进服务页时按钮挪进柜名卡片右上角，用小一号 + 半透明底（[translucent]）叠在渐变卡上。
+ */
+@Composable
+private fun MoreMenuButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttonSize: Dp = 40.dp,
+    iconSize: Dp = 22.dp,
+    translucent: Boolean = false,
+) {
+    Box(
+        modifier
+            .size(buttonSize)
+            .clip(CircleShape)
+            .then(if (translucent) Modifier.background(LockerColors.card.copy(alpha = 0.62f)) else Modifier)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = CdsIcons.MoreVert,
+            contentDescription = "更多",
+            tint = LockerColors.textPrimary,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
 @Composable
 private fun DevicePagerSection(
     cabinets: List<Cabinet>,
@@ -1398,6 +1427,13 @@ private fun DevicePagerSection(
     onSelect: (String) -> Unit,
     onOpenPicker: () -> Unit,
     onLongPress: (Cabinet) -> Unit,
+    /**
+     * 嵌在服务页里：卡片整体缩小（高度 152 → 108dp，字号与插画按比例收），
+     * 给下面的「输入取件码」和数字键盘让出高度。
+     */
+    compact: Boolean = false,
+    /** 传入时在卡片右上角内侧画「更多」圆钮（嵌入服务页时用，顶部那一行已不占高度） */
+    onMore: (() -> Unit)? = null,
 ) {
     val initialIndex = remember {
         cabinets.indexOfFirst { it.code == currentCode }.coerceAtLeast(0)
@@ -1430,11 +1466,63 @@ private fun DevicePagerSection(
             val isCurrent = page == pagerState.currentPage
             val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                 .coerceIn(-1f, 1f)
+            if (compact) {
+                // 嵌在服务页里：柜名只剩一条 56dp 的横向条，把高度让给下面的取件卡与数字键盘
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .graphicsLayer { translationX = -offset * 10.dp.toPx() }
+                        .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x12000000), spotColor = Color(0x12000000))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Brush.linearGradient(listOf(LockerColors.deviceGradStart, LockerColors.deviceGradEnd)))
+                        .pointerInput(c.code) {
+                            detectTapGestures(
+                                onTap = { onOpenPicker() },
+                                onLongPress = { onLongPress(c) },
+                            )
+                        }
+                        .padding(start = 14.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = CdsIcons.LocationOn,
+                        contentDescription = null,
+                        tint = LockerColors.brandAccent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        c.name.ifBlank { c.code } + " · 当前外卖柜",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = LockerColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = CdsIcons.ExpandMore,
+                        contentDescription = "切换外卖柜",
+                        tint = LockerColors.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    if (onMore != null) {
+                        Spacer(Modifier.width(2.dp))
+                        MoreMenuButton(
+                            onClick = onMore,
+                            buttonSize = 30.dp,
+                            iconSize = 17.dp,
+                            translucent = true,
+                        )
+                    }
+                }
+            } else {
             val shape = RoundedCornerShape(26.dp)
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(152.dp)
+                    .height(if (compact) 96.dp else 152.dp)
                     .graphicsLayer { translationX = -offset * 14.dp.toPx() }
                     .shadow(12.dp, shape, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
                     .clip(shape)
@@ -1448,7 +1536,10 @@ private fun DevicePagerSection(
                     },
             ) {
                 Row(
-                    Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+                    Modifier.fillMaxSize().padding(
+                        horizontal = if (compact) 14.dp else 18.dp,
+                        vertical = if (compact) 10.dp else 14.dp,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // 左侧文字（轻微视差）
@@ -1456,19 +1547,19 @@ private fun DevicePagerSection(
                         Modifier
                             .weight(0.54f)
                             .graphicsLayer { translationX = -offset * 22.dp.toPx() },
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = CdsIcons.LocationOn,
                                 contentDescription = null,
                                 tint = LockerColors.brandAccent,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(if (compact) 13.dp else 15.dp),
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "当前外卖柜",
-                                fontSize = 12.sp,
+                                fontSize = if (compact) 11.sp else 12.sp,
                                 color = LockerColors.textSecondary,
                             )
                         }
@@ -1483,7 +1574,7 @@ private fun DevicePagerSection(
                         ) {
                             Text(
                                 c.name.ifBlank { c.code },
-                                fontSize = 21.sp,
+                                fontSize = if (compact) 18.sp else 21.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = LockerColors.textPrimary,
                                 maxLines = 1,
@@ -1494,12 +1585,12 @@ private fun DevicePagerSection(
                                 imageVector = CdsIcons.ExpandMore,
                                 contentDescription = "切换外卖柜",
                                 tint = LockerColors.textSecondary,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(if (compact) 18.dp else 22.dp),
                             )
                         }
                         Text(
                             "点击切换 · 长按管理",
-                            fontSize = 11.sp,
+                            fontSize = if (compact) 10.sp else 11.sp,
                             color = LockerColors.textTertiary,
                         )
                     }
@@ -1508,16 +1599,29 @@ private fun DevicePagerSection(
                         Modifier
                             .weight(0.46f)
                             .fillMaxHeight()
+                            // compact：右上角让出「更多」圆钮的位置，插画整体往左下收
+                            .then(if (compact) Modifier.padding(top = 10.dp, end = 34.dp) else Modifier)
                             .graphicsLayer { translationX = offset * 30.dp.toPx() },
                     ) {
                         LockerIllustration(
-                            openProgress = if (isCurrent) openProgress() else 0f,
+                            openProgress = { if (isCurrent) openProgress() else 0f },
                             loading = isCurrent && loading,
-                            loadingPhase = if (isCurrent) loadingPhase() else 0f,
+                            loadingPhase = { if (isCurrent) loadingPhase() else 0f },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
+                // 「更多」圆钮：叠在卡片右上角内侧（柜名在左半边，不会被挡）
+                if (onMore != null) {
+                    MoreMenuButton(
+                        onClick = onMore,
+                        buttonSize = 32.dp,
+                        iconSize = 18.dp,
+                        translucent = true,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp),
+                    )
+                }
+            }
             }
         }
 
@@ -1525,7 +1629,7 @@ private fun DevicePagerSection(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
+                    .padding(top = if (compact) 8.dp else 10.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1550,12 +1654,16 @@ private fun DevicePagerSection(
 }
 
 @Composable
-private fun EmptyLockerCard(onAdd: () -> Unit) {
+private fun EmptyLockerCard(
+    onAdd: () -> Unit,
+    /** 嵌在服务页里：卡片缩小（152 → 112dp、图标 28 → 24dp），给下面的授权/取件区让出高度 */
+    compact: Boolean = false,
+) {
     val shape = RoundedCornerShape(26.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .height(152.dp)
+            .height(if (compact) 112.dp else 152.dp)
             .clip(shape)
             .background(Brush.linearGradient(listOf(LockerColors.deviceGradStart, LockerColors.deviceGradEnd)))
             .border(0.5.dp, LockerColors.border, shape)
@@ -1570,7 +1678,7 @@ private fun EmptyLockerCard(onAdd: () -> Unit) {
             imageVector = CdsIcons.Add,
             contentDescription = null,
             tint = LockerColors.brandAccent,
-            modifier = Modifier.size(28.dp),
+            modifier = Modifier.size(if (compact) 24.dp else 28.dp),
         )
         Spacer(Modifier.height(6.dp))
         Text("添加外卖柜", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LockerColors.textPrimary)
@@ -1591,6 +1699,8 @@ private fun PickupCard(
     onBoxClick: (Int) -> Unit,
     onFavoriteClick: () -> Unit,
     onUnlock: () -> Unit,
+    /** 嵌在服务页里：标题、数字格、开箱按钮全部收紧，保证不滚也能看见「开箱取件」 */
+    compact: Boolean = false,
 ) {
     val shape = RoundedCornerShape(24.dp)
     val shake = remember { Animatable(0f) }
@@ -1611,12 +1721,12 @@ private fun PickupCard(
             .shadow(10.dp, shape, ambientColor = Color(0x0F000000), spotColor = Color(0x0F000000))
             .clip(shape)
             .background(LockerColors.card)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = if (compact) 10.dp else 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "输入取件码",
-                fontSize = 17.sp,
+                fontSize = if (compact) 15.sp else 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = LockerColors.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -1647,7 +1757,7 @@ private fun PickupCard(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
 
         // 四个数字输入格
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1668,10 +1778,11 @@ private fun PickupCard(
                     showCursor = active && ch == null && !busy,
                     onClick = { onBoxClick(i) },
                     modifier = Modifier.weight(1f),
+                    compact = compact,
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
 
         val btnState = when {
             success -> UnlockButtonState.Success
@@ -1679,7 +1790,7 @@ private fun PickupCard(
             code.length == 4 -> UnlockButtonState.Ready
             else -> UnlockButtonState.Disabled
         }
-        UnlockButton(state = btnState, onClick = onUnlock, modifier = Modifier.fillMaxWidth())
+        UnlockButton(state = btnState, onClick = onUnlock, compact = compact, modifier = Modifier.fillMaxWidth())
 
         if (success) {
             Spacer(Modifier.height(10.dp))
@@ -1713,6 +1824,7 @@ private fun CodeDigitBox(
     showCursor: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val bg by animateColorAsState(
@@ -1730,7 +1842,7 @@ private fun CodeDigitBox(
             DigitBoxState.Active -> LockerColors.brandAccent
             DigitBoxState.Error -> LockerColors.error
             DigitBoxState.Success -> LockerColors.success
-            else -> Color.Transparent
+            else -> LockerColors.border
         },
         animationSpec = tween(160),
         label = "digitBorder",
@@ -1750,7 +1862,7 @@ private fun CodeDigitBox(
 
     Box(
         modifier
-            .height(62.dp)
+            .height(if (compact) 50.dp else 62.dp)
             .clip(shape)
             .background(bg)
             .border(
@@ -1779,7 +1891,7 @@ private fun CodeDigitBox(
         } else {
             Text(
                 text = char.toString(),
-                fontSize = 32.sp,
+                fontSize = if (compact) 26.sp else 32.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (state == DigitBoxState.Success) LockerColors.success else LockerColors.textPrimary,
                 modifier = Modifier.graphicsLayer {
@@ -1820,6 +1932,7 @@ private fun UnlockButton(
     state: UnlockButtonState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val shape = RoundedCornerShape(18.dp)
     val bg by animateColorAsState(
@@ -1839,11 +1952,16 @@ private fun UnlockButton(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
         label = "unlockScale",
     )
-    val fg = if (state == UnlockButtonState.Disabled) LockerColors.textTertiary else Color.White
+    // 前景按底色亮度自动取黑/白：深色主题下强调色是近白，再写死白字就白底白字了
+    val fg = when (state) {
+        UnlockButtonState.Disabled -> LockerColors.textTertiary
+        UnlockButtonState.Success -> onColor(LockerColors.success)
+        else -> onColor(LockerColors.brand)
+    }
 
     Box(
         modifier
-            .height(56.dp)
+            .height(if (compact) 46.dp else 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -1861,7 +1979,7 @@ private fun UnlockButton(
             when (state) {
                 UnlockButtonState.Loading -> CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
-                    color = Color.White,
+                    color = fg,
                     strokeWidth = 2.dp,
                 )
                 UnlockButtonState.Success -> Icon(
@@ -1891,12 +2009,34 @@ private fun UnlockButton(
     }
 }
 
+/** 取底色上的前景色：底色偏亮给深色字，偏暗给白字（与 AccentOnColor 同口径） */
+private fun onColor(bg: Color): Color {
+    val luma = 0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue
+    return if (luma >= 0.48f) Color(0xFF111317) else Color.White
+}
+
 // ── 快捷入口 ────────────────────────────────────────────────
 
 @Composable
-private fun QuickActionRow(onRecords: () -> Unit, onAdd: () -> Unit) {
+private fun MenuItem(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(44.dp),
+        Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onClick() }
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 14.sp, color = color)
+    }
+}
+
+@Composable
+private fun QuickActionRow(onRecords: () -> Unit, onAdd: () -> Unit, compact: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().height(if (compact) 38.dp else 44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickAction(

@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.friends
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -282,7 +284,7 @@ private fun FreeGrid(
                     val busy = occupied[(d to p)] != null
                     // 底色 120ms EaseSnap 过渡：勾人 / 翻周时能看清哪几格被填掉
                     val fill by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (busy) Color.Black.copy(alpha = 0.06f) else BrandGreenSoft,
+                        targetValue = if (busy) com.schedule.rachelding.ui.theme.cds.alpha2 else BrandGreenSoft,
                         animationSpec = androidx.compose.animation.core.tween(
                             durationMillis = if (com.schedule.rachelding.ui.theme.cds
                                 .CdsReduceMotion.enabled
@@ -332,7 +334,7 @@ private fun PersonChip(
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) BrandGreen else Color.Black.copy(alpha = 0.06f))
+            .background(if (selected) BrandGreen else com.schedule.rachelding.ui.theme.cds.alpha2)
             .emilTap(enabled = enabled, onTap = onTap)
             .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -343,7 +345,7 @@ private fun PersonChip(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = when {
-                selected -> Color.White
+                selected -> AccentOnColor
                 enabled -> InkDark
                 else -> InkGray
             },

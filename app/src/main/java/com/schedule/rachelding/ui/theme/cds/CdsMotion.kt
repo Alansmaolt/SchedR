@@ -1,5 +1,6 @@
 package com.schedule.rachelding.ui.theme.cds
 
+import android.content.Context
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -46,14 +47,14 @@ object CdsMotion {
     val EaseOvershoot: Easing = CubicBezierEasing(0.34f, 1.3f, 0.64f, 1f)
     val EaseInOut: Easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)
 
-    // ── tween 快捷方式 ──
-    fun <T> fast(): FiniteAnimationSpec<T> = tween(durFast, easing = EaseOut)
-    fun <T> snap(): FiniteAnimationSpec<T> = tween(durSnap, easing = EaseSnap)
-    fun <T> base(): FiniteAnimationSpec<T> = tween(durBase, easing = EaseOut)
-    fun <T> sheet(): FiniteAnimationSpec<T> = tween(durSheet, easing = EaseOut)
-    fun <T> slow(): FiniteAnimationSpec<T> = tween(durSlow, easing = EaseOut)
+    // ── tween 快捷方式（都受 [CdsReduceMotion] 约束：关动效时时长归零）──
+    fun <T> fast(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durFast), easing = EaseOut)
+    fun <T> snap(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durSnap), easing = EaseSnap)
+    fun <T> base(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durBase), easing = EaseOut)
+    fun <T> sheet(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durSheet), easing = EaseOut)
+    fun <T> slow(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durSlow), easing = EaseOut)
     /** 过冲出场：用于「弹一下」的入场 */
-    fun <T> pop(): FiniteAnimationSpec<T> = tween(durSnap, easing = EaseOvershoot)
+    fun <T> pop(): FiniteAnimationSpec<T> = tween(CdsReduceMotion.scale(durSnap), easing = EaseOvershoot)
 
     // ── 6 组规范弹簧（stiffness / damping，mass 默认 1）──
 
@@ -95,11 +96,44 @@ object CdsMotion {
  *   2. 本 App 自己的设置项（下面这个状态）
  */
 object CdsReduceMotion {
+    /**
+     * 第 2 轨：应用内「减少动效」开关（我的 → 设置）。持久化在 SharedPreferences，
+     * 冷启动由 [init] 读回。以前这一项不落盘，而且启动时会被系统那一轨直接覆盖，
+     * 用户关掉的动效重启后又回来了。
+     */
     var appLevelDisabled by mutableStateOf(false)
+        private set
 
-    /** 是否应该关闭动效（应用级开关或系统级设置任一命中） */
+    /** 第 1 轨：系统动画缩放为 0（开发者选项 / 无障碍「移除动画」），由 Theme 启动时读取 */
+    var systemDisabled by mutableStateOf(false)
+
+    /** 动效是否开启：两轨都没命中才算开启 */
     val enabled: Boolean
-        get() = !appLevelDisabled
+        get() = !appLevelDisabled && !systemDisabled
+
+    private const val PREFS = "cds_motion"
+    private const val KEY_REDUCE = "reduce_motion"
+
+    /** Application.onCreate 调一次：读回应用内开关 */
+    fun init(context: Context) {
+        appLevelDisabled = runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_REDUCE, false)
+        }.getOrDefault(false)
+    }
+
+    /** 设置页开关：立即生效并落盘 */
+    fun setAppLevel(context: Context, disabled: Boolean) {
+        appLevelDisabled = disabled
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_REDUCE, disabled)
+                .apply()
+        }
+    }
 
     /**
      * 拿一个时长：动效关闭时返回 0，直接落终态。

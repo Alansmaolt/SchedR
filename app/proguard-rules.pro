@@ -10,3 +10,7 @@
 # OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
+
+# UnionPay SDK
+-dontwarn com.unionpay.**
+-keep class com.unionpay.** { *; }

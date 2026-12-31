@@ -219,7 +219,7 @@ private fun NoteBigImage(path: String, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .height(h)
                 .clip(RoundedCornerShape(CdsRadius.xl))
-                .background(Color.Black.copy(alpha = 0.04f))
+                .background(com.schedule.rachelding.ui.theme.cds.alpha1)
                 .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.xl))
                 .clickable(onClick = onClick),
         ) {

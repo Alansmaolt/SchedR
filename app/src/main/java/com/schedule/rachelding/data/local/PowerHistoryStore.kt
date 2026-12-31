@@ -35,13 +35,8 @@ data class PowerHistory(val points: List<PowerPoint> = emptyList())
  * 单位不同、尺度不同（度 0~200，元 0~500），不能混进一条曲线，
  * 所以两个 series 各写各的文件，互不影响。
  */
-class PowerHistoryStore(context: Context, series: String = LIGHT) {
-
-    private val file = File(
-        context.applicationContext.filesDir,
-        // 照明沿用老文件，已经采到的点不丢
-        if (series == LIGHT) "power_history.json" else "power_history_$series.json",
-    )
+class PowerHistoryStore(context: Context, series: String, config: PowerStore.Config) {
+    private val file = File(context.applicationContext.filesDir, "power_history_${series}_${config.historyId(series)}.json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     companion object {
@@ -49,40 +44,40 @@ class PowerHistoryStore(context: Context, series: String = LIGHT) {
         const val AIR = "air"
 
         /** 30 天 * 24h */
+        private val writeLock = Any()
+        internal fun dayStart(at: Long, zone: java.time.ZoneId): Long =
+            java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+
         private const val KEEP_MS = 30L * 24 * 3600_000L
     }
 
     @Synchronized
     fun load(): List<PowerPoint> {
         if (!file.exists()) return emptyList()
-        val all = runCatching {
-            json.decodeFromString<PowerHistory>(file.readText()).points
-        }.getOrDefault(emptyList())
+        return runCatching { readStrict() }.getOrDefault(emptyList())
+    }
+
+    private fun readStrict(): List<PowerPoint> {
+        if (java.nio.file.Files.notExists(file.toPath())) return emptyList()
+        val all = json.decodeFromString<PowerHistory>(file.readText()).points
         val cutoff = System.currentTimeMillis() - KEEP_MS
         return all.filter { it.at >= cutoff }.sortedBy { it.at }
     }
 
     /** 记一条；同一天已有记录就覆盖成最新的那个值 */
-    @Synchronized
-    fun record(kwh: Double) {
-        if (kwh < 0 || kwh.isNaN() || kwh.isInfinite()) return
-        val now = System.currentTimeMillis()
-        val dayStart = now - now % 86_400_000L
-        val kept = load().filter { it.at < dayStart }
+    fun record(kwh: Double, now: Long = System.currentTimeMillis()) = synchronized(writeLock) {
+        if (kwh < 0 || !kwh.isFinite()) return@synchronized
+        val zone = java.time.ZoneId.systemDefault()
+        val dayStart = dayStart(now, zone)
+        val all = readStrict()
+        if (all.any { it.at > now }) return@synchronized
+        val kept = all.filter { it.at < dayStart }
         val next = kept + PowerPoint(now, kwh)
-        runCatching {
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(PowerHistory(next)))
-            if (!tmp.renameTo(file)) {
-                file.writeText(json.encodeToString(PowerHistory(next)))
-                tmp.delete()
-            }
-        }
+        file.replaceTextAtomically(json.encodeToString(PowerHistory(next)))
     }
 
     /** 相邻两点的日均消耗（正数=在用电，负数=充过值） */
-    fun dailyRates(): List<Pair<Long, Double>> {
-        val pts = load()
+    fun dailyRates(pts: List<PowerPoint> = load()): List<Pair<Long, Double>> {
         if (pts.size < 2) return emptyList()
         return pts.zipWithNext().mapNotNull { (a, b) ->
             val days = (b.at - a.at) / 86_400_000.0
@@ -91,10 +86,9 @@ class PowerHistoryStore(context: Context, series: String = LIGHT) {
     }
 
     /** 按最近 7 天的日均消耗估算还能用几天；数据不足返回 null */
-    fun daysLeft(): Double? {
-        val pts = load()
+    fun daysLeft(pts: List<PowerPoint> = load()): Double? {
         if (pts.size < 2) return null
-        val rates = dailyRates().filter { it.second > 0.01 }
+        val rates = dailyRates(pts).filter { it.second > 0.01 }
         if (rates.isEmpty()) return null
         val avg = rates.takeLast(7).map { it.second }.average()
         if (avg <= 0.01) return null

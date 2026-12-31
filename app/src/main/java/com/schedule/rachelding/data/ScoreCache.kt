@@ -1,6 +1,8 @@
 package com.schedule.rachelding.data
 
 import android.content.Context
+import com.schedule.rachelding.data.local.replaceTextAtomically
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
@@ -76,6 +78,8 @@ class ScoreCache(context: Context) {
             if (next != field) field = next
         }
 
+    fun forAccount(base: String, account: String) = ScoreCache(app).also { it.scope = scopeOf(base, account) }
+
     private fun file(kind: String): File = File(
         app.filesDir,
         if (scope == DEFAULT_SCOPE) {
@@ -92,10 +96,13 @@ class ScoreCache(context: Context) {
         json.decodeFromString(Snapshot.serializer(), f.readText())
     }.getOrDefault(Snapshot())
 
-    fun save(kind: String, snapshot: Snapshot) {
+    fun save(kind: String, snapshot: Snapshot) = synchronized(cacheLock) {
+        if (load(kind).fetchedAt > snapshot.fetchedAt) return@synchronized
         runCatching {
-            file(kind).writeText(json.encodeToString(Snapshot.serializer(), snapshot))
+            file(kind).replaceTextAtomically(json.encodeToString(Snapshot.serializer(), snapshot))
+            updates.update { it + 1 }
         }
+        Unit
     }
 
     fun clear(kind: String) {
@@ -229,6 +236,9 @@ class ScoreCache(context: Context) {
             .joinToString("\n")
 
     companion object {
+        private val cacheLock = Any()
+        private val updates = kotlinx.coroutines.flow.MutableStateFlow(0L)
+        val revisions: kotlinx.coroutines.flow.StateFlow<Long> = updates
         const val KIND_SCORE = "score"
         const val KIND_EXAM = "exam"
         const val DEFAULT_SCOPE = "default"

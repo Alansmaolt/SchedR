@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schedule.rachelding.data.xuexitong.homework.HomeworkDetail
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.theme.TimetableTheme
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsShadow
@@ -52,7 +53,7 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * 打开作业页的请求（覆盖层版）。
  *
- * 作业页从独立 Activity 改成了主界面里的覆盖层（和电费/座位同一套 EmilRoute 入场），
+ * 作业页从独立 Activity 改成了主界面里的覆盖层（和电费/座位同一套 OverlayRoute 进出场），
  * 于是「通知中心长按直达某条作业」这类跨入口请求需要一个进程内通道：
  * 谁发请求都写这里，主界面消费完就清空。
  */
@@ -119,10 +120,10 @@ fun HomeworkHost(
                 // 从通知中心「长按直达」进来时栈里只有作答页：
                 // 返回（按键 / 侧滑）直接退出回通知中心，不再落回作业列表
                 BackHandler(enabled = detail != null || state.detailLoading) {
-                    if (autoOpen) onBack() else vm.closeDetail()
+                    vm.closeDetail(); if (autoOpen) onBack() else Unit
                 }
 
-                Box(Modifier.fillMaxSize().background(HwColor.bg)) {
+                Box(Modifier.fillMaxSize().background(appBackground())) {
                     // ① 列表常驻
                     HomeworkScreen(
                         state = state,
@@ -130,6 +131,8 @@ fun HomeworkHost(
                         onRefresh = { vm.refresh(force = true) },
                         onOpenItem = vm::openDetail,
                         onConsumeFocus = vm::consumeFocus,
+                        onCancelRefresh = vm::cancelRefresh,
+                        onRetryMissing = { vm.refresh(force = true, retryMissing = true) },
                         listState = homeworkListState,
                         onClearCooling = vm::clearCoolingAndRefresh,
                         onLoadCaptcha = vm::loadCaptcha,
@@ -162,7 +165,7 @@ fun HomeworkHost(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(HwColor.bg)
+                                .background(appBackground())
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -175,30 +178,41 @@ fun HomeworkHost(
                             ) { shown ->
                                 if (shown == null) {
                                     HomeworkDetailSkeleton(onBack = {
-                                        if (autoOpen) onBack() else vm.closeDetail()
+                                        vm.closeDetail(); if (autoOpen) onBack() else Unit
                                     })
                                 } else {
+                                    val thumbnails = remember(shown) { HomeworkThumbnails() }
+                                    androidx.compose.runtime.CompositionLocalProvider(LocalHomeworkThumbnails provides thumbnails) {
                                     HomeworkDetailScreen(
                                         detail = shown,
                                         leftText = state.detailLeftText,
                                         submitting = state.submitting,
+                                        uploading = state.uploading > 0,
+                                        confirmedAnswers = state.confirmedAnswers,
+                                        localAnswers = state.localAnswers.takeIf { state.detail === shown },
+                                        awaitingCheck = state.awaitingCheck,
+                                        verifiedSubmission = state.verifiedSubmission,
+                                        localSaveFailed = state.localSaveFailed,
+                                        onEdit = { answers -> vm.edited(shown, answers) },
+                                        onRecheck = { if (vm.state.value.detail === shown) vm.recheck() },
                                         message = state.message,
                                         messageIsError = state.messageIsError,
-                                        onBack = { if (autoOpen) onBack() else vm.closeDetail() },
-                                        onSaveDraft = vm::saveDraft,
-                                        onSubmit = vm::submitNow,
+                                        onBack = { vm.closeDetail(); if (autoOpen) onBack() else Unit },
+                                        onSaveDraft = { if (vm.state.value.detail === shown) vm.saveDraft(it) },
+                                        onSubmit = { if (vm.state.value.detail === shown) vm.submitNow(it) },
                                         onConsumeMessage = vm::consumeMessage,
-                                        onUploadImage = vm::uploadImage,
+                                        onUploadImage = { id, data, name, mime -> if (vm.state.value.detail === shown) vm.uploadImage(id, data, name, mime) },
                                         onOpenAttachment = { url ->
                                             com.schedule.rachelding.ui.xuexitong.XuexitongWebActivity
                                                 .start(hostContext, url)
                                         },
-                                        attachmentEvent = state.attachmentEvent,
+                                        attachmentEvent = state.attachmentEvent?.takeIf { state.detail === shown },
                                         onConsumeAttachment = vm::consumeAttachment,
                                         onRedo = vm::redo,
-                                        onUploadFile = vm::uploadFile,
+                                        onUploadFile = { id, data, name, mime -> if (vm.state.value.detail === shown) vm.uploadFile(id, data, name, mime) },
                                         imageLoader = { url -> vm.loadImage(url) },
                                     )
+                                    }
                                 }
                             }
                         }
@@ -275,7 +289,7 @@ fun HomeworkHost(
                                         shape = CdsRadius.shapePill,
                                         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                             containerColor = HwColor.brandFill,
-                                            contentColor = androidx.compose.ui.graphics.Color.White,
+                                            contentColor = com.schedule.rachelding.ui.theme.AccentOnColor,
                                         ),
                                         modifier = Modifier.weight(1f),
                                     ) {

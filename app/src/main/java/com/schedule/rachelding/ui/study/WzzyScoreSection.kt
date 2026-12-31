@@ -50,6 +50,11 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.SwitchDefaults
+import com.schedule.rachelding.ui.theme.AccentOnColor
+import com.schedule.rachelding.ui.theme.BrandGreen
 
 /**
  * 梧州（青果）成绩列表。
@@ -123,10 +128,6 @@ fun WzzyScoreSection(
     val scoreCache = remember {
         com.schedule.rachelding.data.local.WzzyScoreCacheStore(ctx)
     }
-    val lockUntilInit = remember(baseUrl, account) {
-        lockStore.until(baseUrl.orEmpty(), account.orEmpty())
-    }
-
     // 口径要跨「切 tab / 切学校」记住：否则切回来重置成默认口径，
     // 缓存 key 跟着变，明明有缓存也会 miss，又去登录一次。
     var mode by androidx.compose.runtime.saveable.rememberSaveable {
@@ -134,9 +135,10 @@ fun WzzyScoreSection(
     }
     var loading by remember(baseUrl, account, exam) { mutableStateOf(false) }
     var error by remember(baseUrl, account) {
-        mutableStateOf(if (lockUntilInit > 0L) lockText(lockUntilInit) else null)
+        mutableStateOf<String?>(null)
     }
-    val cacheKey = "${baseUrl.orEmpty()}|${account.orEmpty()}|$exam|$mode"
+    val cacheKey = com.schedule.rachelding.data.WzzyPollRules.cacheKey(baseUrl.orEmpty(), account.orEmpty(), exam, mode)
+    val legacyCacheKey = "${baseUrl.orEmpty()}|${account.orEmpty()}|$exam|$mode"
     var headers by remember(cacheKey) { mutableStateOf<List<String>>(emptyList()) }
     var rows by remember(cacheKey) { mutableStateOf<List<List<String>>>(emptyList()) }
     var status by remember(cacheKey) { mutableStateOf(ReportStatus()) }
@@ -148,25 +150,35 @@ fun WzzyScoreSection(
      * 等于一直在往锁上撞，还会延长解锁时间。所以一旦命中锁定就short-circuit，
      * 只保留一句说明，直到用户换账号或重开应用。
      */
-    var locked by remember(baseUrl, account) { mutableStateOf(lockUntilInit > 0L) }
+    var locked by remember(baseUrl, account) { mutableStateOf(false) }
     /** 保活设置页（齿轮） */
     var showKeepAlivePage by remember { mutableStateOf(false) }
 
     fun load(force: Boolean = false) {
         if (loading) return
         if (locked) return          // 锁号期间不再发任何登录请求
-        if (!force) {
-            scoreCache.get(cacheKey)?.let { hit ->
-                headers = hit.headers
-                rows = hit.rows
-                status = ReportStatus(hit.at)
-                error = null
-                if (System.currentTimeMillis() - hit.at <= com.schedule.rachelding.data.local.WzzyScoreCacheConfig.TTL_MS) return
-            }
-        }
         loading = true
         error = null
         scope.launch {
+            val (until, hit) = withContext(Dispatchers.IO) {
+                lockStore.until(baseUrl.orEmpty(), account.orEmpty()) to
+                    (if (force) null else scoreCache.readOrMigrate(cacheKey, legacyCacheKey))
+            }
+            if (hit != null) {
+                headers = hit.headers
+                rows = hit.rows
+                status = ReportStatus(hit.at)
+            }
+            if (until > 0L) {
+                locked = true
+                error = lockText(until)
+                loading = false
+                return@launch
+            }
+            if (hit != null && System.currentTimeMillis() - hit.at in 0L..com.schedule.rachelding.data.local.WzzyScoreCacheConfig.TTL_MS) {
+                loading = false
+                return@launch
+            }
             val started = System.nanoTime()
             val r = if (exam) {
                 repo.fetchExams(baseUrl = baseUrl, account = account, password = password)
@@ -176,7 +188,8 @@ fun WzzyScoreSection(
             r.onSuccess { (h, body) ->
                 status = status.refreshed(System.currentTimeMillis(), (System.nanoTime() - started) / 1_000_000,
                     headers != h || rows != body)
-                scoreCache.put(cacheKey, h, body, status.at)
+                val savedAt = status.at
+                withContext(Dispatchers.IO) { scoreCache.put(cacheKey, h, body, savedAt) }
                 headers = h
                 rows = body
             }.onFailure {
@@ -191,7 +204,7 @@ fun WzzyScoreSection(
                 val isLock = msg.contains("锁定") || msg.contains("已锁") ||
                     msg.contains("locked", ignoreCase = true)
                 locked = isLock
-                error = if (isLock) {
+                error = if (isLock) withContext(Dispatchers.IO) {
                     var until = lockStore.until(baseUrl.orEmpty(), account.orEmpty())
                     if (until <= 0L) {
                         lockStore.lock(baseUrl.orEmpty(), account.orEmpty())
@@ -321,6 +334,11 @@ fun WzzyScoreSection(
                     checked = keepAliveEnabled,
                     onCheckedChange = { onToggleKeepAlive(it) },
                     modifier = Modifier.size(width = 52.dp, height = 32.dp),
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = BrandGreen,
+                        checkedThumbColor = AccentOnColor,
+                        checkedBorderColor = BrandGreen,
+                    ),
                 )
             }
             // 说明文字移到卡片外，和天津那张卡一致

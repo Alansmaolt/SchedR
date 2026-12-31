@@ -18,30 +18,48 @@ class ScheduleCache(directory: File) {
     private val terms = File(directory, "schedule_terms")
     private val json = Json { ignoreUnknownKeys = true }
 
-    @Synchronized fun save(schedule: CachedSchedule): Boolean {
+    private val pattern = Regex("(?:([0-9a-f]{32})_)?([0-9]{4})_([1-3])[.]json")
+    private fun CachedSchedule.owner() = courseOwner(baseUrl, student.studentId)
+    private fun path(schedule: CachedSchedule) = File(terms, "${schedule.owner()}_${schedule.xnm}_${schedule.term}.json")
+
+    fun save(schedule: CachedSchedule): Boolean = synchronized(lock) {
+        val prior = read(path(schedule))
+        if (prior != null && prior.fetchedAt > schedule.fetchedAt) return@synchronized false
         val encoded = json.encodeToString(CachedSchedule.serializer(), schedule)
-        // Preserve the pre-v1.5 single-file cache before replacing it with a new semester.
-        val legacy = read(file)
-        if (legacy != null) {
-            val previousFile = File(terms, "${legacy.xnm}_${legacy.term}.json")
-            if (!previousFile.exists()) writeAtomically(previousFile,
-                json.encodeToString(CachedSchedule.serializer(), legacy))
+        read(file)?.let { previous ->
+            if (!path(previous).exists()) writeAtomically(path(previous), json.encodeToString(CachedSchedule.serializer(), previous))
         }
-        val latest = load()
-        val newerOrSame = TermCalculator.shouldReplaceLatest(
-            latest?.let { TermSpec(it.xnm, it.term) }, TermSpec(schedule.xnm, schedule.term))
-        writeAtomically(File(terms, "${schedule.xnm}_${schedule.term}.json"), encoded)
-        if (newerOrSame) writeAtomically(file, encoded)
-        return newerOrSame
+        val latest = latest(schedule.owner())
+        val replace = TermCalculator.shouldReplaceLatest(latest?.let { TermSpec(it.xnm, it.term) },
+            TermSpec(schedule.xnm, schedule.term))
+        writeAtomically(path(schedule), encoded)
+        if (replace) writeAtomically(file, encoded)
+        replace
     }
 
-    @Synchronized fun load(): CachedSchedule? =
-        (listOfNotNull(read(file)) + terms.listFiles().orEmpty().mapNotNull(::read))
-            .maxWithOrNull(compareBy<CachedSchedule>({ TermSpec(it.xnm, it.term).rank }, { it.fetchedAt }))
+    fun load(settings: AppSettings, term: TermSpec? = null): CachedSchedule? = synchronized(lock) {
+        val owner = courseOwner(settings.baseUrl, settings.account)
+        if (term == null) return@synchronized latest(owner)
+        val suffix = "${term.xnm}_${term.term}.json"
+        listOf(File(terms, "${owner}_$suffix"), File(terms, suffix), file).firstNotNullOfOrNull { candidate ->
+            read(candidate)?.takeIf { it.owner() == owner && it.xnm == term.xnm && it.term == term.term }
+        }
+    }
 
-    @Synchronized fun load(term: TermSpec): CachedSchedule? =
-        read(File(terms, "${term.xnm}_${term.term}.json"))
-            ?: load()?.takeIf { it.xnm == term.xnm && it.term == term.term }
+    private fun latest(owner: String): CachedSchedule? {
+        val current = read(file)?.takeIf { it.owner() == owner }
+        val minimum = current?.let { TermSpec(it.xnm, it.term).rank } ?: -1
+        val candidates = terms.listFiles().orEmpty().mapNotNull { path ->
+            val groups = pattern.matchEntire(path.name)?.groupValues ?: return@mapNotNull null
+            if (groups[1].isNotEmpty() && groups[1] != owner) return@mapNotNull null
+            val rank = TermSpec(groups[2].toInt(), groups[3].toInt()).rank
+            if (rank < minimum || (rank == minimum && path.lastModified() <= file.lastModified())) null else rank to path
+        }.sortedWith(compareByDescending<Pair<Int, File>> { it.first }.thenByDescending { it.second.name.length })
+        return candidates.firstNotNullOfOrNull { (rank, path) -> read(path)?.takeIf {
+            it.owner() == owner && TermSpec(it.xnm, it.term).rank == rank &&
+                (rank > minimum || it.fetchedAt > (current?.fetchedAt ?: 0))
+        } } ?: current
+    }
 
     private fun read(target: File): CachedSchedule? = runCatching {
         if (!target.exists()) null else json.decodeFromString(CachedSchedule.serializer(), target.readText())
@@ -53,17 +71,21 @@ class ScheduleCache(directory: File) {
 
     private fun writeAtomically(target: File, text: String) {
         target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, "${target.name}.tmp")
-        tmp.writeText(text)
-        try {
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        target.replaceTextAtomically(text)
+    }
+
+    fun clear(settings: AppSettings) = synchronized(lock) {
+        val owner = courseOwner(settings.baseUrl, settings.account)
+        (terms.listFiles().orEmpty().filter { pattern.matches(it.name) } + file).forEach {
+            if (read(it)?.owner() == owner) it.delete()
         }
     }
 
-    fun clear() {
-        runCatching { file.delete() }
-        runCatching { terms.deleteRecursively() }
-    }
+    private companion object { val lock = Any() }
+}
+
+internal fun courseOwner(baseUrl: String, account: String): String {
+    val school = baseUrl.trim().trimEnd('/').lowercase()
+    val identity = "${school.length}:$school${account.trim()}"
+    return java.util.UUID.nameUUIDFromBytes(identity.toByteArray()).toString().replace("-", "")
 }

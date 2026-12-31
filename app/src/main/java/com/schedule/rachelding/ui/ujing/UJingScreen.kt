@@ -1,9 +1,17 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.schedule.rachelding.ui.ujing
 
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.common.CdsSectionTransition
+import com.schedule.rachelding.ui.common.SyncGlassBarScrim
+import com.schedule.rachelding.ui.common.SyncSystemBarIcons
+import com.schedule.rachelding.ui.service.ServiceAccountCard
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
+import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -19,7 +27,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import com.schedule.rachelding.ui.common.MainDockInset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -30,7 +40,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,7 +86,11 @@ internal val UJingFill: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBr
 internal val UJingSoft: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
 
 @Composable
-fun UJingScreen(model: UJingViewModel) {
+fun UJingScreen(
+    model: UJingViewModel,
+    /** 嵌在「服务」页里时：不要重复画背景与状态栏留白 */
+    embedded: Boolean = false,
+) {
     val s by model.state.collectAsStateWithLifecycle()
 
     // ── 扫码：全 App 统一的 ui/scan（CameraX + ZXing Core，自绘取景框）
@@ -102,7 +118,13 @@ fun UJingScreen(model: UJingViewModel) {
     // 早退的后果是：末尾那几个 Dialog（登录 / 充值 / 档位）根本没被组合，
     // 在订单页点「充值」什么都不出现，退回去才看见 —— 就是这个 bug。
     // 现在它们都挂在这层 Box 之外，任何子页都能被盖住。
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            // 嵌在服务页里：视口一直铺到底（能被玻璃底栏盖住），滚动余量由各滚动区末尾的
+            // MainDockInset 留白负责 —— 截断视口会让内容在中间断开，不是想要的效果。
+            .then(if (embedded) Modifier.navigationBarsPadding() else Modifier),
+    ) {
         when {
             s.ordersOpen -> UJingOrdersScreen(s, model)
             s.washerOrderOpen -> UJingWasherOrderScreen(s, model)
@@ -110,12 +132,12 @@ fun UJingScreen(model: UJingViewModel) {
             else -> Column(
         Modifier
             .fillMaxSize()
-            .background(appBackground())
-            .statusBarsPadding(),
+            .then(if (embedded) Modifier else Modifier.background(appBackground()).statusBarsPadding()),
     ) {
         // ── 标题行：U净 + 右上角登录/账户
         UJingHeader(
             s,
+            showTitle = !embedded,
             onLogin = model::openLogin,
             onLogout = model::logout,
             onRecharge = model::openRecharge,
@@ -124,21 +146,34 @@ fun UJingScreen(model: UJingViewModel) {
         // ── 四栏菜单
         UJingTabs(s.tab, model::selectTab)
         // ── 内容
+        val ujingScroll = rememberScrollState()
+        SyncGlassBarScrim(ujingScroll)
         Column(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(ujingScroll)
                 .padding(horizontal = CdsSpace.lg),
         ) {
             Spacer(Modifier.height(CdsSpace.md))
-            when (s.tab) {
-                UJingTab.Water -> UJingWaterSection(s, model)
-                UJingTab.Shower -> UJingShowerSection(s, model)
-                UJingTab.Dryer -> UJingDryerSection(s, model)
-                UJingTab.Washer -> UJingWasherSection(s, model)
+            CdsSectionTransition(
+                targetIndex = s.tab.ordinal,
+                modifier = Modifier.fillMaxWidth(),
+                label = "ujing-tab",
+            ) { idx ->
+                // 四个子区均为 ColumnScope 扩展，必须在 AnimatedContent 内部包一层 Column，
+                // 否则外层 Column 的 receiver 会被穿透解析而导致子元素在 Box 中重叠。
+                Column(Modifier.fillMaxWidth()) {
+                    when (UJingTab.entries.getOrElse(idx) { UJingTab.Water }) {
+                        UJingTab.Water -> UJingWaterSection(s, model)
+                        UJingTab.Shower -> UJingShowerSection(s, model)
+                        UJingTab.Dryer -> UJingDryerSection(s, model)
+                        UJingTab.Washer -> UJingWasherSection(s, model)
+                    }
+                }
             }
-            Spacer(Modifier.height(120.dp))
+            // 嵌入服务页时连同根节点的 MainDockInset 一起，让最后一张卡完整滚出底栏
+            Spacer(Modifier.height(if (embedded) CdsSpace.lg + MainDockInset else 120.dp))
                 }
             }
         }
@@ -162,150 +197,120 @@ fun UJingScreen(model: UJingViewModel) {
 @Composable
 private fun UJingHeader(
     s: UJingUiState,
+    showTitle: Boolean = true,
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onRecharge: () -> Unit,
     onRefreshBalance: () -> Unit,
 ) {
     var showAccount by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.md, bottom = CdsSpace.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 与「日程」「我的」保持 28sp 一致
-        Text("U净", fontSize = CdsType.numLg, fontWeight = FontWeight.Bold, color = InkDark)
-        Spacer(Modifier.weight(1f))
-
-        if (!s.loggedIn) {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(CdsRadius.composer))
-                    .background(BrandGreen)
-                    .clickable(onClick = onLogin)
-                    .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    CdsIcons.AccountCircle, null,
-                    tint = Color.White, modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(CdsSpace.xs))
-                Text("登录", fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = Color.White)
-            }
-        } else {
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(CdsRadius.composer))
-                    .background(CardWhite).cdsTopHighlight()
-                    .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.composer))
-                    .clickable { showAccount = !showAccount }
-                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        s.nick.ifBlank { s.mobile },
-                        fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "余额 --",
-                            fontSize = CdsType.caption, color = UJingInk, fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.width(CdsSpace.hairline))
-                        // 充：只做一个小角标，不抢余额的视线
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(CdsRadius.sm))
-                                .border(0.7.dp, UJingInk.copy(alpha = 0.55f), RoundedCornerShape(CdsRadius.sm))
-                                .clickable(onClick = onRecharge)
-                                .padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
-                        ) {
-                            Text(
-                                "充",
-                                fontSize = CdsType.caption,
-                                lineHeight = 10.sp,
-                                color = UJingInk.copy(alpha = 0.85f),
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.width(CdsSpace.sm))
-                Box(
-                    Modifier.size(30.dp).clip(CircleShape).background(UJingSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        (s.nick.ifBlank { s.mobile }).take(1).uppercase(),
-                        fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = UJingInk,
-                    )
-                }
-            }
-        }
+    if (showTitle) {
+        Text(
+            "U净",
+            fontSize = CdsType.numLg,
+            fontWeight = FontWeight.Bold,
+            color = InkDark,
+            modifier = Modifier.padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.md),
+        )
     }
 
-    // 轻量的账户抽屉：只放信息与退出，不做成新页面
+    // ── 账号模块：整行一张卡（头像 / 昵称 / 学校 / 余额 / 充值）。
+    //    以前是一个贴右的小胶囊 + 点开在下面插入一张详情卡，详情会把四栏菜单和内容整个往下顶；
+    //    现在详情改走底部弹层，页面布局不跳。
+    if (!s.loggedIn) {
+        ServiceAccountCard(
+            avatar = "",
+            avatarIcon = CdsIcons.AccountCircle,
+            title = "未登录",
+            subtitle = "登录后查看余额、扫码用水",
+            actionText = "登录",
+            onAction = onLogin,
+            modifier = Modifier.padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.sm, bottom = CdsSpace.xs),
+        )
+    } else {
+        val name = s.nick.ifBlank { s.mobile }
+        ServiceAccountCard(
+            avatar = name.take(1).uppercase(),
+            title = name,
+            subtitle = listOf(s.college, s.mobile).filter { it.isNotBlank() }
+                .joinToString(" · ").ifBlank { "U净账户" },
+            valueLabel = "余额",
+            value = if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "--",
+            actionText = "充值",
+            onAction = onRecharge,
+            onClick = { showAccount = true },
+            modifier = Modifier.padding(start = CdsSpace.lg, end = CdsSpace.lg, top = CdsSpace.sm, bottom = CdsSpace.xs),
+        )
+    }
+
+    // 账户详情：底部弹层（信息 + 刷新余额 + 充值 + 退出登录）
     if (showAccount && s.loggedIn) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs)
-                .clip(RoundedCornerShape(CdsRadius.xxl))
-                .background(CardWhite).cdsTopHighlight()
-                .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline, RoundedCornerShape(CdsRadius.xxl))
-                .padding(CdsSpace.md),
-            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAccount = false },
+            sheetState = sheet,
+            containerColor = CardWhite,
         ) {
-            Text("账户信息", fontSize = CdsType.bodySm, color = InkGray, fontWeight = FontWeight.Medium)
-            AccountLine("手机号", s.mobile)
-            AccountLine("昵称", s.nick.ifBlank { "—" })
-            AccountLine("学校", s.college.ifBlank { "—" })
-            // 余额行带刷新按钮：充值到账有延迟，手动刷一下比等更直观
-            AccountLine(
-                label = "余额",
-                value = if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "—",
-                action = {
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(CdsRadius.md))
-                            .clickable(enabled = !s.balanceRefreshing) {
-                                onRefreshBalance()
-                            }
-                            .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (s.balanceRefreshing) {
-                            CircularProgressIndicator(
-                                Modifier.size(10.dp),
-                                strokeWidth = 1.5.dp,
-                                color = UJingInk,
-                            )
-                        } else {
-                            Icon(
-                                CdsIcons.Refresh,
-                                contentDescription = "刷新余额",
-                                tint = UJingInk,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(CdsSpace.hairline))
-                        Text("刷新", fontSize = CdsType.caption, color = UJingInk)
-                    }
-                },
-            )
-            Row(
+            SyncSystemBarIcons()
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(CdsRadius.panel))
-                    .clickable { showAccount = false; onLogout() }
-                    .padding(vertical = CdsSpace.sm),
-                horizontalArrangement = Arrangement.Center,
+                    .padding(horizontal = CdsSpace.lg)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
             ) {
-                Text("退出登录", fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Medium)
+                Text("账户信息", fontSize = CdsType.titleLg, fontWeight = FontWeight.Bold, color = InkDark)
+                Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                    AccountLine("手机号", s.mobile)
+                    AccountLine("昵称", s.nick.ifBlank { "—" })
+                    AccountLine("学校", s.college.ifBlank { "—" })
+                    // 余额行带刷新按钮：充值到账有延迟，手动刷一下比等更直观
+                    AccountLine(
+                        label = "余额",
+                        value = if (s.balanceFen >= 0) "￥%.2f".format(s.balanceFen / 100.0) else "—",
+                        action = {
+                            Row(
+                                Modifier
+                                    .clip(RoundedCornerShape(CdsRadius.md))
+                                    .clickable(enabled = !s.balanceRefreshing) {
+                                        onRefreshBalance()
+                                    }
+                                    .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (s.balanceRefreshing) {
+                                    CircularProgressIndicator(
+                                        Modifier.size(10.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = UJingInk,
+                                    )
+                                } else {
+                                    Icon(
+                                        CdsIcons.Refresh,
+                                        contentDescription = "刷新余额",
+                                        tint = UJingInk,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(CdsSpace.hairline))
+                                Text("刷新", fontSize = CdsType.caption, color = UJingInk)
+                            }
+                        },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
+                    CdsButton(
+                        text = "充值",
+                        onClick = { showAccount = false; onRecharge() },
+                        modifier = Modifier.weight(1f),
+                    )
+                    CdsButton(
+                        text = "退出登录",
+                        onClick = { showAccount = false; onLogout() },
+                        modifier = Modifier.weight(1f),
+                        variant = CdsButtonVariant.Secondary,
+                    )
+                }
             }
         }
     }
@@ -330,68 +335,33 @@ private fun AccountLine(
 
 @Composable
 private fun UJingTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
-    // 震动与学习页保持同一实现：
-    //   KEYBOARD_TAP + FLAG_IGNORE_GLOBAL_SETTING。
-    // 不用 Compose 的 HapticFeedbackType.LongPress —— 部分 ROM 会把它归类成
-    // 长按预览而静默忽略；TextHandleMove 在华为/荣耀上被当成光标移动也不响。
-    // 只有在真正切换栏目时才震，点当前项不震，避免「点了没变化还响」的错觉。
-    val view = androidx.compose.ui.platform.LocalView.current
-    val haptic = {
-        view.performHapticFeedback(
-            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
-            android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-        )
-    }
-
-    // 固定四栏等分，不滚动。
-    // 四栏总宽 = 屏宽 - 两侧 16dp 边距，单栏 = 总宽 / 4；
-    // 字号 13sp、图标 15dp，中文两字在 4 栏下最宽也不会截断。
-    Row(
-        Modifier
+    com.schedule.rachelding.ui.common.GlassSegmentedDock(
+        items = UJingTab.entries.map { tab ->
+            com.schedule.rachelding.ui.common.GlassDockItem(
+                label = tab.label,
+                icon = when (tab) {
+                    UJingTab.Water -> CdsIcons.WaterDrop
+                    UJingTab.Shower -> CdsIcons.Shower
+                    UJingTab.Dryer -> CdsIcons.Air
+                    UJingTab.Washer -> CdsIcons.LocalLaundryService
+                },
+                glyph = when (tab) {
+                    UJingTab.Water -> com.schedule.rachelding.ui.common.MenuGlyph.Water
+                    UJingTab.Shower -> com.schedule.rachelding.ui.common.MenuGlyph.Shower
+                    UJingTab.Dryer -> com.schedule.rachelding.ui.common.MenuGlyph.Dryer
+                    UJingTab.Washer -> com.schedule.rachelding.ui.common.MenuGlyph.Washer
+                },
+            )
+        },
+        selected = UJingTab.entries.indexOf(current),
+        onSelected = { idx -> onSelect(UJingTab.entries[idx.coerceIn(0, UJingTab.entries.size - 1)]) },
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm)
-            .clip(RoundedCornerShape(CdsRadius.xl))
-            .background(if (IsDark) Color.White.copy(alpha = 0.06f) else com.schedule.rachelding.ui.theme.FillSubtle)
-            .padding(CdsSpace.xs),
-        horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
-    ) {
-        UJingTab.entries.forEach { tab ->
-            val selected = tab == current
-            Row(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .background(if (selected) UJingFill else Color.Transparent)
-                    .clickable {
-                        if (tab != current) haptic()
-                        onSelect(tab)
-                    }
-                    .padding(vertical = CdsSpace.sm),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    when (tab) {
-                        UJingTab.Water -> CdsIcons.WaterDrop
-                        UJingTab.Shower -> CdsIcons.Shower
-                        UJingTab.Dryer -> CdsIcons.Air
-                        UJingTab.Washer -> CdsIcons.LocalLaundryService
-                    },
-                    null,
-                    tint = if (selected) Color.White else InkMid,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(CdsSpace.xs))
-                Text(
-                    tab.label,
-                    fontSize = CdsType.body,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) Color.White else InkDark,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
+        barHeight = 48.dp,
+        fontSize = 13.sp,
+        iconSize = 16.dp,
+    )
 }
 
 /**
@@ -545,13 +515,13 @@ internal fun UJingPrimaryButton(
         if (busy) {
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp), strokeWidth = 2.dp,
-                color = if (enabled) Color.White else InkMid,
+                color = if (enabled) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
             )
             Spacer(Modifier.width(CdsSpace.sm))
         }
         Text(
             text, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold,
-            color = if (enabled && !busy) Color.White else InkMid,
+            color = if (enabled && !busy) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
         )
     }
 }

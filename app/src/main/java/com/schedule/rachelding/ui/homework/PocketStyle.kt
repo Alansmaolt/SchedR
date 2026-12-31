@@ -217,7 +217,7 @@ internal fun HwSegmentedFilter(
         ) {
             items.forEachIndexed { index, item ->
                 val selected = index == selectedIndex
-                val fg = if (selected) Color.White else HwColor.sub
+                val fg = if (selected) CdsBrand.onFill else HwColor.sub
                 Row(
                     Modifier
                         .width(itemWidth)

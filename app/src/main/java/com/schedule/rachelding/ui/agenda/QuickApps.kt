@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.agenda
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -37,9 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +49,8 @@ import com.schedule.rachelding.data.local.QuickAppId
 import com.schedule.rachelding.data.local.QuickAppsConfig
 import com.schedule.rachelding.data.local.QuickAppsStore
 import com.schedule.rachelding.ui.MainViewModel
+import com.schedule.rachelding.R
+import androidx.compose.ui.res.vectorResource
 import com.schedule.rachelding.ui.common.emilEnter
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.rememberEmilEnter
@@ -61,6 +62,12 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
+import android.content.Context
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
 
 /**
  * 首页「常用应用」。
@@ -82,13 +89,13 @@ internal fun QuickAppsSection(
 ) {
     val ctx = LocalContext.current
     val store = remember(ctx) { QuickAppsStore(ctx) }
-    var ids by remember(store) { mutableStateOf(visibleQuickIds(store.load().ids)) }
+    var ids by remember(store) { mutableStateOf(visibleQuickIds(ctx, store.load().ids)) }
     var editing by remember { mutableStateOf(false) }
 
     // 好友页加了「小文静」之后回到首页，这组格子还在组合里活着，
     // remember 不会重跑，所以靠 epoch 主动重读一次。
     LaunchedEffect(epoch) {
-        if (!editing) ids = visibleQuickIds(store.load().ids)
+        if (!editing) ids = visibleQuickIds(ctx, store.load().ids)
     }
 
     // 好友快捷入口的显示名：friend:<id> → 昵称。
@@ -103,39 +110,36 @@ internal fun QuickAppsSection(
     val labelOf: (String) -> String = { id -> friendLabels[id] ?: QuickAppId.label(id) }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("常用应用", fontSize = CdsType.body, fontWeight = FontWeight.Bold, color = InkDark)
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = {
-                    if (editing) {
-                        // 退出编辑态才落盘：拖动过程中反复写文件没意义
-                        ids = QuickAppsConfig.sanitize(ids)
-                        store.save(ids)
-                    }
-                    editing = !editing
-                },
+        if (editing) {
+            // 编辑态才出现的提示行 + 「完成」（常态下没有标题、没有编辑按钮，长按图标进来）
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = CdsSpace.hairline, vertical = CdsSpace.hairline),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (editing) "完成" else "编辑",
-                    fontSize = CdsType.bodySm,
-                    fontWeight = FontWeight.SemiBold,
-                    color = BrandGreen,
+                    "点选增减 · 按住拖动排序",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                    modifier = Modifier.weight(1f),
                 )
+                TextButton(
+                    onClick = {
+                        ids = QuickAppsConfig.sanitize(ids)
+                        store.save(ids)
+                        editing = false
+                    },
+                ) {
+                    Text(
+                        "完成",
+                        fontSize = CdsType.bodySm,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BrandGreen,
+                    )
+                }
             }
         }
 
         if (editing) {
-            Text(
-                "点一下增减 · 按住格子拖动排序",
-                fontSize = CdsType.caption,
-                color = InkGray,
-                modifier = Modifier.padding(start = CdsSpace.hairline, bottom = CdsSpace.sm),
-            )
-            // 已选排在前面，顺序就是实际显示顺序；未选的跟在后面，只能点不能拖
             QuickAppsEditGrid(
                 order = ids + QuickAppId.ALL
                     .filter { it !in ids.toSet() }
@@ -146,6 +150,11 @@ internal fun QuickAppsSection(
                 selectedCount = ids.size,
                 labelOf = labelOf,
                 onToggle = { id ->
+                    // 「回家」是高级设置打开后自动补进来的：用户手动移除过就不再补
+                    if (id == QuickAppId.BACK_HOME) {
+                        ctx.getSharedPreferences(HOME_PREFS, android.content.Context.MODE_PRIVATE)
+                            .edit().putBoolean(HOME_REMOVED_KEY, id in ids).apply()
+                    }
                     ids = when {
                         id in ids -> ids - id
                         ids.size >= QuickAppsConfig.MAX -> ids
@@ -157,8 +166,9 @@ internal fun QuickAppsSection(
                     ids = QuickAppsConfig.sanitize(moved.take(ids.size))
                 },
             )
-        } else {
-            QuickAppsGrid(ids = ids, labelOf = labelOf, onTap = onAction)
+        }
+        if (!editing) {
+            QuickAppsGrid(ids = ids, labelOf = labelOf, onTap = onAction, onLongPress = { editing = true })
         }
     }
 }
@@ -169,6 +179,7 @@ private fun QuickAppsGrid(
     ids: List<String>,
     labelOf: (String) -> String,
     onTap: (String) -> Unit,
+    onLongPress: () -> Unit = {},
 ) {
     val rows = ids.chunked(4)
     Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
@@ -187,6 +198,7 @@ private fun QuickAppsGrid(
                             dragging = false,
                             animationKey = false,
                             onTap = { onTap(id) },
+                            onLongPress = onLongPress,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -214,7 +226,7 @@ private fun QuickAppsEditGrid(
     onReorder: (List<String>) -> Unit,
 ) {
     val gridState = rememberLazyGridState()
-    val haptic = LocalHapticFeedback.current
+    val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
     val limit = (selectedCount - 1).coerceAtLeast(0)
 
     val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
@@ -224,7 +236,7 @@ private fun QuickAppsEditGrid(
                 add(to.index, removeAt(from.index))
             }
             onReorder(moved)
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.longPress()
         }
     }
 
@@ -259,7 +271,7 @@ private fun QuickAppsEditGrid(
                             if (isChosen) {
                                 Modifier.longPressDraggableHandle(
                                     onDragStarted = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.longPress()
                                     },
                                 )
                             } else {
@@ -272,6 +284,7 @@ private fun QuickAppsEditGrid(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QuickAppCell(
     id: String,
@@ -286,8 +299,8 @@ private fun QuickAppCell(
     animationKey: Any,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongPress: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(CdsRadius.xxl)
     // 错峰序号只在「进出编辑态」时定一次，拖动重排时不再重放入场
     val staggerOrder = remember(animationKey, id) { index }
     val enter = rememberEmilEnter(staggerOrder, animationKey)
@@ -302,30 +315,23 @@ private fun QuickAppCell(
                 }
             }
             .emilEnter(enter)
-            .emilTap(onTap = onTap)
+            .then(
+                if (onLongPress != null) {
+                    Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)
+                } else {
+                    Modifier.emilTap(onTap = onTap)
+                }
+            )
             .padding(vertical = CdsSpace.hairline),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(shape)
-                    .background(if (dim) CardWhite else BrandGreenSoft)
-                    .border(
-                        0.5.dp,
-                        com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                        shape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = iconOf(id),
-                    contentDescription = labelOf(id),
-                    tint = if (dim) InkGray else BrandGreen,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            QuickIconTile(
+                id = id,
+                size = 48.dp,
+                dim = dim,
+                contentDescription = labelOf(id),
+            )
             if (editing && !dim) {
                 // 次序角标：行高压到字高，数字才落得正圆中心
                 Box(
@@ -341,7 +347,7 @@ private fun QuickAppCell(
                         fontSize = CdsType.caption,
                         lineHeight = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = androidx.compose.ui.graphics.Color.White,
+                        color = com.schedule.rachelding.ui.theme.AccentOnColor,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -360,26 +366,121 @@ private fun QuickAppCell(
     }
 }
 
-private fun visibleQuickIds(ids: List<String>): List<String> = ids
+private const val HOME_PREFS = "quick_apps_ui"
+private const val HOME_REMOVED_KEY = "home_removed"
 
-internal fun iconOf(id: String): ImageVector = when (id) {
-    QuickAppId.TIMETABLE -> CdsIcons.CalendarMonth
-    QuickAppId.GRADES -> CdsIcons.EmojiEvents
-    QuickAppId.EXAMS -> CdsIcons.School
-    QuickAppId.HOMEWORK -> CdsIcons.Description
-    QuickAppId.UJING -> CdsIcons.WaterDrop
-    QuickAppId.CET -> CdsIcons.DateRange
-    QuickAppId.KAOYAN -> CdsIcons.TrendingUp
-    QuickAppId.BACK_HOME -> CdsIcons.Home
-    QuickAppId.NOTICES -> CdsIcons.Notifications
-    QuickAppId.FRIENDS -> CdsIcons.People
-    QuickAppId.POWER -> CdsIcons.Bolt
-    QuickAppId.SEAT -> CdsIcons.EventSeat
-    // 快递：包裹图标
-    QuickAppId.EXPRESS -> CdsIcons.Inventory2
-    QuickAppId.FREE_CLASSROOM -> CdsIcons.EventSeat
-    QuickAppId.MEAL_LOCKER -> CdsIcons.TakeoutDining
-    // 好友快捷入口：用人物图标，跟固定入口区分开
-    else -> if (QuickAppId.isFriendEntry(id)) CdsIcons.People
-    else CdsIcons.CalendarMonth
+/**
+ * 高级设置里打开「回家」后，回家日历自动出现在常用应用里（学习页不再占一栏）。
+ * 用户在编辑态手动移除过就尊重选择，不再自动补。
+ */
+private fun visibleQuickIds(ctx: android.content.Context, ids: List<String>): List<String> {
+    if (!com.schedule.rachelding.data.local.DevFlagsState.showHome) return ids
+    if (QuickAppId.BACK_HOME in ids) return ids
+    val removed = ctx.getSharedPreferences(HOME_PREFS, android.content.Context.MODE_PRIVATE)
+        .getBoolean(HOME_REMOVED_KEY, false)
+    return if (removed) ids else ids + QuickAppId.BACK_HOME
 }
+
+/**
+ * 常用功能图标规格：Phosphor Icons (fill) 的矢量 + 一枚主色。
+ *
+ * 2.1.103 起不再用高饱和渐变方块：统一改成「浅色同色系圆角底 + 同色系实心符号」，
+ * 17 个入口 + 好友入口的符号互不重复，明暗模式自动适配。
+ */
+internal data class QuickIconSpec(
+    val symbolRes: Int,
+    val accent: Color,
+    val accentDeep: Color,
+)
+
+private fun quickSpec(symbolRes: Int, accent: Long, accentDeep: Long) =
+    QuickIconSpec(symbolRes, Color(accent), Color(accentDeep))
+
+/** 好友快捷入口：同一个人物符号，颜色按 id 散列，列表里一眼能分清谁是谁 */
+private val FriendPalette = listOf(
+    0xFF0A84FF to 0xFF0055CC,
+    0xFFFF375F to 0xFFC4143A,
+    0xFF30B0C7 to 0xFF16788A,
+    0xFFFF9F0A to 0xFFC46A00,
+    0xFFAF52DE to 0xFF7A2EA6,
+    0xFF34C759 to 0xFF1B8A3A,
+)
+
+/** 常用功能图标：首页宫格、编辑态、底栏玻璃面板共用这一份 */
+internal fun quickIconOf(id: String): QuickIconSpec = when (id) {
+    QuickAppId.TIMETABLE -> quickSpec(R.drawable.ic_quick_timetable, 0xFF3478F6, 0xFF1B4FB8)
+    QuickAppId.GRADES -> quickSpec(R.drawable.ic_quick_grades, 0xFFFF9500, 0xFFB86200)
+    QuickAppId.EXAMS -> quickSpec(R.drawable.ic_quick_exams, 0xFF5856D6, 0xFF3532A8)
+    QuickAppId.HOMEWORK -> quickSpec(R.drawable.ic_quick_homework, 0xFF34C759, 0xFF1B8A3A)
+    QuickAppId.UJING -> quickSpec(R.drawable.ic_quick_ujing, 0xFF30B0C7, 0xFF16788A)
+    QuickAppId.BACK_HOME -> quickSpec(R.drawable.ic_quick_back_home, 0xFFFF6B35, 0xFFC4400F)
+    QuickAppId.NOTICES -> quickSpec(R.drawable.ic_quick_notices, 0xFFFF3B30, 0xFFB8241B)
+    QuickAppId.FRIENDS -> quickSpec(R.drawable.ic_quick_friends, 0xFF00C7BE, 0xFF008B84)
+    QuickAppId.POWER -> quickSpec(R.drawable.ic_quick_power, 0xFFFFCC00, 0xFFB58900)
+    QuickAppId.SEAT -> quickSpec(R.drawable.ic_quick_seat, 0xFF65C466, 0xFF2E8B30)
+    QuickAppId.EXPRESS -> quickSpec(R.drawable.ic_quick_express, 0xFFA2845E, 0xFF6F5637)
+    QuickAppId.FREE_CLASSROOM -> quickSpec(R.drawable.ic_quick_free_classroom, 0xFF8E8E93, 0xFF5A5A5F)
+    QuickAppId.MEAL_LOCKER -> quickSpec(R.drawable.ic_quick_meal_locker, 0xFFE8A33D, 0xFFA96A14)
+    QuickAppId.HELLOBIKE -> quickSpec(R.drawable.ic_quick_hellobike, 0xFF0A84FF, 0xFF0055CC)
+    QuickAppId.HELLOBIKE_SCAN -> quickSpec(R.drawable.ic_quick_hellobike_scan, 0xFF3A3A3C, 0xFF1C1C1E)
+    else -> if (QuickAppId.isFriendEntry(id)) {
+        val (accent, deep) = FriendPalette[(id.hashCode() and 0x7FFFFFFF) % FriendPalette.size]
+        quickSpec(R.drawable.ic_quick_friend, accent, deep)
+    } else {
+        quickSpec(R.drawable.ic_quick_free_classroom, 0xFF8E8E93, 0xFF5A5A5F)
+    }
+}
+
+/**
+ * 常用功能图标：浅色同色系圆角底 + 同色系实心符号（Phosphor fill 矢量）。
+ *
+ * @param dim 未选中的候选（编辑态）：整块褪成灰，符号仍看得清
+ */
+@Composable
+internal fun QuickIconTile(
+    id: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    dim: Boolean = false,
+    contentDescription: String? = null,
+) {
+    val spec = remember(id) { quickIconOf(id) }
+    val symbol = ImageVector.vectorResource(id = spec.symbolRes)
+    // 与底栏 Tab 图标同一套简约单色矢量：没有彩色底板、没有渐变，只留图标本身
+    val tint = if (dim) Color(0xFF9A9AA2) else com.schedule.rachelding.ui.theme.InkDark
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = symbol,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(size * 0.58f),
+        )
+    }
+}
+
+/** 底栏玻璃面板用的读取入口：已按用户排序、已清洗过的 id 列表 */
+internal fun loadQuickIds(context: Context): List<String> =
+    visibleQuickIds(context, QuickAppsStore(context.applicationContext).load().ids)
+
+/**
+ * 底栏抽屉「常用功能」的独立存储。
+ *
+ * 抽屉就是抽屉、首页就是首页：两边各存一份（quick_panel_apps.json / quick_apps.json），
+ * 在抽屉里加减拖排序不会改首页「常用应用」，反之亦然。
+ * 第一次创建时沿用首页当时那份顺序，之后独立。
+ */
+internal const val PANEL_QUICK_APPS_FILE = "quick_panel_apps.json"
+
+internal fun panelQuickAppsStore(context: Context): QuickAppsStore {
+    val ctx = context.applicationContext
+    val store = QuickAppsStore(ctx, PANEL_QUICK_APPS_FILE)
+    if (!store.exists()) {
+        val seed = runCatching { QuickAppsStore(ctx).load().ids }.getOrDefault(emptyList())
+        if (seed.isNotEmpty()) store.save(seed)
+    }
+    return store
+}
+
+/** 底栏抽屉「常用功能」读取入口 */
+internal fun loadPanelQuickIds(context: Context): List<String> =
+    visibleQuickIds(context, panelQuickAppsStore(context).load().ids)

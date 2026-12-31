@@ -4,6 +4,8 @@ import android.content.Context
 import com.schedule.rachelding.data.TermCalculator
 import com.schedule.rachelding.data.model.CourseBlock
 import com.schedule.rachelding.data.model.applyAdjustments
+import com.schedule.rachelding.data.model.onDate
+import com.schedule.rachelding.data.model.startClock
 import java.time.LocalDate
 
 /**
@@ -26,25 +28,66 @@ import java.time.LocalDate
  *   ③ 只保留「不是占位」的条目 —— 占位是给 UI 点进去撤销用的，
  *      通知和闹钟不该把它们当成真课
  *
- * ── 周次口径 ───────────────────────────────────────────────────────
- * 必须与课表页完全一致：termStartEpochDay <= 0 时说明用户还没定第一周，
- * 这时周次传 0，applyAdjustments 内部会跳过 weeks 过滤（coversWeek(0) 恒 false
- * 的分支不会被命中），保持「全部课程都算本周」的旧行为，
- * 否则用户没设学期起始日就会导致所有课都被判成「本周没课」。
  */
 object EffectiveCourses {
-
-    /**
-     * 当前周的周次。
-     *
-     * @return 0 表示无法确定（用户没设学期起始日），调用方应按「不按周过滤」处理
-     */
-    fun currentWeek(settings: AppSettings): Int {
-        if (settings.termStartEpochDay <= 0L) return 0
-        return runCatching {
-            TermCalculator.weekOf(LocalDate.ofEpochDay(settings.termStartEpochDay))
-        }.getOrDefault(0).coerceIn(0, settings.termWeeks)
+    fun termStart(settings: AppSettings): LocalDate {
+        val fallback = TermCalculator.autoTerm()
+        val term = com.schedule.rachelding.data.TermSpec(
+            settings.lastXnm.takeIf { it > 0 } ?: fallback.xnm,
+            settings.lastTerm.takeIf { it > 0 } ?: fallback.term,
+        )
+        return settings.termStartFor(term)
     }
+
+    fun currentWeek(settings: AppSettings, day: LocalDate = LocalDate.now()): Int =
+        TermCalculator.rawWeekOf(termStart(settings), day)
+
+    /** Resolve every affected week independently. One-off exams keep their calendar date. */
+    /** A single semester view for the agenda, widgets and statistics. Keep disjoint weeks intact. */
+    fun semester(
+        settings: AppSettings, courses: List<CourseBlock>,
+        adjustments: List<com.schedule.rachelding.data.model.CourseAdjustment>,
+    ): List<CourseBlock> {
+        val visible = courses.filterNot { it.stableKey in settings.hiddenCourses }
+        val ordinary = visible.filter { it.exam == null }
+        val weeks = linkedMapOf<CourseBlock, MutableSet<Int>>()
+        for (week in 1..settings.termWeeks) {
+            for (entry in applyAdjustments(ordinary, adjustments, week)) {
+                val course = entry.course
+                if (!entry.isPlaceholder && course.coversWeek(week) && course.stableKey !in settings.hiddenCourses) {
+                    weeks.getOrPut(course.copy(weeks = emptyList())) { linkedSetOf() }.add(week)
+                }
+            }
+        }
+        return weeks.map { (course, active) -> course.copy(weeks = active.toList()) } + visible.filter { it.exam != null }
+    }
+
+    fun onDay(courses: List<CourseBlock>, day: LocalDate, start: LocalDate, settings: AppSettings): List<CourseBlock> {
+        val week = TermCalculator.rawWeekOf(start, day)
+        val periods = settings.periodTimes()
+        return courses.filter { it.onDate(day, week, week in 1..settings.termWeeks) }.sortedBy { it.startClock(periods) }
+    }
+
+    fun range(
+        settings: AppSettings, courses: List<CourseBlock>,
+        adjustments: List<com.schedule.rachelding.data.model.CourseAdjustment>,
+        today: LocalDate = LocalDate.now(), days: Int = 8,
+    ): List<CourseBlock> {
+        val start = termStart(settings)
+        val visible = courses.filterNot { it.stableKey in settings.hiddenCourses }
+        val classes = visible.filter { it.exam == null }
+        val weeks = (0 until days).map { TermCalculator.rawWeekOf(start, today.plusDays(it.toLong())) }
+            .distinct().filter { it in 1..settings.termWeeks }
+        return visible.filter { it.exam != null } + weeks.flatMap { week ->
+            applyAdjustments(classes, adjustments, week).filterNot { it.isPlaceholder }
+                .map { it.course }.filter { it.coversWeek(week) && it.stableKey !in settings.hiddenCourses }
+                .map { it.copy(weeks = listOf(week)) }
+        }
+    }
+
+    fun range(context: Context, settings: AppSettings, today: LocalDate = LocalDate.now()): List<CourseBlock> =
+        range(settings, mergedCourses(ScheduleCache(context).load(settings), settings),
+            CourseAdjustmentStore(context, settings.courseScope).load(), today)
 
     /**
      * 取「本周真正要上」的课。
@@ -63,14 +106,14 @@ object EffectiveCourses {
 
         // ① 教务缓存 + 手动添加
         val merged = mergedCourses(
-            runCatching { ScheduleCache(ctx).load() }.getOrNull(),
+            runCatching { ScheduleCache(ctx).load(settings) }.getOrNull(),
             settings,
         )
         if (merged.isEmpty()) return emptyList()
 
         // ② 停课 / 调课规则
         val adjustments = runCatching {
-            CourseAdjustmentStore(ctx).load()
+            CourseAdjustmentStore(ctx, settings.courseScope).load()
         }.getOrDefault(emptyList())
 
         val w = week ?: currentWeek(settings)
@@ -119,7 +162,7 @@ object EffectiveCourses {
         val w = week ?: currentWeek(settings)
         if (w <= 0) return false
         val adjustments = runCatching {
-            CourseAdjustmentStore(context.applicationContext).load()
+            CourseAdjustmentStore(context.applicationContext, settings.courseScope).load()
         }.getOrDefault(emptyList())
         if (adjustments.isEmpty()) return false
         return adjustments.any {

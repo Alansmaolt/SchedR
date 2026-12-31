@@ -5,4 +5,16 @@
     <string name="widget_2x2_description">一眼看到下一节课、倒计时和教室</string>
     <string name="widget_4x2_label">下一节课 · 今日概览</string>
     <string name="widget_4x2_description">下一节课倒计时，附今日课程时间轴</string>
+    <string name="water_control_widget_label">喝水</string>
+    <string name="water_control_widget_description">一键启动 U净 饮水机取水</string>
+    <string name="shower_control_widget_label">洗澡</string>
+    <string name="shower_control_widget_description">一键开启 / 关闭 U净 洗浴热水</string>
+    <string name="add_note_picture">为课程笔记添加图片</string>
+    <string name="remove_note_picture">移除第 %1$d 张图片</string>
+    <string name="choose_semester">切换学期 / 周次</string>
+    <string name="semester_name">%1$d-%2$02d 第%3$d学期</string>
+    <string name="course_start_week">起始周</string>
+    <string name="course_end_week">结束周</string>
+    <string name="homework_submit">提交作业</string>
+    <string name="homework_submit_summary">提交后通常不能撤回。\n已答 %1$d/%2$d 题，建议先「暂存草稿」核对一遍。</string>
 </resources>

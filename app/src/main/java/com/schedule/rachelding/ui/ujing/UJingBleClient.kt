@@ -19,8 +19,16 @@ import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
@@ -197,6 +205,18 @@ class UJingBleClient(private val ctx: Context) {
     /** 等设备 ACK 用：DEVICE_APP_ACK 特征值收到通知时完成（官方状态机就是这么推进的）。 */
     @Volatile private var deviceAckWaiter: CompletableDeferred<Unit>? = null
 
+    /**
+     * 等系统 GATT 写完成回调用：所有写（DATA 帧 / ACK / 握手）共用，
+     * 在 onCharacteristicWrite 里完成 —— Android 同一条连接同时只允许一个未完成的 GATT 操作。
+     */
+    @Volatile private var pendingWrite: CompletableDeferred<Unit>? = null
+
+    /** 所有 GATT 写串行化，避免「上一条 ACK 还没写完就去写下一帧」被系统直接拒绝 */
+    private val writeMutex = Mutex()
+
+    /** ACK 写入用的短任务作用域（生命周期 = 这条连接） */
+    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun isReady(): Pair<Boolean, String> {
         val a = adapter ?: return false to "设备不支持蓝牙"
         if (!a.isEnabled) return false to "蓝牙未打开"
@@ -272,6 +292,12 @@ class UJingBleClient(private val ctx: Context) {
                 discovered.complete(if (status == BluetoothGatt.GATT_SUCCESS) g.getService(SERVICE) else null)
             }
 
+            override fun onCharacteristicWrite(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+                if (g !== gatt) return
+                if (status != BluetoothGatt.GATT_SUCCESS) onRawLog?.invoke("写完成回调 status=$status")
+                pendingWrite?.let { if (!it.isCompleted) it.complete(Unit) }
+            }
+
             override fun onDescriptorWrite(
                 g: BluetoothGatt,
                 descriptor: BluetoothGattDescriptor,
@@ -341,7 +367,9 @@ class UJingBleClient(private val ctx: Context) {
         while (!handshakeOk && attempt < 3) {
             attempt++
             handshakeOk = expectReply(2500) {
-                check(write(appData, hexToBytes(READ_RANDOM)))
+                if (!writeSerialized(appData, hexToBytes(READ_RANDOM))) {
+                    throw IllegalStateException("握手包写入被系统拒绝")
+                }
                 onRawLog?.invoke("发送握手包（第 $attempt 次）")
             }
             if (!handshakeOk) onRawLog?.invoke("  2.5 秒无响应")
@@ -429,11 +457,13 @@ class UJingBleClient(private val ctx: Context) {
                 }
             }
 
-            // 回 ACK
+            // 回 ACK：和 DATA 帧走同一条串行写队列，不能等上一条写完（也不阻塞回调线程）
             val ackHex = buildAck(group)
-            runCatching {
-                gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_ACK)?.let { ch ->
-                    if (write(ch, hexToBytes(ackHex))) onRawLog?.invoke("ACK 已提交")
+            val ackCh = gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_ACK)
+            if (ackCh != null) {
+                writeScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    val ok = runCatching { writeSerialized(ackCh, hexToBytes(ackHex)) }.getOrDefault(false)
+                    onRawLog?.invoke(if (ok) "ACK 已提交" else "ACK 写入失败")
                 }
             }
             onPackets?.invoke(group)
@@ -441,19 +471,58 @@ class UJingBleClient(private val ctx: Context) {
         }
     }
 
+    /** 提交一次 GATT 写；返回系统是否受理。 */
     @SuppressLint("MissingPermission")
-    private fun write(ch: BluetoothGattCharacteristic, data: ByteArray): Boolean {
+    private fun rawWrite(ch: BluetoothGattCharacteristic, data: ByteArray): Boolean {
         val g = gatt ?: return false
-        val accepted = if (Build.VERSION.SDK_INT >= 33) {
-            g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS
+        return if (Build.VERSION.SDK_INT >= 33) {
+            val status = g.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            if (status != BluetoothStatusCodes.SUCCESS) {
+                onRawLog?.invoke("蓝牙写入未被系统接受（code=$status）")
+                false
+            } else true
         } else {
             @Suppress("DEPRECATION")
             ch.value = data
             @Suppress("DEPRECATION")
-            g.writeCharacteristic(ch)
+            g.writeCharacteristic(ch).also { if (!it) onRawLog?.invoke("蓝牙写入未被系统接受") }
         }
-        if (!accepted) onRawLog?.invoke("蓝牙写入未被系统接受")
-        return accepted
+    }
+
+    /**
+     * 串行写一条 GATT 指令：等上一次写完成回调，再写；被系统以「忙」拒绝时短暂重试。
+     *
+     * Android 同一条连接同时只允许一个未完成的 GATT 操作。设备回数据后我们马上回 ACK，
+     * 上一条写（DATA 帧或 ACK）的完成回调可能还没回来，这时直接写下一帧会被系统拒绝
+     * ——以前这里被 `check()` 抛成 IllegalStateException，日志就是「写帧失败：IllegalStateException」。
+     */
+    private suspend fun writeSerialized(
+        ch: BluetoothGattCharacteristic,
+        data: ByteArray,
+        timeoutMs: Long = 800L,
+    ): Boolean = writeMutex.withLock {
+        pendingWrite?.let { prev ->
+            if (!prev.isCompleted) withTimeoutOrNull(400L) { prev.await() }
+        }
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var tries = 0
+        var ok = false
+        while (!ok && System.currentTimeMillis() < deadline) {
+            tries++
+            val d = CompletableDeferred<Unit>()
+            pendingWrite = d
+            if (rawWrite(ch, data)) {
+                if (withTimeoutOrNull(500L) { d.await() } == null) {
+                    onRawLog?.invoke("等写入完成回调超时")
+                }
+                ok = true
+            } else {
+                if (pendingWrite === d) pendingWrite = null
+                if (System.currentTimeMillis() < deadline) delay(60L)
+            }
+        }
+        if (!ok) onRawLog?.invoke("蓝牙写入被系统拒绝（重试 $tries 次仍失败）")
+        ok
     }
 
     /**
@@ -466,45 +535,54 @@ class UJingBleClient(private val ctx: Context) {
      *
      * @param requireDeviceAck true 时等到设备 ACK（在 DEVICE_APP_ACK 通知）才算成功；
      *                         false 时写完即成功（官方写 washCommand 后就是直接报成功）。
+     * @param renumber 超时重发时给整批帧换一个新帧号（设备按帧号去重，原样重发等于白写）。
      */
     @SuppressLint("MissingPermission")
     suspend fun sendFrames(
         frames: List<String>,
         timeoutMs: Long = 8000,
         requireDeviceAck: Boolean = true,
+        renumber: ((List<String>) -> List<String>)? = null,
     ): Boolean {
         val ch = gatt?.getService(SERVICE)?.getCharacteristic(APP_DEVICE_DATA) ?: return false
         if (frames.isEmpty()) return false
-        if (!requireDeviceAck) {
-            return try {
-                frames.forEach { hex ->
-                    check(write(ch, hexToBytes(hex)))
-                    onRawLog?.invoke("DATA 已提交 ${hex.length / 2} 字节")
-                    delay(120)
+        // 逐帧写：每帧等系统 onCharacteristicWrite 回调再写下一帧，
+        // 避免 120ms 盲写把 GATT 栈写满、后面的帧被丢
+        suspend fun writeAll(batch: List<String>): Boolean = try {
+            batch.forEachIndexed { i, hex ->
+                if (!writeSerialized(ch, hexToBytes(hex))) {
+                    onRawLog?.invoke("写帧失败（第 ${i + 1}/${batch.size} 帧）")
+                    return false
                 }
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onRawLog?.invoke("写帧失败：${e.javaClass.simpleName}")
-                false
+                onRawLog?.invoke("DATA 已提交 ${hex.length / 2} 字节（${i + 1}/${batch.size}）")
+                delay(60)
             }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            onRawLog?.invoke("写帧失败：${e.javaClass.simpleName}")
+            false
         }
+        if (!requireDeviceAck) return writeAll(frames)
         if (deviceAckWaiter != null) return false
         val d = CompletableDeferred<Unit>()
         deviceAckWaiter = d
         return try {
-            frames.forEach { hex ->
-                check(write(ch, hexToBytes(hex)))
-                onRawLog?.invoke("DATA 已提交 ${hex.length / 2} 字节")
-                delay(120)
+            var ok = false
+            for (attempt in 1..2) {
+                val batch = if (attempt == 1) frames else renumber?.invoke(frames) ?: frames
+                if (attempt > 1) onRawLog?.invoke("换帧号重发指令帧（第 $attempt 次）")
+                if (!writeAll(batch)) break
+                if (withTimeoutOrNull(if (attempt == 1) timeoutMs else timeoutMs / 2) { d.await() } != null) {
+                    ok = true
+                    break
+                }
+                onRawLog?.invoke("等设备 ACK 超时（第 $attempt 次），重发指令帧")
+                delay(250)
             }
-            withTimeout(timeoutMs) { d.await() }
-            onRawLog?.invoke("设备 ACK 已确认")
-            true
-        } catch (e: TimeoutCancellationException) {
-            onRawLog?.invoke("等设备 ACK 超时")
-            false
+            if (ok) onRawLog?.invoke("设备 ACK 已确认")
+            ok
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -519,11 +597,13 @@ class UJingBleClient(private val ctx: Context) {
     fun close() {
         val connection = gatt
         gatt = null
+        writeScope.cancel()
         runCatching { connection?.disconnect() }
         runCatching { connection?.close() }
         packets.clear()
         ackWaiter = null
         deviceAckWaiter = null
+        pendingWrite = null
         onState?.invoke(State.IDLE, "已断开")
     }
 

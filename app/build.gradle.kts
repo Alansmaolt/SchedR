@@ -20,19 +20,34 @@ android {
         // workflow 的 Gradle 缓存 key 就跟着变（它 hash 了所有 *.gradle* 文件）。
         versionCode = (project.findProperty("appVersionCode") as String?)?.toInt() ?: 1
         versionName = (project.findProperty("appVersionName") as String?) ?: "1.0"
-        // 更新清单开关：公开版读远端 update.json（见 MainViewModel.checkUpdate）
-        buildConfigField("boolean", "UPDATE_MANIFEST_ENABLED", "true")
 
 
-        ndk {
-            // debug 保留 x86_64 以便跑模拟器；release 只发 arm64-v8a 真机包。
-            // （不能和 splits.abi 同时配置，AGP 会直接报冲突，所以这里按 task 名动态选。）
-            val isRelease = gradle.startParameter.taskNames.any { it.contains("Release") }
-            abiFilters.addAll(
-                if (isRelease) listOf("arm64-v8a")
-                else listOf("arm64-v8a", "x86_64")
-            )
+    }
+
+    // ── 渠道变体（public / priv）──────────────────────────────────────────────
+    //
+    // 两条线并存：
+    //   public：公开版，给所有用户。applicationId、versionName、versionCode、
+    //           产物文件名都与引入变体前完全一致 —— 已安装用户能覆盖升级，
+    //           发布链路（Release / Gitee / update.json / ghwatch）一个字节都不用改。
+    //   priv  ：私有版，只给自己用。applicationId 多一段 .priv 后缀，
+    //           所以它和公开版是两个不同的 App，能同时装在一台手机上，
+    //           互不覆盖、互不降级、互不抢桌面图标。
+    //
+    // ★ versionCode 两边都是 227（gradle.properties 里那一份）。
+    //   包名不同，同一 versionCode 不会冲突；私有版也不需要跟着公开版涨号。
+    flavorDimensions += "channel"
+    productFlavors {
+        create("public") {
+            dimension = "channel"
+            // 刻意什么都不加：任何 applicationIdSuffix / versionNameSuffix
+            // 都会让公开版与现状不再等价。
+            buildConfigField("boolean", "UPDATE_MANIFEST_ENABLED", "true")
+            // 私有版独占功能总开关：公开版恒 false，R8 会删掉整段分支。
+            // 见 docs/PRIV_ONLY.md 与 app/src/main/java/.../privonly/PrivBridge.kt
+            buildConfigField("boolean", "PRIV_ONLY", "false")
         }
+
     }
 
     // 签名：正式密钥库放在项目根的 timetable-release.jks，凭据在 keystore.properties。
@@ -60,10 +75,12 @@ android {
 
     buildTypes {
         debug {
+            ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
             // 测试版使用独立数据目录，可与已安装的正式版共存。
             applicationIdSuffix = ".debug"
         }
         release {
+            ndk { abiFilters.add("arm64-v8a") }
             isMinifyEnabled = true
             isShrinkResources = true
             // 私有签名凭据只从本机文件读取。
@@ -74,11 +91,6 @@ android {
             )
         }
     }
-
-    // 注：ABI 分包（splits.abi）与 defaultConfig.ndk.abiFilters 互斥，不能并存。
-    // 这里走更直接的"按 buildType 选 ABI"路线：debug 双 ABI，release 只 arm64-v8a。
-    // 如果日后需要给模拟器出 release，把上面 defaultConfig.ndk 改成 isRelease 时仍含两个 ABI，
-    // 并解除这行注释启用 splits + androidComponents 的 versionCode 偏移。
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -154,6 +166,8 @@ dependencies {
     // 定位：FusedLocationProvider 室内靠 WiFi/基站融合，比 LocationManager 准得多
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation(libs.alipaysdk.android)
+    // 银联云闪付 SDK Mini（哈啰支付 1201 渠道用；官方 open.unionpay.com 发布）
+    implementation(files("libs/unionpay-sdk-mini-3.5.16.jar"))
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.json.test)
@@ -162,7 +176,17 @@ dependencies {
 // ── APK 文件名 ────────────────────────────────────────────────────────────
 //
 // 默认产物是 app-release.apk，分发时看不出是什么 App。
-// 这里统一重命名为 SchedR-<version>-<buildType>.apk。
+// 这里统一重命名为 SchedR-<version>-<buildType>[-priv].apk。
+//
+// ★ 加 flavors 后两个变体默认会撞名（都是 SchedR-2.1.71-release.apk），
+//   所以 priv 额外加 -priv 后缀；public 的文件名必须与引入变体前逐字符一致，
+//   发布链路、update.json 里的下载地址、用户手里的旧 APK 都绑定着它。
+//
+// ★ 版本号取 gradle.properties 里的 appVersionName（不加 -p），
+//   否则 priv 会变成 SchedR-2.1.71-p-release.apk 这种双后缀。
+//
+// ★ 只改文件名，不动 applicationId —— 否则已安装用户无法覆盖升级。
+//
 // 用 androidComponents.onVariants 而不是已废弃的 archivesBaseName：
 // AGP 8 起 archivesBaseName 不再影响 APK 输出名，只对 AAR 有效。
 androidComponents {
@@ -171,8 +195,10 @@ androidComponents {
         variant.outputs.forEach { output ->
             val impl = output as? com.android.build.api.variant.impl.VariantOutputImpl
             val version = baseVersion ?: output.versionName.get() ?: "0"
+            // 只有私有版加后缀；将来再加渠道也只在这里加一条
+            val suffix = if (variant.flavorName == "priv") "-priv" else ""
             impl?.outputFileName?.set(
-                "SchedR-$version-${variant.buildType}.apk"
+                "SchedR-$version-${variant.buildType}$suffix.apk"
             )
         }
     }

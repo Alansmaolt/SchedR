@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -159,7 +161,7 @@ private fun TierChip(label: String, on: Boolean, onClick: () -> Unit) {
         Text(
             label,
             fontSize = CdsType.bodySm,
-            color = if (on) Color.White else InkMid,
+            color = if (on) AccentOnColor else InkMid,
             fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
         )
     }
@@ -251,7 +253,7 @@ private fun tierBg(t: SchoolTier): Color = when (t) {
     SchoolTier.PROJECT_985 -> CdsPalette.studytierBgToneAmber.copy(alpha = 0.1f)
     SchoolTier.PROJECT_211 -> BrandGreenSoft
     SchoolTier.DOUBLE_FIRST_CLASS -> BrandGreenSoft
-    SchoolTier.REGULAR -> Color.Black.copy(alpha = 0.04f)
+    SchoolTier.REGULAR -> com.schedule.rachelding.ui.theme.cds.alpha1
 }
 
 private fun tierFg(t: SchoolTier): Color = when (t) {

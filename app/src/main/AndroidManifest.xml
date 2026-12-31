@@ -35,9 +35,9 @@
     <queries>
         <package android:name="com.chaoxing.mobile" />
         <!--
-            自动上课闹钟要写系统时钟的 ContentProvider
-            （content://com.android.deskclock/alarm）。
-            Android 11+ 不声明可见性会报 Unknown URL，provider 查不到。
+            系统时钟模式（闹钟方式 = 系统时钟）要读写系统时钟的闹钟
+            （content://com.android.deskclock/alarm）。Android 11+ 不声明可见性查不到。
+            实际写入走 root 的 su -c am / content；这里保留可见性给无 root 的 provider 兜底。
         -->
         <package android:name="com.android.deskclock" />
         <package android:name="com.hihonor.deskclock" />
@@ -47,6 +47,19 @@
         <!-- 支付：Android 11+ 包可见性，不声明则 isWXAppInstalled / 支付宝唤醒都查不到 -->
         <package android:name="com.tencent.mm" />
         <package android:name="com.eg.android.AlipayGphone" />
+        <!-- 银联云闪付 / 手机银行（UnionPay SDK 需要查询这些包名） -->
+        <package android:name="com.unionpay" />
+        <package android:name="com.unionpay.tsmservice" />
+        <package android:name="com.unionpay.tsmservice.mi" />
+        <package android:name="com.huawei.wallet" />
+        <package android:name="com.chinamworld.main" />
+        <package android:name="com.icbc" />
+        <package android:name="com.android.bankabc" />
+        <package android:name="com.chinamworld.bocmbci" />
+        <package android:name="cmb.pb" />
+        <package android:name="com.cmbchina.ccd.pluto.cmbActivity" />
+        <package android:name="com.bankcomm.Bankcomm" />
+        <package android:name="com.abchina.ebizbtob" />
         <!--
             取件码 / 扫码入口要跳的 App。
 
@@ -106,8 +119,8 @@
     <application
         android:name=".TimetableApp"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_bookmark"
+        android:roundIcon="@mipmap/ic_launcher_bookmark"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -115,14 +128,30 @@
         android:theme="@style/Theme.Timetable">
 
         <!--
-          桌面图标切换：用 activity-alias 做两套入口。
+          桌面图标切换：4 个 activity-alias = 4 套「图标 + 启动主题」，任一时刻只启用恰好一个。
 
-          原理：桌面图标由「带 MAIN/LAUNCHER 的组件」决定，
-          所以给 MainActivity 挂两个 alias，各自指定 icon，
-          运行时只启用其中一个 —— 桌面图标随之改变。
-          MainActivity 本身不再声明 LAUNCHER，否则会出现两个图标。
+          原理：桌面图标由「带 MAIN/LAUNCHER 的组件」决定；给 MainActivity 挂四个 alias，
+          各自绑定图标与启动主题，运行时只 enable 其中一个。
+          MainActivity 本身不声明 LAUNCHER，否则桌面会出现重复图标。
 
-          切换代码见 IconStyleManager.switchTo()。
+          映射（见 IconStyleManager / AppIconStyle）：
+            AUTO + 浅色 → LauncherBookmark   (01 朱砂书签 / Theme.Timetable.SplashLight)
+            AUTO + 深色 → LauncherObsidian   (04 黑曜切面 / Theme.Timetable.SplashDark)
+            MINT + 浅色 → LauncherMintLight  (03 薄荷回环 / Theme.Timetable.SplashMintLight)
+            MINT + 深色 → LauncherMintDark   (03 薄荷回环 / Theme.Timetable.SplashMintDark)
+
+          ★ 为什么图标要拆四条
+            系统 splash 由 system_server 用 manifest 主题绘制，早于 App 代码；alias 的
+            icon / theme 都是静态的，只能让「桌面点进来的那个组件」自带正确底色与图标。
+            切换在 App 退到后台时（onStop → IconStyleManager.applySelected）落盘。
+
+          ★ 默认值：LauncherBookmark enabled=true，其余 false。
+            旧版 LauncherDefault / LauncherStar 已删除；旧选择（DEFAULT / STAR）
+            在 IconStyleManager.load() 里统一迁移为 AUTO，再按当前外观校正 alias。
+
+          ★ 覆盖范围
+            桌面入口与小组件（WidgetClicks.resolveLauncherComponent 取当前启用的 alias）
+            都走这套；通知等直达 MainActivity 的路径走 Theme.Timetable（日 01 / 夜 04）。
         -->
         <activity
             android:name=".MainActivity"
@@ -132,26 +161,14 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Timetable" />
 
-        <!--
-          两个 launcher alias = 两套桌面图标。
-
-          ★ 为什么要有主题这一维
-            系统 splash 由 system_server 用 manifest 主题绘制，早于 App 代码，
-            运行时改不了。所以只能让「桌面点进来的那个组件」自带底色：
-            App 内浅色就启用 SplashLight 那条，深色就启用 SplashDark 那条。
-            切换见 IconStyleManager.syncLauncher()。
-
-          ★ 覆盖范围
-            只覆盖「从桌面图标启动」。最近任务、通知、小组件仍直达 MainActivity，
-            走它自己的 Theme.Timetable（按系统深色），这部分无法根治。
-        -->
         <activity-alias
-            android:name=".LauncherDefault"
+            android:name=".LauncherBookmark"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher"
+            android:icon="@mipmap/ic_launcher_bookmark"
+            android:roundIcon="@mipmap/ic_launcher_bookmark"
             android:label="@string/app_name"
+            android:theme="@style/Theme.Timetable.SplashLight"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -159,15 +176,44 @@
             </intent-filter>
         </activity-alias>
 
-
-        <!-- 自定义图标：黄底流星 -->
         <activity-alias
-            android:name=".LauncherStar"
+            android:name=".LauncherObsidian"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_star"
-            android:roundIcon="@mipmap/ic_launcher_star"
+            android:icon="@mipmap/ic_launcher_obsidian"
+            android:roundIcon="@mipmap/ic_launcher_obsidian"
             android:label="@string/app_name"
+            android:theme="@style/Theme.Timetable.SplashDark"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherMintLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mint"
+            android:roundIcon="@mipmap/ic_launcher_mint"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Timetable.SplashMintLight"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherMintDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mint"
+            android:roundIcon="@mipmap/ic_launcher_mint"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Timetable.SplashMintDark"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -284,6 +330,19 @@
             android:theme="@style/Theme.Timetable.Scanner"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
+        <!-- 银联云闪付 SDK 收银台 + 跳板（哈啰骑行卡/账单 1201 渠道） -->
+        <activity
+            android:name="com.unionpay.UPPayWapActivity"
+            android:exported="false"
+            android:configChanges="orientation|keyboardHidden"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Timetable.HbUnionPay" />
+        <activity
+            android:name=".hellobike.HbUnionPayActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Timetable.HbUnionPayBridge" />
+
 
         <!-- 校园卡认证码（两版共用；码等同实体卡，禁截图在本页代码里做） -->
         <activity
@@ -296,6 +355,38 @@
             android:name=".widget.WidgetPreviewActivity"
             android:exported="true"
             android:label="Widget 预览" />
+
+        <!-- 喝水 / 洗澡服务组件绑定页 -->
+        <activity
+            android:name=".widget.UJingWidgetBindActivity"
+            android:exported="false"
+            android:label="绑定组件设备" />
+
+        <!-- 喝水服务组件（U净 饮水） -->
+        <receiver
+            android:name=".widget.WaterControlWidgetProvider"
+            android:exported="false"
+            android:label="@string/water_control_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/water_control_widget" />
+        </receiver>
+
+        <!-- 洗澡服务组件（U净 洗浴） -->
+        <receiver
+            android:name=".widget.ShowerControlWidgetProvider"
+            android:exported="false"
+            android:label="@string/shower_control_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/shower_control_widget" />
+        </receiver>
 
         <!-- 2×2：小尺寸核心 Widget -->
         <receiver
@@ -336,7 +427,7 @@
         </receiver>
         <!--
             自动上课闹钟：到点触发后重排下一次。
-            响铃界面由系统闹钟 UI 提供（setAlarmClock），本接收器不负责发音。
+            应用接收触发广播，再通过独立的闹钟通知渠道提示。
             同时监听开机/时间变更，保证重启后闹钟还能重新排上。
         -->
         <receiver
@@ -344,6 +435,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.schedule.rachelding.CLASS_ALARM_FIRE" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

@@ -194,7 +194,7 @@ data class HomeworkReadback(
     val missing: List<String> = emptyList(),
     val samples: List<String> = emptyList(),
 ) {
-    val allMatched: Boolean get() = checked > 0 && missing.isEmpty()
+    val allMatched: Boolean get() = checked > 0 && checked == matched && missing.isEmpty()
 }
 
 /** 聚合视图：作业页顶部那一条汇总。 */

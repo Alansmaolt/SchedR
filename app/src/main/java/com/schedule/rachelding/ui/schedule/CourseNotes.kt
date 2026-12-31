@@ -1,5 +1,9 @@
 package com.schedule.rachelding.ui.schedule
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.schedule.rachelding.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.BitmapFactory
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
@@ -179,7 +183,7 @@ fun CourseNotesSection(
                 fontSize = 12.5.sp,
                 lineHeight = 17.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = com.schedule.rachelding.ui.theme.AccentOnColor,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(BrandGreen)
@@ -316,7 +320,8 @@ fun NoteEditorSheet(
     courseName: String,
     existing: CourseNote?,
     onDismiss: () -> Unit,
-    onSave: (CourseNote) -> Unit,
+    onSave: (CourseNote, (Boolean) -> Unit) -> Unit,
+    onDiscard: (List<String>) -> Unit,
     onDelete: (String) -> Unit,
     onImportImage: suspend (ByteArray) -> String?,
 ) {
@@ -329,22 +334,38 @@ fun NoteEditorSheet(
     var remindAt by remember { mutableStateOf(existing?.remindAt ?: (System.currentTimeMillis() + 24 * 3600_000L)) }
     var remindText by remember { mutableStateOf(existing?.remindText.orEmpty()) }
     var saving by remember { mutableStateOf(false) }
+    val imported = remember { mutableListOf<String>() }
+    var disposed by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            disposed = true
+            if (!saving) onDiscard(imported.toList())
+        }
+    }
 
     // 图片：用系统相册选择器（无需存储权限），选完立刻复制进私有目录
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || importing || saving || disposed) return@rememberLauncherForActivityResult
+        importing = true
         scope.launch {
+            try {
             val bytes = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             } ?: return@launch
             // 大图先缩：笔记里只需要看得到内容，原图很占空间
             val compressed = withContext(Dispatchers.IO) { downscaleJpeg(bytes) }
-            onImportImage(compressed)?.let { images += it }
+            withContext(kotlinx.coroutines.NonCancellable) {
+                onImportImage(compressed)?.let {
+                    if (disposed) onDiscard(listOf(it)) else { imported += it; images += it }
+                }
+            }
+            } finally { importing = false }
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!saving) onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SheetColor,
     ) {
@@ -399,7 +420,7 @@ fun NoteEditorSheet(
                         fontSize = CdsType.body,
                         lineHeight = 18.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) Color.White else InkMid,
+                        color = if (selected) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .weight(1f)
@@ -427,12 +448,13 @@ fun NoteEditorSheet(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 items(images.toList(), key = { it }) { path ->
                     Box(Modifier.size(72.dp)) {
-                        val bitmap = remember(path) {
-                            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                        val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, path) {
+                            value = withContext(Dispatchers.IO) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
                         }
-                        if (bitmap != null) {
+                        val preview = bitmap
+                        if (preview != null) {
                             Image(
-                                bitmap.asImageBitmap(),
+                                preview.asImageBitmap(),
                                 null,
                                 Modifier
                                     .size(72.dp)
@@ -451,24 +473,27 @@ fun NoteEditorSheet(
                             Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(CdsSpace.hairline)
-                                .size(18.dp)
+                                .size(48.dp)
+                                .clickable(enabled = !saving, role = androidx.compose.ui.semantics.Role.Button) { images.remove(path) }
+                                .padding(12.dp)
                                 .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.55f))
-                                .clickable { images.remove(path) },
+                                .background(Color.Black.copy(alpha = 0.55f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(CdsIcons.Close, "移除图片", Modifier.size(11.dp), tint = Color.White)
+                            Icon(CdsIcons.Close, stringResource(R.string.remove_note_picture, images.indexOf(path) + 1), Modifier.size(11.dp), tint = Color.White)
                         }
                     }
                 }
                 item {
+                    val addPhoto = stringResource(R.string.add_note_picture)
                     Column(
                         Modifier
                             .size(72.dp)
+                            .semantics { contentDescription = addPhoto }
                             .clip(RoundedCornerShape(CdsRadius.panel))
                             .background(GlassControlColor)
                             .border(1.dp, GlassEdge, RoundedCornerShape(CdsRadius.panel))
-                            .clickable {
+                            .clickable(enabled = !saving && !importing, role = androidx.compose.ui.semantics.Role.Button) {
                                 picker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
@@ -587,13 +612,13 @@ fun NoteEditorSheet(
                 fontSize = CdsType.title,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (canSave) Color.White else InkGray,
+                color = if (canSave) com.schedule.rachelding.ui.theme.AccentOnColor else InkGray,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(CdsRadius.xl))
                     .background(if (canSave) InkDark else GlassControlColor)
-                    .clickable(enabled = canSave && !saving) {
+                    .clickable(enabled = canSave && !saving && !importing) {
                         saving = true
                         onSave(
                             CourseNote(
@@ -608,7 +633,10 @@ fun NoteEditorSheet(
                                 createdAt = existing?.createdAt ?: now,
                                 updatedAt = now,
                             )
-                        )
+                        ) {
+                            saving = false
+                            if (disposed) onDiscard(imported.toList())
+                        }
                     }
                     .padding(vertical = CdsSpace.md),
             )

@@ -62,7 +62,10 @@ import kotlin.random.Random
  *   （Cookie 失效 → NeedRelogin 重新短信登录），旧链路凭据则回退 credentialPerson。
  *   （§4.3 建议的 3 分钟周期服务端对齐由调用方按需触发，适配器内不强制）
  */
-class SfAdapter () : PlatformAdapter {
+class SfAdapter(
+    /** 会话 Cookie 轮换后回写（SessionRepository.refreshCredential），让登录态延长 */
+    private val onCredentialRefreshed: ((Credential) -> Unit)? = null,
+) : PlatformAdapter {
 
     override val platform = Platform.SF
 
@@ -79,6 +82,20 @@ class SfAdapter () : PlatformAdapter {
 
     /** MIMP H5 独立登录直连客户端（新主链路，sf.md §2.5/§4.4） */
     private val mimp = SfMimpClient(http)
+
+    /** 当前正在用 MIMP Cookie 的凭据：回调里拿它生成更新后的凭据 */
+    @Volatile private var activeCred: Credential? = null
+
+    init {
+        mimp.onCookieRefreshed = { oldHeader, newHeader ->
+            val c = activeCred
+            if (c != null && c.token == oldHeader) {
+                val updated = c.copy(token = newHeader)
+                activeCred = updated
+                onCredentialRefreshed?.invoke(updated)
+            }
+        }
+    }
 
     // sf.md §9.3.2 频控：相邻业务请求最小间隔 ≥3s + 随机抖动（单例内全局串行）
     private val throttleMutex = Mutex()
@@ -118,11 +135,15 @@ class SfAdapter () : PlatformAdapter {
             },
             System.currentTimeMillis(),
         )
-        // 静态段一次获取、此后永久本地出码（§4.4）；此处失败不阻断登录
+        // 静态段一次获取、此后永久本地出码（§4.4）；此处失败不阻断登录。
+        // 期间若服务端轮换了会话 Cookie，记录最新值，别把旧 Cookie 存成长期凭据。
         return try {
-            cred.copy(extra = cred.extra + ("staticSeg" to mintStaticSeg(cookieHeader)))
+            mimp.lastMergedCookie = null
+            val seg = mintStaticSeg(cookieHeader)
+            val latest = mimp.lastMergedCookie ?: cookieHeader
+            cred.copy(token = latest, extra = cred.extra + ("staticSeg" to seg))
         } catch (_: Exception) {
-            cred
+            cred.copy(token = mimp.lastMergedCookie ?: cookieHeader)
         }
     }
 
@@ -167,10 +188,21 @@ class SfAdapter () : PlatformAdapter {
     // ============ 登录态校验（sf.md §4.1） ============
 
     override suspend fun checkAlive(cred: Credential): Boolean {
-        // ① 新链路（§4.4）：静态段与用户永久绑定 → 本地判活零请求
+        // ① 新链路 MIMP：Cookie 会话是否还有效只能用服务端接口实测
+        //    （静态段只是本地出身份码的公式，不代表取件列表会话还活着）。
+        //    NeedRelogin → 失效；网络/业务错误不误杀（仍按有效处理）。
+        if (cred.extra["mimp"] == "1" && cred.token.isNotBlank()) {
+            activeCred = cred
+            return try {
+                mimp.queryStudentWaittingWaybill(cred.token)
+                true
+            } catch (_: PlatformError.NeedRelogin) {
+                false
+            } catch (_: Throwable) {
+                true
+            }
+        }
         if (!cred.extra["staticSeg"].isNullOrBlank()) return true
-        // ② 新链路 MIMP 凭据无静态段：交给 fetchIdentityCode 实测（Cookie 失效 → NeedRelogin），此处不误判
-        if (cred.extra["mimp"] == "1") return true
         // ③ 旧链路（YJY-Auth 粘贴兜底）：JWT 本地解码 exp（HS256 payload base64url），已过期直接 false，省一次请求（§4.1）
         SfCrypto.parseJwtPayload(cred.token)?.optLong("exp")?.let { expSec ->
             if (System.currentTimeMillis() / 1000 >= expSec) return false
@@ -192,6 +224,7 @@ class SfAdapter () : PlatformAdapter {
         cred.extra["staticSeg"]?.let { return localIdentityCode(it) }
         // ② 新链路：MIMP Cookie → createIdentityCode（§4.4）；Cookie 失效 → NeedRelogin
         if (cred.extra["mimp"] == "1" && cred.token.isNotBlank()) {
+            activeCred = cred
             return IdentityCode(
                 platform = platform,
                 type = CodeType.BARCODE,
@@ -248,6 +281,7 @@ class SfAdapter () : PlatformAdapter {
     override suspend fun fetchExpressList(cred: Credential, page: Int): List<ExpressItem> {
         if (cred.extra["mimp"] == "1" && cred.token.isNotBlank()) {
             if (page > 1) return emptyList() // 校园接口无分页：首页即全量
+            activeCred = cred
             return mimp.queryStudentWaittingWaybill(cred.token).mapNotNull { el ->
                 (el as? JsonObject)?.let(::mapCampusExpress)
             }

@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
+ * 校园卡认证码（私有版独占）。
  *
  * 卡面按官方 /plat/cardcode 抄：渐变头部（有效期 + 状态）、头像 + 姓名 + 学号 + 卡类型、
  * 分隔线、二维码、倒计时。
@@ -81,6 +82,7 @@ class CardCodeProbeActivity : ComponentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,
         )
+        com.schedule.rachelding.ui.theme.ThemeMirror.restore(this)
         setContent { Screen() }
     }
 
@@ -252,7 +254,7 @@ class CardCodeProbeActivity : ComponentActivity() {
         Column(
             Modifier
                 .fillMaxSize()
-                .background(Color(0xFFF1F2F6))
+                .background(com.schedule.rachelding.ui.theme.appBackground())
                 .statusBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -264,7 +266,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                     "校园卡认证码",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1B1B1F),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsText.primary,
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
@@ -274,7 +276,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                     Text(
                         "用校园卡平台的学号密码登录，和电费绑定同一套。密码只在内存里用一次，不保存。",
                         fontSize = 12.sp,
-                        color = Color(0xFF6B6B72),
+                        color = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -339,7 +341,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White),
+                        .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s2),
                 ) {
                     // 渐变头：有效期 + 状态
                     Row(
@@ -347,28 +349,31 @@ class CardCodeProbeActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFFEDE7FA), Color(0xFFFBFAFE)),
+                                    listOf(
+                                        com.schedule.rachelding.ui.theme.cds.CdsBrand.soft,
+                                        com.schedule.rachelding.ui.theme.cds.CdsSurface.s2,
+                                    ),
                                 ),
                             )
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("ⓘ", fontSize = 12.sp, color = Color(0xFF5B4B86))
+                        Text("ⓘ", fontSize = 12.sp, color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink)
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "有效期：${fmtDate(card?.expdate.orEmpty())}",
                             fontSize = 13.sp,
-                            color = Color(0xFF2B2B33),
+                            color = com.schedule.rachelding.ui.theme.cds.CdsText.primary,
                         )
                         Spacer(Modifier.weight(1f))
                         val lost = card?.lost == true
                         Text(
                             if (lost) "已挂失" else "状态正常",
                             fontSize = 11.sp,
-                            color = if (lost) Color(0xFFB3261E) else Color(0xFF2E7D53),
+                            color = if (lost) com.schedule.rachelding.ui.theme.cds.CdsRole.danger else com.schedule.rachelding.ui.theme.cds.CdsRole.success,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(if (lost) Color(0x1FB3261E) else Color(0x1A2E7D53))
+                                .background(if (lost) com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft else com.schedule.rachelding.ui.theme.cds.CdsRole.successSoft)
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
@@ -385,7 +390,10 @@ class CardCodeProbeActivity : ComponentActivity() {
                                 // 官方头像外面那圈粉紫渐变
                                 .background(
                                     Brush.linearGradient(
-                                        listOf(Color(0xFFF6D5EA), Color(0xFFDCD3F7)),
+                                        listOf(
+                                            com.schedule.rachelding.ui.theme.cds.CdsBrand.soft,
+                                            com.schedule.rachelding.ui.theme.cds.CdsRole.infoSoft,
+                                        ),
                                     ),
                                 )
                                 .clickable { picker.launch("image/*") }
@@ -404,7 +412,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                                 Text(
                                     card?.name?.take(1) ?: "卡",
                                     fontSize = 24.sp,
-                                    color = Color(0xFF5B4B86),
+                                    color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
@@ -415,22 +423,22 @@ class CardCodeProbeActivity : ComponentActivity() {
                                 card?.name.orEmpty().ifBlank { user?.name.orEmpty() },
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF1B1B1F),
+                                color = com.schedule.rachelding.ui.theme.cds.CdsText.primary,
                             )
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 "学工号：${card?.sno.orEmpty()}",
                                 fontSize = 13.sp,
-                                color = Color(0xFF8A8A92),
+                                color = com.schedule.rachelding.ui.theme.cds.CdsText.muted,
                             )
                         }
                         Text(
                             card?.cardName.orEmpty().ifBlank { "校园卡" },
                             fontSize = 12.sp,
-                            color = Color(0xFF6B4FA8),
+                            color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFFF0E9FC))
+                                .background(com.schedule.rachelding.ui.theme.cds.CdsBrand.soft)
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         )
                     }
@@ -440,7 +448,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                             .height(1.dp)
-                            .background(Color(0xFFEDEDF2)),
+                            .background(com.schedule.rachelding.ui.theme.Hairline),
                     )
 
                     // 二维码
@@ -463,7 +471,7 @@ class CardCodeProbeActivity : ComponentActivity() {
                                 Text(
                                     if (busy) "取码中…" else "暂无码",
                                     fontSize = 13.sp,
-                                    color = Color(0xFF8A8A92),
+                                    color = com.schedule.rachelding.ui.theme.cds.CdsText.muted,
                                 )
                             }
                         }
@@ -476,13 +484,13 @@ class CardCodeProbeActivity : ComponentActivity() {
                         Text(
                             if (code.isBlank()) "" else "${remain} 秒后换下一个码",
                             fontSize = 13.sp,
-                            color = if (remain <= 10) Color(0xFFB3261E) else Color(0xFF2E7D53),
+                            color = if (remain <= 10) com.schedule.rachelding.ui.theme.cds.CdsRole.danger else com.schedule.rachelding.ui.theme.cds.CdsRole.success,
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
                             "本批 ${queue.size} 个，已用 ${if (queue.isEmpty()) 0 else queueIdx + 1} 个",
                             fontSize = 11.sp,
-                            color = Color(0xFF9A9AA2),
+                            color = com.schedule.rachelding.ui.theme.cds.CdsText.muted,
                         )
                     }
                 }
@@ -524,13 +532,13 @@ class CardCodeProbeActivity : ComponentActivity() {
 
             err?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, fontSize = 12.sp, color = Color(0xFFB3261E), textAlign = TextAlign.Center)
+                Text(it, fontSize = 12.sp, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, textAlign = TextAlign.Center)
             }
             localAvatar?.let {
                 Text(
                     "恢复默认头像",
                     fontSize = 11.sp,
-                    color = Color(0xFF6B4FA8),
+                    color = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink,
                     modifier = Modifier
                         .clickable {
                             runCatching { avatarFile.delete() }
@@ -543,7 +551,7 @@ class CardCodeProbeActivity : ComponentActivity() {
             Text(
                 "认证码等同校园卡，请勿截图外传。",
                 fontSize = 11.sp,
-                color = Color(0xFF9A9AA2),
+                color = com.schedule.rachelding.ui.theme.cds.CdsText.muted,
             )
             Spacer(Modifier.height(20.dp))
         }

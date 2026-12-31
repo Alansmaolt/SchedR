@@ -58,18 +58,25 @@ internal class WzzyClient(private val http: SchoolHttp = SchoolHttp(WZZY_BASE_UR
         check(info.field("loginid") !in listOf("", "游客","kingo.guest")) { "登录未生效，请重新登录" }
         user = account
         name = info.field("userName")
-        return info.put("ok",true).put("termFirstMonday","2026-08-31")
+        return info.put("ok",true).put("termFirstMonday", TermCalculator.autoTerm().let { TermCalculator.defaultTermStart(it.xnm, it.term).toString() })
     }
 
     private fun active(account: String, password: String) {
         if (user != account || account.isEmpty() || !alive(account)) login(account,password)
     }
 
-    @Synchronized fun schedule(account: String, password: String, week: Int = 0): JSONObject {
+    @Synchronized fun schedule(account: String, password: String, week: Int = 0, target: TermSpec = TermCalculator.autoTerm()): JSONObject {
+        require(target.term in 1..2) { "仅支持第一、第二学期" }
         active(account,password)
         val html = http.text("/frame/desk/showLessonScheduleDetail.action",
-            mapOf("weeks" to (if (week>0) week.toString() else ""), "xnxq" to "2026,0"))
+            mapOf("weeks" to (if (week>0) week.toString() else ""), "xnxq" to (target.xnm.toString() + "," + (target.term - 1))))
         val result = WzzyCourses.parse(html)
+            .put("term_start", TermCalculator.defaultTermStart(target.xnm, target.term).toString())
+        val desc = result.optString("term")
+        val year = Regex("20[0-9]{2}").find(desc)?.value?.toIntOrNull()
+        val number = Regex("第 *([12一二]) *学期").find(desc)?.groupValues?.get(1)
+        check((year == null || year == target.xnm) && (number == null ||
+            (if (number in listOf("1", "一")) 1 else 2) == target.term)) { "教务返回了其他学期，未写入缓存" }
         check(result.getJSONArray("courses").objects().any { it.optJSONArray("weeks_arr")?.length() ?: 0 > 0 }) {
             "该学期暂无可用课表，保留上次数据"
         }

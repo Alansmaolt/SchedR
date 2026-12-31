@@ -80,6 +80,8 @@ import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
+import androidx.compose.material3.SwitchDefaults
+import com.schedule.rachelding.ui.theme.AccentOnColor
 
 /**
  * 成绩轮询设置页（整页，不再是弹窗）。
@@ -107,11 +109,16 @@ internal fun ScorePollPage(
     haptic: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var status by remember { mutableStateOf(ScorePollStatus.load(context)) }
+    val diskScope = androidx.compose.runtime.rememberCoroutineScope()
+    var status by remember { mutableStateOf(ScorePollStatus()) }
     var logText by remember { mutableStateOf("") }
     var probing by remember { mutableStateOf(true) }
     var probe by remember { mutableStateOf<UrpRepository.ServerProbe?>(null) }
     var serverCfg by remember { mutableStateOf<UrpRepository.ServerConfig?>(null) }
+    /** 验证码服务探测结果（私有版有，公开版恒 null） */
+    var captchaProbe by remember { mutableStateOf<com.schedule.rachelding.privonly.CaptchaProbe?>(null) }
+    /** 验证码服务配置（地址 / token / 超时），公开版恒 null */
+    val captchaEndpoint = remember { com.schedule.rachelding.privonly.PrivBridge.captchaEndpoint() }
     var tab by remember { mutableStateOf(0) }
     var editingStart by remember { mutableStateOf(false) }
     var editingEnd by remember { mutableStateOf(false) }
@@ -127,8 +134,8 @@ internal fun ScorePollPage(
 
     // ── 开屏先读缓存：让页面立刻有内容，不出现「先空一片、几秒后突然全出来」
     LaunchedEffect(Unit) {
-        val snap = infoCache.load()
-        if (snap.hasAny) {
+        val snap = withContext(Dispatchers.IO) { infoCache.load() }
+        if (snap.hasAny && probing && probe == null) {
             probe = snap.toProbe()
             serverCfg = snap.toConfig()
             cacheAt = snap.savedAt
@@ -144,8 +151,12 @@ internal fun ScorePollPage(
 
     // 本地日志瞬时读取（不联网，秒开）
     LaunchedEffect(tick) {
-        status = ScorePollStatus.load(context)
-        logText = ScorePollLog(context).read()
+        val (snapshot, lines) = withContext(Dispatchers.IO) {
+            ScorePollStatus.load(context) to ScorePollLog(context).read()
+        }
+        status = if (probing || probe == null) snapshot else snapshot.copy(
+            serverReachable = status.serverReachable, serverMs = status.serverMs, sessionAlive = status.sessionAlive)
+        logText = lines
     }
 
     // ★ 探测必须跑在**不随 Composable 销毁而取消**的作用域里。
@@ -192,13 +203,18 @@ internal fun ScorePollPage(
                         .onFailure { diagMsg += "读配置失败：${it.shortMsg()}\n" }
                         .getOrNull()
                 }
+                val captchaJob = async {
+                    runCatching { com.schedule.rachelding.privonly.PrivBridge.captchaProbe() }.getOrNull()
+                }
 
                 val p = pJob.await()
                 val cfg = cfgJob.await()
+                val captcha = captchaJob.await()
 
                 withContext(Dispatchers.Main) {
                     probe = p
                     serverCfg = cfg
+                    captchaProbe = captcha
                 }
 
                 val alive = runCatching { urp.sessionState(probe = true).alive }
@@ -476,8 +492,10 @@ internal fun ScorePollPage(
                     onEditEnd = { editingEnd = true },
                     onRefresh = { tick++ },
                     onClearLog = {
-                        ScorePollLog(context).clear()
-                        tick++
+                        diskScope.launch {
+                            withContext(Dispatchers.IO) { ScorePollLog(context).clear() }
+                            tick++
+                        }
                     },
                 )
             } else {
@@ -485,6 +503,8 @@ internal fun ScorePollPage(
                     probing = probing,
                     probe = probe,
                     config = serverCfg,
+                    captcha = captchaProbe,
+                    captchaEndpoint = captchaEndpoint,
                     diag = diagMsg,
                     fromCache = fromCache,
                     cacheAt = cacheAt,
@@ -584,6 +604,11 @@ private fun SettingsAndLogTab(
             checked = heartbeatOn,
             onCheckedChange = onToggleHeartbeat,
             modifier = Modifier.size(width = 44.dp, height = 26.dp),
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = BrandGreen,
+                checkedThumbColor = AccentOnColor,
+                checkedBorderColor = BrandGreen,
+            ),
         )
     }
 

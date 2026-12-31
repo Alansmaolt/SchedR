@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import kotlinx.coroutines.withContext
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -165,14 +167,31 @@ internal fun StickyNoteWall(
         android.widget.Toast.makeText(app, "未能保存，请检查存储空间后重试", android.widget.Toast.LENGTH_SHORT).show()
         return false
     }
-    var list by remember(section) { mutableStateOf(notes?.forSection(section).orEmpty()) }
+    var list by remember(notes, section) { mutableStateOf(emptyList<StudyNote>()) }
+    var refreshId by remember { mutableStateOf(0) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(notes, section, refreshId) {
+        list = withContext(Dispatchers.IO) { notes?.forSection(section).orEmpty() }
+    }
     /** 打开中的笔记；null 表示没开 */
     var opening by remember { mutableStateOf<StudyNote?>(null) }
     /** true = 新建（空笔记，进来直接编辑） */
     var creatingNew by remember { mutableStateOf(false) }
 
-    fun refresh() {
-        list = notes?.forSection(section).orEmpty()
+    fun refresh() { refreshId++ }
+    fun persist(action: () -> Boolean?) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                if (saved(withContext(Dispatchers.IO) { action() })) {
+                    refresh()
+                    opening = null
+                    creatingNew = false
+                }
+            } finally { saving = false }
+        }
     }
 
     Column(
@@ -206,11 +225,11 @@ internal fun StickyNoteWall(
                 Icon(
                     CdsIcons.Add,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AccentOnColor,
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
-                Text("便签", fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium)
+                Text("便签", fontSize = CdsType.bodySm, color = AccentOnColor, fontWeight = FontWeight.Medium)
             }
         }
 
@@ -264,38 +283,35 @@ internal fun StickyNoteWall(
             initial = note,
             haptic = haptic,
             onClose = {
-                refresh()
-                opening = null
+                if (!saving) {
+                    refresh()
+                    opening = null
+                }
             },
             onSave = { titleText, newBlocks ->
                 // 去掉末尾那些空文字块，避免存一堆空段
                 val cleaned = trimTrailingEmptyParas(newBlocks)
-                val ok = if (titleText.isBlank() && cleaned.isEmpty()) {
-                    notes?.delete(note.id)
-                } else {
-                    notes?.upsert(
-                        note.copy(
-                            title = titleText,
-                            blocks = cleaned,
-                            // 冗余存一份拼接文本与图片列表，
-                            // 便于搜索、分享与旧版本兼容
-                            content = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Para>()
-                                .joinToString("\n") { it.text },
-                            images = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Image>()
-                                .map { it.path },
+                persist {
+                    if (titleText.isBlank() && cleaned.isEmpty()) {
+                        notes?.delete(note.id)
+                    } else {
+                        notes?.upsert(
+                            note.copy(
+                                title = titleText,
+                                blocks = cleaned,
+                                // 冗余存一份拼接文本与图片列表，
+                                // 便于搜索、分享与旧版本兼容
+                                content = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Para>()
+                                    .joinToString("\n") { it.text },
+                                images = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Image>()
+                                    .map { it.path },
+                            )
                         )
-                    )
-                }
-                if (saved(ok)) {
-                    refresh()
-                    opening = null
+                    }
                 }
             },
             onDelete = {
-                if (saved(notes?.delete(note.id))) {
-                    refresh()
-                    opening = null
-                }
+                persist { notes?.delete(note.id) }
             },
             noteStore = notes,
         )
@@ -307,27 +323,26 @@ internal fun StickyNoteWall(
             initial = StudyNote(section = section),
             isNew = true,
             haptic = haptic,
-            onClose = { creatingNew = false },
+            onClose = { if (!saving) creatingNew = false },
             onSave = { titleText, newBlocks ->
                 val cleaned = trimTrailingEmptyParas(newBlocks)
                 if (titleText.isNotBlank() || cleaned.isNotEmpty()) {
-                    val ok = notes?.upsert(
-                        StudyNote(
-                            section = section,
-                            title = titleText,
-                            blocks = cleaned,
-                            content = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Para>()
-                                .joinToString("\n") { it.text },
-                            images = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Image>()
-                                .map { it.path },
+                    persist {
+                        notes?.upsert(
+                            StudyNote(
+                                section = section,
+                                title = titleText,
+                                blocks = cleaned,
+                                content = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Para>()
+                                    .joinToString("\n") { it.text },
+                                images = cleaned.filterIsInstance<com.schedule.rachelding.data.local.NoteBlock.Image>()
+                                    .map { it.path },
+                            )
                         )
-                    )
-                    if (!saved(ok)) return@NoteScreen
-                    refresh()
-                }
-                creatingNew = false
+                    }
+                } else if (!saving) creatingNew = false
             },
-            onDelete = { creatingNew = false },
+            onDelete = { if (!saving) creatingNew = false },
             noteStore = notes,
         )
     }
@@ -424,7 +439,7 @@ private fun NoteScreen(
 
     val draft = remember(noteStore) { noteStore?.Draft() }
     androidx.compose.runtime.DisposableEffect(draft) {
-        onDispose { draft?.close() }
+        onDispose { scope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { draft?.close() } }
     }
     val pickImage = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -599,7 +614,7 @@ private fun NoteScreen(
                                 "保存",
                                 fontSize = CdsType.body,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.White,
+                                color = com.schedule.rachelding.ui.theme.AccentOnColor,
                             )
                         }
                     } else {

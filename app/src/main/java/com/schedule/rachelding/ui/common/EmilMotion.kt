@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
@@ -35,10 +34,6 @@ import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
  * ripple 会盖住图标本身的层次；按压缩放已经足够表达「碰到了」。
  */
 
-/** 轻触反馈的强度档位，与项目其它按钮保持一致 */
-private const val HAPTIC_TAP = android.view.HapticFeedbackConstants.KEYBOARD_TAP
-private const val HAPTIC_LONG = android.view.HapticFeedbackConstants.LONG_PRESS
-
 /**
  * 可点 + 可按压缩放 + 可选长按。
  *
@@ -50,7 +45,7 @@ fun Modifier.emilTap(
     onTap: () -> Unit,
     onLongPress: (() -> Unit)? = null,
 ): Modifier {
-    val view = LocalView.current
+    val haptics = rememberAppHaptics()
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.985f else 1f,
@@ -60,14 +55,6 @@ fun Modifier.emilTap(
         ),
         label = "emil-press",
     )
-    fun haptic(kind: Int) {
-        runCatching {
-            view.performHapticFeedback(
-                kind,
-                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-            )
-        }
-    }
     return this
         .graphicsLayer {
             scaleX = scale
@@ -85,12 +72,12 @@ fun Modifier.emilTap(
                     }
                 },
                 onTap = {
-                    haptic(HAPTIC_TAP)
+                    haptics.tap()
                     onTap()
                 },
                 onLongPress = onLongPress?.let { cb ->
                     { _: androidx.compose.ui.geometry.Offset ->
-                        haptic(HAPTIC_LONG)
+                        haptics.longPress()
                         cb()
                     }
                 },
@@ -98,38 +85,7 @@ fun Modifier.emilTap(
         }
 }
 
-/**
- * 整页路由入场：从 [from] 落回 1 + 淡入 + 上方 [riseDp] 距离滑下来。
- *
- * 只给「从别处跳进来的整屏页」（电费、好友课表）用。
- * tab 之间不要用这个——整屏缩放会晕，那边只做 0.985 的轻微落定。
- *
- * 时长走 [rememberEmilEnter] 的 200ms EaseOut，并受 [CdsReduceMotion] 约束：
- * 关动画时直接落终态，不会卡在半透明。
- */
-@Composable
-fun EmilRoute(
-    key: Any?,
-    from: Float = 0.98f,
-    riseDp: Float = 10f,
-    content: @Composable () -> Unit,
-) {
-    val p = rememberEmilEnter(0, key)
-    val density = LocalDensity.current
-    val risePx = with(density) { riseDp.dp.toPx() }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val v = p.coerceIn(0f, 1f)
-                val s = from + (1f - from) * v
-                scaleX = s
-                scaleY = s
-                alpha = v
-                translationY = (1f - v) * risePx
-            },
-    ) { content() }
-}
+// 整页覆盖层的进出场见 OverlayRoutes.kt 的 OverlayRoute（原 EmilRoute 只有进场、退出硬切，已删除）。
 
 /**
  * 入场进度：0 → 1，按 [index] 错峰 30ms。

@@ -34,6 +34,7 @@ import java.time.Duration
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     val settings = SettingsStore(appContext)
+    internal val scheduleUpdates = com.schedule.rachelding.notify.ScheduleUpdates(appContext, settings)
     /** 底栏顺序与显隐配置 */
     val bottomBar = BottomBarStore(appContext)
     /** 桌面图标样式 */
@@ -41,7 +42,6 @@ class AppContainer(context: Context) {
     val cache = ScheduleCache(appContext)
     val changes = CourseChangeStore(appContext)
     /** 调课 / 停课的本地规则（只影响指定那一周） */
-    val adjustments = com.schedule.rachelding.data.local.CourseAdjustmentStore(appContext)
     val notes = CourseNoteStore(appContext)
     val repository = ScheduleRepository(appContext, settings, cache, changes)
     val xuexitong = XuexitongRepository(appContext)
@@ -70,36 +70,106 @@ class AppContainer(context: Context) {
 }
 
 class TimetableApp : Application() {
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            com.schedule.rachelding.ui.theme.HorizonBitmapCache.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.schedule.rachelding.ui.theme.HorizonBitmapCache.clear()
+    }
+
 
     private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
 
     lateinit var container: AppContainer
         private set
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        val backups = com.schedule.rachelding.data.backup.BackupManager(base)
+        runCatching { backups.applyBeforeStartup() }.onFailure { backups.reportStartupFailure() }
+    }
+
     override fun onCreate() {
         // 快递模块（码上取）的日志下沉 + 依赖容器
         com.aggapp.app.MsqBootstrap.install(this)
         super.onCreate()
+        // 全局崩溃捕获与脱敏诊断日志初始化
+        com.schedule.rachelding.data.AppDiagnosticLog.install(this)
+        // 为内置图片主题提供 Application 级 Resources 兜底，避免任意预热路径回退纯黑
+        com.schedule.rachelding.ui.theme.HorizonBitmapCache.appResources = resources
         container = AppContainer(this)
+        container.scheduleUpdates.start(startup)
+        // 公开版 6 小时低耗电后台更新巡检（私有版自动取消，零开销）
+        runCatching { com.schedule.rachelding.data.update.UpdateCheckWorker.schedule(this) }
         // 隐藏开关（开发者模式）要先读出来，界面才知道要不要显示「回家」
         com.schedule.rachelding.data.local.DevFlagsState.init(this)
+        // 应用内「减少动效」开关：首帧之前读回，避免第一屏按「开动效」播一遍
+        com.schedule.rachelding.ui.theme.cds.CdsReduceMotion.init(this)
         // 共用后台线程池和一份设置快照，任务互不阻塞首帧。
         startup.launch {
             val app = this@TimetableApp
             runCatching { com.schedule.rachelding.notify.NoteReminders.reschedule(app) }
             runCatching { container.settings.migrateClassReminderAdvanceTo20() }
             val settings = runCatching { container.settings.first() }.getOrNull() ?: return@launch
+            // 小组件外观设置的镜像（widget 渲染链路同步读）
+            runCatching {
+                com.schedule.rachelding.widget.WidgetAppearanceStore.write(
+                    app,
+                    com.schedule.rachelding.widget.WidgetDarkMode.of(settings.widgetDarkMode),
+                )
+            }
             if (settings.urpHeartbeatServiceEnabled) {
                 runCatching { com.schedule.rachelding.data.ScorePollScheduler.ensure(app) }
             }
+
+        }
+        startup.launch {
+            // 节假日缓存预热（本年 + 次年）：自动闹钟靠它跳过放假日，缓存缺了就只能当普通日子处理
             runCatching {
-                val courses = com.schedule.rachelding.data.local.EffectiveCourses.forWeek(app, settings)
-                com.schedule.rachelding.notify.ClassReminders.reschedule(app, courses, settings)
+                val y = java.time.LocalDate.now().year
+                com.schedule.rachelding.data.local.HolidayRepo.load(this@TimetableApp, y)
+                com.schedule.rachelding.data.local.HolidayRepo.load(this@TimetableApp, y + 1)
             }
         }
         startup.launch {
             delay(1500)
             runCatching { com.schedule.rachelding.data.xuexitong.WorkCache(this@TimetableApp).trim() }
+        }
+        // 桌面图标：冷启动补一次 alias 校正（旧选择迁移、主题变化后上次没来得及落、升级后首次启动）。
+        // 先把持久化的外观偏好写进 ThemeMirror（Application 阶段 ThemePreference 还没加载），
+        // 再按「图标选择 + App 实际深浅」把 alias 落到唯一正确的那一条。
+        startup.launch {
+            runCatching {
+                val s = container.settings.first()
+                val mode = com.schedule.rachelding.ui.theme.ThemeMode.of(s.themeMode)
+                // ★ 必须用 Settings 里的值写镜像：Application 阶段 ThemePreference 还没加载，
+                //   用 ThemeMirror.write(...) 会把自定义背景等字段覆盖成空（认证码页一进一出背景就没了）
+                val stored = s.backdropTheme
+                val auto = stored.isBlank() || stored == com.schedule.rachelding.ui.theme.BackdropTheme.AUTO_STORED
+                com.schedule.rachelding.ui.theme.ThemeMirror.writeAll(
+                    context = this@TimetableApp,
+                    mode = mode,
+                    autoBackdrop = auto,
+                    manualBackdrop = if (auto) com.schedule.rachelding.ui.theme.BackdropTheme.SwissInstrument
+                        else com.schedule.rachelding.ui.theme.BackdropTheme.of(stored),
+                    fontStyle = com.schedule.rachelding.ui.theme.AppFontStyle.of(s.fontStyle),
+                    textureOverlay = s.textureOverlay,
+                    customBackdropPath = s.customBackdropPath,
+                )
+            }
+            runCatching {
+                val before = container.iconStyle.currentAlias()
+                container.iconStyle.applySelected()
+                // 入口 alias 变了：小组件里的打开 / 课程深链 PendingIntent 要跟着重建
+                if (container.iconStyle.currentAlias() != before) {
+                    com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(this@TimetableApp)
+                }
+            }
         }
     }
 
@@ -116,6 +186,7 @@ class TimetableApp : Application() {
         super.onConfigurationChanged(newConfig)
         // 深浅模式切换：玻璃底图按新配置重绘（进程存活时立即生效）
         com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(this)
+        com.schedule.rachelding.widget.UJingWidgetEngine.requestUpdateAll(this)
     }
 }
 

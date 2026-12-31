@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.animation.core.Animatable
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -43,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +96,7 @@ fun AlarmListDialog(
     onUnskipDow: (java.time.DayOfWeek) -> Unit,
     onAddManual: (LocalDateTime) -> Unit,
     onRemoveManual: (LocalDateTime) -> Unit,
+    onRetryManual: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val gate = remember { Animatable(0f) }
@@ -105,16 +107,7 @@ fun AlarmListDialog(
         )
     }
 
-    val view = LocalView.current
-    val haptic: (Int) -> Unit = { k ->
-        runCatching {
-            view.performHapticFeedback(
-                k,
-                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-            )
-        }
-        Unit
-    }
+    val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
 
     var adding by remember { mutableStateOf(false) }
 
@@ -175,15 +168,15 @@ fun AlarmListDialog(
                         fmt = fmt,
                         progress = local,
                         onRemove = {
-                            haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                            haptics.confirm()
                             onSkip(up.date)
                         },
                         onRestore = {
-                            haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                            haptics.confirm()
                             if (dowOff) onUnskipDow(up.date.dayOfWeek) else onUnskip(up.date)
                         },
                         onSkipDow = {
-                            haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                            haptics.confirm()
                             onSkipDow(up.date.dayOfWeek)
                         },
                     )
@@ -202,10 +195,12 @@ fun AlarmListDialog(
                     state.manual.forEach { at ->
                         ManualRow(
                             at = at,
+                            status = state.manualStatus[at].orEmpty(),
+                            onRetry = onRetryManual,
                             fmt = fmt,
                             dayFmt = dayFmt,
                             onRemove = {
-                                haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                                haptics.confirm()
                                 onRemoveManual(at)
                             },
                         )
@@ -224,7 +219,7 @@ fun AlarmListDialog(
                                 indication = null,
                                 interactionSource = remember { MutableInteractionSource() },
                             ) {
-                                haptic(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+                                haptics.perform(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                                 adding = true
                             }
                             .padding(vertical = CdsSpace.sm),
@@ -247,7 +242,7 @@ fun AlarmListDialog(
                     AddPanel(
                         onCancel = { adding = false },
                         onConfirm = { at ->
-                            haptic(android.view.HapticFeedbackConstants.CONFIRM)
+                            haptics.confirm()
                             onAddManual(at)
                             adding = false
                         },
@@ -387,6 +382,8 @@ private fun IconBtn(
 @Composable
 private fun ManualRow(
     at: LocalDateTime,
+    status: String,
+    onRetry: () -> Unit,
     fmt: DateTimeFormatter,
     dayFmt: DateTimeFormatter,
     onRemove: () -> Unit,
@@ -403,7 +400,16 @@ private fun ManualRow(
                 fontWeight = FontWeight.Bold,
                 color = InkDark,
             )
-            Text(dayFmt.format(at), fontSize = CdsType.caption, color = InkGray)
+            val label = when (status) {
+                ClassAlarm.Registration.FAILED.name -> "登记失败"
+                ClassAlarm.Registration.APPROXIMATE.name -> "非精确，可能延迟"
+                ClassAlarm.Registration.EXACT.name -> "已登记"
+                else -> "待登记"
+            }
+            Text("${dayFmt.format(at)} · $label", fontSize = CdsType.caption, color = InkGray)
+        }
+        if (status == ClassAlarm.Registration.FAILED.name || status.isEmpty()) {
+            androidx.compose.material3.TextButton(onClick = onRetry) { Text("重试") }
         }
         IconBtn(CdsIcons.Delete, "删除", onRemove)
     }
@@ -449,7 +455,7 @@ private fun AddPanel(
                         label,
                         fontSize = CdsType.caption,
                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                        color = if (sel) Color.White else InkMid,
+                        color = if (sel) AccentOnColor else InkMid,
                     )
                 }
             }
@@ -505,7 +511,7 @@ private fun AddPanel(
                     "加上",
                     fontSize = CdsType.caption,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = AccentOnColor,
                 )
             }
         }

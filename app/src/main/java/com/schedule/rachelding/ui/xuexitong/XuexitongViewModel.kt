@@ -196,25 +196,47 @@ class XuexitongViewModel(application: Application) : AndroidViewModel(applicatio
         if (_state.value.busy) return
         _state.update { it.copy(busy = !silent, message = if (silent) it.message else null, error = false) }
         viewModelScope.launch {
-            try {
-                when (val result = repository.refresh()) {
-                    is XuexitongRefresh.Success -> {
-                        if (!result.firstBaseline && result.newUnread.isNotEmpty()) {
-                            XuexitongNotifier.notifyNew(getApplication(), result.newUnread)
-                        }
-                        syncState(if (silent) null else "已刷新")
+            runRefresh(silent)
+        }
+    }
+
+    /** 可等待的静默刷新（供今日页下拉刷新并行等待，返回是否成功拉到最新数据）。 */
+    suspend fun refreshAndAwait(silent: Boolean = true): Boolean {
+        if (!repository.hasSession() || _state.value.busy) return false
+        _state.update { it.copy(busy = !silent, message = if (silent) it.message else null, error = false) }
+        return runRefresh(silent)
+    }
+
+    private suspend fun runRefresh(silent: Boolean): Boolean {
+        return try {
+            when (val result = repository.refresh()) {
+                is XuexitongRefresh.Success -> {
+                    if (!result.firstBaseline && result.newUnread.isNotEmpty()) {
+                        XuexitongNotifier.notifyNew(getApplication(), result.newUnread)
                     }
-                    is XuexitongRefresh.NeedLogin -> syncState(result.message, error = true)
-                    is XuexitongRefresh.Failure -> syncState(result.message, error = true)
-                    XuexitongRefresh.NotConfigured -> syncState("请先登录学习通", error = true)
+                    syncState(if (silent) null else "已刷新")
+                    true
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                syncState(e.message ?: "学习通通知抓取失败", error = true)
-            } finally {
-                _state.update { it.copy(busy = false) }
+                is XuexitongRefresh.NeedLogin -> {
+                    syncState(result.message, error = true)
+                    false
+                }
+                is XuexitongRefresh.Failure -> {
+                    syncState(result.message, error = true)
+                    false
+                }
+                XuexitongRefresh.NotConfigured -> {
+                    if (!silent) syncState("请先登录学习通", error = true)
+                    false
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            syncState(e.message ?: "学习通通知抓取失败", error = true)
+            false
+        } finally {
+            _state.update { it.copy(busy = false) }
         }
     }
 

@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,17 +42,34 @@ import com.schedule.rachelding.ui.common.AppAlertDialog
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 
+/**
+ * 「我的」打开时直接落在哪一页。
+ *
+ * [ProfilePage] 是 internal，不能出现在公开签名上（Kotlin 可见性泄漏会直接编不过），
+ * 所以给外部一个公开枚举，名字与 [ProfilePage] 的条目一一对应。
+ * 学习页右上角「我的」传 [TEACHING_ACCOUNT] 直达教务登录。
+ */
+enum class ProfileStartPage {
+    HOME, TEACHING_ACCOUNT, SERVICES;
+
+    internal fun resolve(): ProfilePage = ProfilePage.valueOf(name)
+}
+
 @Composable
 fun ProfileScreen(
     viewModel: MainViewModel,
     xuexitongModel: XuexitongViewModel,
+    /** 覆盖层方式打开时传入：个人中心首页左上角显示返回，退出覆盖层 */
+    onClose: (() -> Unit)? = null,
+    /** 打开时直接落在哪一页；默认「我的」首页 */
+    initialPage: ProfileStartPage = ProfileStartPage.HOME,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val xuexitong by xuexitongModel.state.collectAsStateWithLifecycle()
     val infoModel: ProfileInfoViewModel = composeViewModel()
     val context = LocalContext.current
     val pageStateHolder = rememberSaveableStateHolder()
-    var stack by rememberSaveable { mutableStateOf(listOf(ProfilePage.HOME.name)) }
+    var stack by rememberSaveable { mutableStateOf(listOf(initialPage.resolve().name)) }
     fun go(next: ProfilePage) { stack = pushProfilePage(stack, next) }
     fun back() { stack = popProfilePage(stack) }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -61,29 +79,51 @@ fun ProfileScreen(
     var reduceMotionTick by remember { mutableIntStateOf(0) }
     // ── 闹钟列表弹窗
     //
-    // ★ 列表数据只从本地 AlarmListStore 读，**不查系统时钟**。
-    //   查系统要 su，单次 0.5–2 秒，点一下等好几秒 —— 主人反馈的
-    //   「刷新好多次才有反应」就是这么来的。
-    //   本地改完立刻重渲染（同一帧），系统那边异步去建/删。
     var alarmDialog by remember { mutableStateOf(false) }
-    /** 打开自动闹钟时没探到 root 的说明弹窗 */
-    var showRootTip by remember { mutableStateOf(false) }
+    var alarmModePicker by remember { mutableStateOf(false) }
+    var alarmModeMsg by remember { mutableStateOf<String?>(null) }
     var alarmRows by remember { mutableStateOf<List<com.schedule.rachelding.notify.ClassAlarm.Upcoming>>(emptyList()) }
     var alarmState by remember { mutableStateOf(com.schedule.rachelding.data.local.AlarmListStore.State()) }
     val alarmCtx = androidx.compose.ui.platform.LocalContext.current
     val alarmScope = androidx.compose.runtime.rememberCoroutineScope()
 
-    // 只算「未来 7 天应该有哪些」——纯内存计算，毫秒级，不碰 su
-    val rebuildRows: () -> Unit = {
-        val st = state.settings
-        val week = com.schedule.rachelding.data.local.EffectiveCourses.currentWeek(st)
-        alarmRows = com.schedule.rachelding.notify.ClassAlarm.upcoming(
-            settings = st,
-            courses = com.schedule.rachelding.data.local.EffectiveCourses
-                .forWeek(alarmCtx, st, week),
-            week = week,
-            days = 7,
-        )
+    val alarmEdits = remember { kotlinx.coroutines.sync.Mutex() }
+    fun editAlarms(change: (com.schedule.rachelding.data.local.AlarmListStore) -> com.schedule.rachelding.data.local.AlarmListStore.State) {
+        alarmScope.launch {
+            alarmEdits.lock()
+            try {
+                alarmState = com.schedule.rachelding.notify.ClassAlarm.editList(alarmCtx, change)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(alarmCtx, "闹钟更新失败，请重新打开列表确认", android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                alarmEdits.unlock()
+            }
+        }
+    }
+    LaunchedEffect(alarmDialog, state.settings, state.courseAdjustments) {
+        if (!alarmDialog) return@LaunchedEffect
+        alarmEdits.lock()
+        try {
+            val snapshot = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val st = com.schedule.rachelding.data.local.SettingsStore(alarmCtx).first()
+                val effective = com.schedule.rachelding.data.local.EffectiveCourses
+                val rows = com.schedule.rachelding.notify.ClassAlarm.upcoming(st, effective.range(alarmCtx, st),
+                    effective.currentWeek(st), days = 7,
+                    holidays = com.schedule.rachelding.notify.ClassAlarm.holidayOffDates(alarmCtx, java.time.LocalDate.now()))
+                rows to com.schedule.rachelding.notify.ClassAlarm.displayState(alarmCtx)
+            }
+            alarmRows = snapshot.first
+            alarmState = snapshot.second
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            alarmDialog = false
+            android.widget.Toast.makeText(alarmCtx, "闹钟列表读取失败", android.widget.Toast.LENGTH_LONG).show()
+        } finally {
+            alarmEdits.unlock()
+        }
     }
 
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,8 +150,22 @@ fun ProfileScreen(
         PageStack(stack, ::back) { key ->
         val page = ProfilePage.valueOf(key)
         if (page == ProfilePage.INSIGHTS) DiscoverScreen(viewModel, onBack = ::back)
+        // 公告控制台：走同一个 PageStack（与「关于 / 应用设置」同一套进入/返回动画），
+        // 不套 SettingsPage 的外壳 —— 它自带标题栏。
+        else if (page == ProfilePage.ADMIN) {
+            // 公告控制台是沉浸式二级页：进入时让 App 自己的玻璃底栏（含中央把手、状态岛）退场，
+            // 退出（返回 / 切 tab / 页面销毁）时 onDispose 自动还原；其它页面行为不变。
+            val setAppChromeHidden = com.schedule.rachelding.ui.LocalAppChromeHidden.current
+            DisposableEffect(Unit) {
+                setAppChromeHidden(true)
+                onDispose { setAppChromeHidden(false) }
+            }
+            com.schedule.rachelding.privonly.PrivBridge.NoticeAdminScreen(onClose = ::back)
+        }
         else pageStateHolder.SaveableStateProvider(page.name) {
-        SettingsPage(page.title, if (page == ProfilePage.HOME) null else ::back) {
+        // 栈底那一页（打开时落在的那页）的返回箭头直接关掉「我的」；
+        // 更深的页面才往回退一级。系统返回同理：PageStack 只在 stack.size > 1 时接管。
+        SettingsPage(page.title, if (stack.size <= 1) onClose else ::back) {
             when (page) {
                 ProfilePage.HOME -> {
                     Row(
@@ -137,9 +191,26 @@ fun ProfileScreen(
                         SettingsItem("课程表设置", CdsIcons.CalendarMonth, "学期、上课时间、显示设置", divider = true) { go(ProfilePage.SCHEDULE) }
                         SettingsItem("同步与数据", CdsIcons.Sync, "导入课表、课表数据") { go(ProfilePage.SYNC) }
                     }
-                    SettingsSection("校园服务") { SettingsItem("学习通账户", CdsIcons.Notifications, "作业、签到与课程公告") { go(ProfilePage.SERVICES) } }
+                    SettingsSection("校园服务") {
+                        SettingsItem("校园服务账户", CdsIcons.AccountCircle, "U净 · 哈啰 · 外卖柜 · 快递 · 学习通") { go(ProfilePage.SERVICES) }
+                    }
                     SettingsSection("其他") {
+                        SettingsItem(
+                            "个性化设置",
+                            CdsIcons.Palette,
+                            "深浅色、主题风格、背景、字体、图标",
+                            divider = true,
+                        ) { go(ProfilePage.PERSONALIZE) }
                         SettingsItem("应用设置", CdsIcons.Settings, divider = true) { go(ProfilePage.APP) }
+                        // 私有版独占：公告控制台。公开版 noticeAdminAvailable() 恒 false，整块不渲染。
+                        if (com.schedule.rachelding.privonly.PrivBridge.noticeAdminAvailable()) {
+                            SettingsItem(
+                                "公告控制台",
+                                CdsIcons.Notifications,
+                                "发布 / 查看 / 撤回远程公告",
+                                divider = true,
+                            ) { go(ProfilePage.ADMIN) }
+                        }
                         SettingsItem(
                             "关于",
                             CdsIcons.Info,
@@ -213,11 +284,6 @@ fun ProfileScreen(
                             subtitle = "逐条查看、删除，或临时加一条",
                             value = "打开",
                         ) {
-                            // 打开前先读本地状态 + 算一次预测（都不碰 su，毫秒级）
-                            val st0 = com.schedule.rachelding.data.local.AlarmListStore(alarmCtx)
-                                .prune()
-                            alarmState = st0
-                            rebuildRows()
                             alarmDialog = true
                         }
                     }
@@ -229,16 +295,7 @@ fun ProfileScreen(
                             "自动找最近一个有早课的日子，提前设好闹钟",
                             s.autoAlarmEnabled,
                             { want ->
-                                if (!want) {
-                                    viewModel.setAutoAlarmEnabled(false)
-                                } else {
-                                    // 建闹钟必须走 su（时钟 provider 只对 shell 放行），
-                                    // 没有 root 时开关亮着也不会响 —— 先探一次
-                                    viewModel.checkRootThen { ok ->
-                                        if (ok) viewModel.setAutoAlarmEnabled(true)
-                                        else showRootTip = true
-                                    }
-                                }
+                                viewModel.setAutoAlarmEnabled(want)
                             },
                             divider = true,
                         )
@@ -255,11 +312,19 @@ fun ProfileScreen(
                                 CdsIcons.Alarm,
                                 subtitle = "第一大节没课、第 3、4 小节有课才设",
                                 value = s.alarmSecondTime,
+                                divider = true,
                             ) { editor = "alarmSecond" }
+                            SettingsItem(
+                                "闹钟方式",
+                                CdsIcons.Alarm,
+                                subtitle = if (s.alarmMode == "clock") "写入系统「时钟」App，由系统负责响铃（需要 root）"
+                                else "到点由 SchedR 发闹钟通知（默认）",
+                                value = if (s.alarmMode == "clock") "系统时钟" else "应用通知",
+                            ) { alarmModeMsg = null; alarmModePicker = true }
                         }
                     }
                     if (s.autoAlarmEnabled) {
-                        if (!s.alarmExactPermissionOk) {
+                        if (!s.alarmExactPermissionOk && s.alarmMode != "clock") {
                             SettingsItem(
                                 "开启精确闹钟权限",
                                 CdsIcons.Warning,
@@ -272,7 +337,10 @@ fun ProfileScreen(
                             if (s.alarmTodayNote.isBlank()) "正在计算下一个早课的闹钟…"
                             else s.alarmTodayNote
                         )
-                        SettingsHint("闹钟会自动写进系统时钟的闹钟列表，可在那里查看或关闭。")
+                        SettingsHint(
+                            if (s.alarmMode == "clock") "闹钟会写入系统「时钟」App 的闹钟列表，由系统时钟负责响铃。此模式需要 root 权限。"
+                            else "由 SchedR 在到点时发送闹钟通知。请允许通知并开启声音。"
+                        )
                     }
                     SettingsSection { SettingsItem("管理已添加课程", CdsIcons.AutoMirroredList) { go(ProfilePage.COURSES) } }
                 }
@@ -318,43 +386,20 @@ fun ProfileScreen(
                     SettingsHint("当前适配 URP 教务系统。登录需要输入验证码，因此不提供后台自动同步，请在需要更新时手动导入。")
                 }
                 ProfilePage.SERVICES -> {
-                    SettingsSection {
-                        AccountItem("学习通账户", CdsIcons.Notifications, maskAccount(xuexitong.phone).ifBlank { if (xuexitong.loggedIn) "网页登录" else "" }, xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy, { go(ProfilePage.XUEXITONG) })
-                    }
-                    SettingsHint("学习通通知与教务账户相互独立")
+                    // 除教务外的所有账号；学习通那一行点进去仍是原来的学习通账户页
+                    ServiceAccountsList(onOpenXuexitong = { go(ProfilePage.XUEXITONG) })
                 }
                 ProfilePage.XUEXITONG -> XuexitongAccountPage(xuexitong, xuexitongModel)
                 ProfilePage.BACKUP -> BackupPage()
                 ProfilePage.STORAGE -> StoragePage()
+                ProfilePage.PERSONALIZE -> PersonalizePage(
+                    settings = s,
+                    model = viewModel,
+                    currentIconStyle = currentIconStyle,
+                )
                 ProfilePage.APP -> {
+                    var exportingLog by remember { mutableStateOf(false) }
                     SettingsSection {
-                        SettingsItem("外观", CdsIcons.DarkMode, value = ThemeMode.of(s.themeMode).label + " · " +
-        com.schedule.rachelding.ui.theme.StyleMode.of(s.styleMode).label,
-                            divider = true) { editor = "theme" }
-                        // 小组件外观：独立一行。它不受上面「外观」影响，
-                        // 因为桌面卡片走 RemoteViews，只认自己的设置。
-                        SettingsItem(
-                            "小组件外观",
-                            CdsIcons.Widgets,
-                            value = com.schedule.rachelding.widget.WidgetDarkMode
-                                .of(s.widgetDarkMode).label,
-                            divider = true,
-                        ) { editor = "widget" }
-                        SettingsItem("底栏排序与显示", CdsIcons.Tune,
-                            "调整顺序、隐藏不用的入口", divider = true) { editor = "bottombar" }
-                        SettingsItem(
-                            "桌面图标",
-                            CdsIcons.Apps,
-                            currentIconStyle.label,
-                            divider = true,
-                        ) { editor = "iconstyle" }
-                        // 图标候选直接铺在下方，不弹窗：
-                        // 选图标是"看两张图挑一张"，弹窗反而多一步、也看不到上下文
-                        IconStylePicker(
-                            current = currentIconStyle,
-                            onPick = { picked -> viewModel.setIconStyle(picked) },
-                            modifier = Modifier.padding(horizontal = CdsSpace.lg, vertical = CdsSpace.xs),
-                        )
                         SettingsItem("欢迎与初次设置", CdsIcons.WavingHand,
                             "账户连接、课表偏好", divider = true, onClick = viewModel::reopenWelcome)
                         SettingsItem(
@@ -365,6 +410,38 @@ fun ProfileScreen(
                         ) { go(ProfilePage.BACKUP) }
                         SettingsItem("存储空间管理", CdsIcons.Archive, "查看占用、清理缓存和旧版残留", divider = true) {
                             go(ProfilePage.STORAGE)
+                        }
+                        SettingsItem(
+                            "导出诊断日志",
+                            CdsIcons.Description,
+                            if (exportingLog) "正在收集并脱敏日志…" else "汇总近期错误与崩溃堆栈（自动脱敏），一键发送排查",
+                            enabled = !exportingLog,
+                            divider = true,
+                        ) {
+                            exportingLog = true
+                            alarmScope.launch {
+                                val res = runCatching {
+                                    com.schedule.rachelding.data.AppDiagnosticLog.buildReportFile(context, state)
+                                }
+                                exportingLog = false
+                                res.onSuccess { file ->
+                                    runCatching {
+                                        com.schedule.rachelding.data.AppDiagnosticLog.shareFile(context, file)
+                                    }.onFailure {
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "日志已保存到缓存：${file.name}",
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                }.onFailure { err ->
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "导出日志失败：${err.message ?: "未知错误"}",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
                         }
                         SettingsItem("高级设置", CdsIcons.Settings) { go(ProfilePage.ADVANCED) }
                     }
@@ -388,7 +465,6 @@ fun ProfileScreen(
                             CdsIcons.Cloud,
                             subtitle = s.updateManifestUrl.ifBlank { "未配置（点这里填 JSON 清单地址）" },
                         ) { editor = "updateUrl" }
-                        SettingsSwitchItem("预测性返回手势", CdsIcons.Swipe, "返回时随手势预览上一页，可取消返回", s.predictiveBack, viewModel::setPredictiveBack)
                         // reduce-motion 第 2 轨：应用内开关。
                         // 系统级由 Theme 读 ANIMATOR_DURATION_SCALE，两轨任一命中即降级。
                         SettingsSwitchItem(
@@ -399,7 +475,7 @@ fun ProfileScreen(
                             com.schedule.rachelding.ui.theme.cds.CdsReduceMotion.appLevelDisabled
                                 .also { reduceMotionTick },
                             { on ->
-                                com.schedule.rachelding.ui.theme.cds.CdsReduceMotion.appLevelDisabled = on
+                                com.schedule.rachelding.ui.theme.cds.CdsReduceMotion.setAppLevel(context, on)
                                 reduceMotionTick++
                             },
                         )
@@ -408,7 +484,7 @@ fun ProfileScreen(
                             SettingsSwitchItem(
                                 "显示「回家」日历",
                                 CdsIcons.Home,
-                                "隐藏功能：学习页第 5 栏（家长接送日历）",
+                                "隐藏功能：开启后出现在首页「常用应用」（家长接送日历）",
                                 com.schedule.rachelding.data.local.DevFlagsState.showHome,
                                 { com.schedule.rachelding.data.local.DevFlagsState.updateShowHome(it) },
                             )
@@ -419,6 +495,7 @@ fun ProfileScreen(
                 ProfilePage.ABOUT -> AboutPage(
                     openLicenses = { go(ProfilePage.LICENSES) },
                     state = state,
+                    currentIcon = currentIconStyle,
                     onCheckUpdate = { viewModel.checkUpdate(manual = true) },
                     onOpenUpdate = { com.schedule.rachelding.ui.update.openUpdatePage(context, it) },
                 )
@@ -429,107 +506,66 @@ fun ProfileScreen(
         }
         }
         ProfileEditors(editor, s, start, viewModel) { editor = null }
-        if (showRootTip) {
-            AppAlertDialog(
-                onDismissRequest = { showRootTip = false },
-                title = {
-                    Text("没有拿到 root 权限", fontSize = CdsType.title, fontWeight = FontWeight.Bold)
-                },
-                text = {
-                    Text(
-                        "自动上课闹钟要把闹钟写进系统时钟，而时钟的数据接口只对 root " +
-                            "身份放行。没有 root 时开关虽然能打开，但闹钟一条也建不出来，" +
-                            "第二天不会响。\n\n" +
-                            "· 在 KernelSU / Magisk 管理器里给 SchedR 授权\n" +
-                            "· 授权后回来重新打开这个开关\n\n" +
-                            "如果你确定已经授权、只是这次没探测到，可以点「仍然开启」。",
-                        fontSize = CdsType.body,
-                        lineHeight = 20.sp,
-                        color = InkMid,
-                    )
-                },
-                confirmButton = {
-                    CdsDialogButton(text = "知道了", variant = CdsButtonVariant.Primary, onClick = { showRootTip = false })
-                },
-                dismissButton = {
-                    CdsDialogButton(
-                        text = "仍然开启",
-                        onClick = {
-                            showRootTip = false
-                            viewModel.setAutoAlarmEnabled(true)
-                        },
-                    )
-                },
-            )
-        }
         if (alarmDialog) {
-            val store = remember { com.schedule.rachelding.data.local.AlarmListStore(alarmCtx) }
             AlarmListDialog(
                 rows = alarmRows,
                 state = alarmState,
-                onSkip = { date ->
-                    // ★ 立刻改本地并重渲染，不等系统
-                    alarmState = store.skip(date)
-                    // 系统那边异步去删（失败也不影响列表）
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm
-                                .removeAutoForDate(alarmCtx, date)
-                        }
-                    }
-                },
-                onUnskip = { date ->
-                    alarmState = store.unskip(date)
-                    // 异步把这条自动闹钟建回来
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm
-                                .reschedule(alarmCtx, com.schedule.rachelding.data.local
-                                    .SettingsStore(alarmCtx))
-                        }
-                    }
-                },
-                onSkipDow = { dow ->
-                    // 「以后每周X都不设」：本地立刻记下，弹窗里那列全部变灰
-                    alarmState = store.skipDow(dow)
-                    // 系统里可能还留着这一天的闹钟，重排一次把它撤掉，
-                    // 顺带把下一个有课的早上补上
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm
-                                .reschedule(alarmCtx, com.schedule.rachelding.data.local
-                                    .SettingsStore(alarmCtx))
-                        }
-                    }
-                },
-                onUnskipDow = { dow ->
-                    alarmState = store.unskipDow(dow)
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm
-                                .reschedule(alarmCtx, com.schedule.rachelding.data.local
-                                    .SettingsStore(alarmCtx))
-                        }
-                    }
-                },
-                onAddManual = { at ->
-                    // 立刻上屏
-                    alarmState = store.addManual(at)
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm.addManual(alarmCtx, at)
-                        }
-                    }
-                },
-                onRemoveManual = { at ->
-                    alarmState = store.removeManual(at)
-                    alarmScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching {
-                            com.schedule.rachelding.notify.ClassAlarm.removeManualAt(alarmCtx, at)
-                        }
-                    }
-                },
+                onSkip = { date -> editAlarms { it.skip(date) } },
+                onUnskip = { date -> editAlarms { it.unskip(date) } },
+                onSkipDow = { dow -> editAlarms { it.skipDow(dow) } },
+                onUnskipDow = { dow -> editAlarms { it.unskipDow(dow) } },
+                onAddManual = { at -> editAlarms { it.addManual(at) } },
+                onRemoveManual = { at -> editAlarms { it.removeManual(at) } },
+                onRetryManual = { editAlarms { it.load() } },
                 onDismiss = { alarmDialog = false },
+            )
+        }
+        if (alarmModePicker) {
+            AppAlertDialog(
+                onDismissRequest = { alarmModePicker = false },
+                title = { Text("闹钟方式", fontWeight = FontWeight.SemiBold) },
+                text = {
+                    Column {
+                        AlarmModeOption(
+                            title = "应用通知",
+                            desc = "默认：到点由 SchedR 发闹钟通知，不需要 root",
+                            selected = s.alarmMode != "clock",
+                        ) {
+                            alarmScope.launch {
+                                viewModel.setAlarmMode("notification")
+                                alarmModePicker = false
+                                alarmModeMsg = null
+                                android.widget.Toast.makeText(alarmCtx, "已切换到应用通知", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        Spacer(Modifier.height(CdsSpace.sm))
+                        AlarmModeOption(
+                            title = "系统时钟",
+                            desc = "写入系统「时钟」App，由系统负责响铃；需要 root 权限",
+                            selected = s.alarmMode == "clock",
+                        ) {
+                            alarmScope.launch {
+                                alarmModeMsg = "正在检查 root 权限…"
+                                val ok = runCatching { viewModel.hasRootForClockAlarm() }.getOrDefault(false)
+                                if (ok) {
+                                    viewModel.setAlarmMode("clock")
+                                    alarmModePicker = false
+                                    alarmModeMsg = null
+                                    android.widget.Toast.makeText(alarmCtx, "已切换到系统时钟", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    alarmModeMsg = "未检测到 root 权限：系统时钟模式需要 root 才能写入时钟。请先在 KernelSU / Magisk 里给 SchedR 授权，或继续使用应用通知。"
+                                }
+                            }
+                        }
+                        alarmModeMsg?.let {
+                            Spacer(Modifier.height(CdsSpace.sm))
+                            Text(it, fontSize = CdsType.caption, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                        }
+                    }
+                },
+                confirmButton = {
+                    CdsDialogButton(text = "关闭", onClick = { alarmModePicker = false })
+                },
             )
         }
         confirm?.let { action ->
@@ -556,3 +592,29 @@ fun ProfileScreen(
 }
 
 private fun hostOf(url: String) = runCatching { java.net.URI(url).host ?: url }.getOrDefault(url)
+
+@Composable
+private fun AlarmModeOption(
+    title: String,
+    desc: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CdsRadius.lg))
+            .background(if (selected) BrandGreen.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = CdsType.body, fontWeight = FontWeight.SemiBold, color = InkDark)
+            if (selected) {
+                Spacer(Modifier.width(CdsSpace.xs))
+                Text("当前", fontSize = CdsType.caption, color = BrandGreen)
+            }
+        }
+        Text(desc, fontSize = CdsType.caption, color = InkGray)
+    }
+}

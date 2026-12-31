@@ -91,10 +91,13 @@ sealed class NoteBlock {
 }
 
 
-class StudyNoteStore internal constructor(root: File) {
+class StudyNoteStore internal constructor(private val root: File) {
+    private companion object {
+        val lock = Any()
+    }
     constructor(context: Context) : this(context.applicationContext.filesDir)
     private val file = File(root, "study_notes.json")
-    private val imageDir = File(root, "study_notes").apply { mkdirs() }
+    private val imageDir = File(root, "study_notes")
     private val json = Json { ignoreUnknownKeys = true }
 
     internal inner class Draft : AutoCloseable {
@@ -103,6 +106,7 @@ class StudyNoteStore internal constructor(root: File) {
 
         fun add(input: java.io.InputStream, ext: String): String {
             require(ext in setOf("jpg", "png", "webp", "gif", "heic"))
+            imageDir.mkdirs()
             val target = File(imageDir, "sn_" + UUID.randomUUID() + ".$ext")
             val tmp = File.createTempFile("import-", ".part", imageDir)
             try {
@@ -120,12 +124,12 @@ class StudyNoteStore internal constructor(root: File) {
         @Synchronized override fun close() {
             if (closed) return
             closed = true
-            if (added.isNotEmpty()) runCatching { removeUnused(added, read()) }
+            if (added.isNotEmpty()) synchronized(lock) { runCatching { removeUnused(added, read()) } }
         }
     }
 
-    private fun read(): List<StudyNote> = if (!file.exists()) emptyList()
-        else json.decodeFromString(ListSerializer(StudyNote.serializer()), file.readText())
+    private fun read(): List<StudyNote> = if (java.nio.file.Files.notExists(file.toPath())) emptyList()
+        else json.decodeFromString(ListSerializer(StudyNote.serializer()), file.readText()).map { it.mapPictures(root) }
 
     fun all(): List<StudyNote> = runCatching { read() }.getOrDefault(emptyList())
 
@@ -147,23 +151,18 @@ class StudyNoteStore internal constructor(root: File) {
             )
         )
 
-    @Synchronized
-    private fun replace(id: String, note: StudyNote?): Boolean = runCatching {
-        val next = read().toMutableList()
-        val before = next.firstOrNull { it.id == id }
-        next.removeAll { it.id == id }
-        if (note != null) next += note.copy(updatedAt = System.currentTimeMillis())
-        val tmp = File.createTempFile("note-save-", ".part", imageDir)
-        try {
-            tmp.writeText(json.encodeToString(ListSerializer(StudyNote.serializer()), next))
-            java.nio.file.Files.move(tmp.toPath(), file.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            tmp.delete()
-        }
-        if (before != null) removeUnused(before.allImages + before.images, next)
-        true
-    }.getOrDefault(false)
+    private fun replace(id: String, note: StudyNote?): Boolean = synchronized(lock) {
+        runCatching {
+            val next = read().toMutableList()
+            val before = next.firstOrNull { it.id == id }
+            next.removeAll { it.id == id }
+            if (note != null) next += note.copy(updatedAt = System.currentTimeMillis())
+            val encoded = json.encodeToString(ListSerializer(StudyNote.serializer()), next.map { it.mapPictures() })
+            file.replaceTextAtomically(encoded)
+            if (before != null) runCatching { removeUnused(before.allImages + before.images, next) }
+            true
+        }.getOrDefault(false)
+    }
 
     fun upsert(note: StudyNote) = replace(note.id, note)
     fun delete(id: String) = replace(id, null)
@@ -172,8 +171,9 @@ class StudyNoteStore internal constructor(root: File) {
 
     fun setPinned(id: String, pinned: Boolean) = update(id) { it.copy(pinned = pinned) }
 
-    private fun update(id: String, transform: (StudyNote) -> StudyNote) {
-        val note = all().firstOrNull { it.id == id } ?: return
+    private fun update(id: String, transform: (StudyNote) -> StudyNote) = synchronized(lock) {
+        val note = all().firstOrNull { it.id == id } ?: return@synchronized
         upsert(transform(note))
+        Unit
     }
 }

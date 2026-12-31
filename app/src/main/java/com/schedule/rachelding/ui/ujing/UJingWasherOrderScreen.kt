@@ -301,7 +301,7 @@ internal fun UJingWasherOrderScreen(s: UJingUiState, model: UJingViewModel) {
                                 if (amount != null) "支付 ￥%.2f".format(amount) else "支付",
                                 fontSize = CdsType.title,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = com.schedule.rachelding.ui.theme.AccentOnColor,
                             )
                         }
                         if (noBalance) {
@@ -573,7 +573,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
             .padding(vertical = CdsSpace.lg),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = com.schedule.rachelding.ui.theme.AccentOnColor)
     }
 }
 

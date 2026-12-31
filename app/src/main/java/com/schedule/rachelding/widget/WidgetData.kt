@@ -1,35 +1,23 @@
 package com.schedule.rachelding.widget
 
-import com.schedule.rachelding.data.model.onDate
-import com.schedule.rachelding.data.model.startClock
-import com.schedule.rachelding.data.model.endClock
 import android.content.Context
 import com.schedule.rachelding.data.TermCalculator
 import com.schedule.rachelding.data.TermSpec
 import com.schedule.rachelding.data.local.AppSettings
+import com.schedule.rachelding.data.local.EffectiveCourses
+import com.schedule.rachelding.data.local.CourseAdjustmentStore
+import com.schedule.rachelding.data.local.mergedCourses
+import com.schedule.rachelding.data.model.startClock
+import com.schedule.rachelding.data.model.endClock
 import com.schedule.rachelding.data.local.ScheduleCache
 import com.schedule.rachelding.data.local.SettingsStore
-import com.schedule.rachelding.data.local.mergedCourses
-import com.schedule.rachelding.data.local.CourseAdjustmentStore
-import com.schedule.rachelding.data.model.applyAdjustments
-import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.temporal.ChronoUnit
-
-/**
- * Widget 数据层（每分钟刷新）：
- * 1 今天无课(灰) 2 正在上课(绿) 3 ≤20min 即将上课(蓝) 4 >20min 下一节课(橙)
- * 5 课间空窗=已下课(紫) 6 当天全部结束=课程已结束(暖橙+灰✓)
- */
-enum class WidgetTone { NEXT, SOON, ACTIVE, DONE, IDLE }
 
 data class WidgetCourse(
     val key: String,
-    /** 清洗后全称（去括号备注） */
     val name: String,
-    /** 简称：用户自定义 > 词典 > 全称 */
     val nameShort: String,
     val place: String,
     val start: LocalTime,
@@ -45,117 +33,69 @@ data class WidgetCourse(
 
 data class WidgetStatus(
     val kind: Kind,
-    val tone: WidgetTone,
-    /** 徽章文案：正在上课 / 即将上课 / 下一节课 / 即将开始 / 已下课 / 课程已结束 / 今天无课 / 假期中 */
     val label: String,
-    /** 标题行（第一行） */
     val title: String,
-    /** 标题简称（阶梯降级用） */
     val titleShort: String? = null,
-    /** 第二行（已下课=刚结束的课名；课程已结束=辛苦啦！；今天无课无） */
-    val subTitle: String? = null,
-    /** 倒计时小标签（即将上课=距离上课 灰 / 即将开始=即将上课 红） */
-    val prefix: String? = null,
-    /** 大数字（视觉焦点，两位补零；>99 显示 99+） */
     val bigNumber: String? = null,
     val unit: String? = null,
-    /** 教室（仅进行中/已下课显示） */
     val place: String? = null,
-    /** 底部胶囊：小标签 + 主文案 */
-    val cardLabel: String? = null,
-    /** 底部胶囊主文案（进行中=剩余分钟数，状态色加粗；其余态为整句） */
-    val cardMain: String? = null,
-    /** 底部胶囊尾缀（进行中=分钟） */
-    val cardPost: String? = null,
-    /** 点击跳课程详情 */
     val courseKey: String? = null,
-    /** 空状态副文案 */
-    val restText: String? = null,
-    /** 建议刷新间隔（分钟） */
     val refreshMinutes: Int = 30,
-    /** 进度环比例 0~100 */
-    val ringProgress: Int = 0,
-    /** 下一节课预告框文案 */
-    val nextText: String? = null,
+    val isLive: Boolean = false,
+    val isFullClock: Boolean = false,
+    val dayProgress: Int = 0,
 ) {
     enum class Kind { COUNTDOWN, IN_CLASS, DAY_OVER, NO_TODAY, VACATION, COURSE_GAP, NO_DATA }
-
-    /** 倒计时/上课中需要分钟级刷新 */
-    val needsMinuteTick: Boolean get() = kind == Kind.COUNTDOWN || kind == Kind.IN_CLASS
 }
 
 data class WidgetSnapshot(
     val status: WidgetStatus,
     val today: List<WidgetCourse>,
-    /** 今天没课时右栏「明日课程」 */
     val tomorrow: List<WidgetCourse> = emptyList(),
-    val tomorrowLabel: String = "明日课程",
+    val weekLabel: String = "",
+    val useDotFont: Boolean = false,
 )
 
 object WidgetData {
 
     suspend fun load(context: Context): WidgetSnapshot {
-        val settings = runCatching { SettingsStore(context).first() }.getOrNull() ?: AppSettings()
-        val schedule = ScheduleCache(context).load()
+        val container = (context.applicationContext as? com.schedule.rachelding.TimetableApp)?.container
+        val settings = runCatching { (container?.settings ?: SettingsStore(context)).first() }.getOrNull() ?: AppSettings()
+        val schedule = (container?.cache ?: ScheduleCache(context)).load(settings)
         val pts = settings.periodTimes()
-
-        // 教务课 + 手动添加的课，统一合并。
-        // 原来直接用 schedule.courses，导致手动课在小组件里永远不出现；
-        // 而且只加了手动课、还没同步过教务课表时（schedule == null），
-        // 下面会误判成「无数据」，格子里写「打开 App 同步课表」。
-        val allCourses = mergedCourses(schedule, settings)
-
-        // ★ 停课 / 调课规则。原来小组件完全没读它，
-        //   于是停掉的课在小组件里照常排在「今日课程」列表里 —— 与课表页冲突。
-        val adjustments = runCatching {
-            CourseAdjustmentStore(context.applicationContext).load()
-        }.getOrDefault(emptyList())
+        val allCourses = EffectiveCourses.semester(settings, mergedCourses(schedule, settings),
+            CourseAdjustmentStore(context, settings.courseScope).load())
 
         if (allCourses.isEmpty()) {
             return WidgetSnapshot(
                 status = WidgetStatus(
                     kind = WidgetStatus.Kind.NO_DATA,
-                    tone = WidgetTone.IDLE,
-                    label = "课程表",
+                    label = "SYNC",
                     title = "打开 App 同步课表",
-                    restText = "登录后导入课表",
                 ),
                 today = emptyList(),
+                useDotFont = settings.fontStyle != "normal",
             )
         }
 
         val today = LocalDate.now()
         val now = LocalTime.now()
-        // schedule 可能为 null（只加了手动课、还没同步过教务课表）。
-        // 这时学期信息只能靠 TermCalculator.autoTerm() 推，不能直接 schedule.xnm。
-        val term = schedule?.let { TermSpec(it.xnm, it.term) }
-            ?: TermCalculator.autoTerm()
+        val term = if (schedule != null && schedule.xnm > 0) TermSpec(schedule.xnm, schedule.term)
+        else TermCalculator.autoTerm(today)
         val termStart = settings.termStartFor(term)
-        val week = TermCalculator.weekOf(termStart, today)
-        val inTerm = !today.isBefore(termStart) && week <= settings.termWeeks
+        val rawWeek = TermCalculator.rawWeekOf(termStart, today)
+        val week = rawWeek.coerceIn(1, settings.termWeeks)
+        val inTerm = rawWeek in 1..settings.termWeeks
+
+        // 法定放假日：课表按星期几算不认节假日，这里显式剔除（否则元旦/春节小组件还显示有课）
+        val holidays = com.schedule.rachelding.notify.ClassAlarm.holidayOffDates(context, today, 8)
 
         fun coursesOfDay(day: LocalDate): List<WidgetCourse> {
-            val w = TermCalculator.weekOf(termStart, day)
-            val regular = !day.isBefore(termStart) && w in 1..settings.termWeeks
-            // ★ 先把这一周的停课 / 调课规则套上，再按星期筛。
-            //   applyAdjustments 会：剔除停课的原条目、把调课挪到新位置、
-            //   给被停/被调走的格子留占位。
-            //   小组件不需要占位（那是给 UI 点进去撤销用的），所以 filterNot { isPlaceholder }。
-            //   注意「调课」产生的**新条目**不是占位，会正常保留 —— 这正是我们要的。
-            val forWeek = if (adjustments.isEmpty()) {
-                allCourses
-            } else {
-                applyAdjustments(allCourses, adjustments, w)
-                    .filterNot { it.isPlaceholder }
-                    .map { it.course }
-            }
-            return forWeek.asSequence()
-                .filter { it.onDate(day, w, regular) && it.stableKey !in settings.hiddenCourses }
+            if (day in holidays) return emptyList()
+            return EffectiveCourses.onDay(allCourses, day, termStart, settings).asSequence()
                 .mapNotNull { c ->
-                    val st = c.startClock(pts)
-                        ?: return@mapNotNull null
-                    val en = c.endClock(pts)
-                        ?: return@mapNotNull null
+                    val st = c.startClock(pts) ?: return@mapNotNull null
+                    val en = c.endClock(pts) ?: return@mapNotNull null
                     val state = when {
                         day != today -> WidgetCourse.UPCOMING
                         now < st -> WidgetCourse.UPCOMING
@@ -177,21 +117,10 @@ object WidgetData {
                 .toList()
         }
 
-        // ── 「明日课程」只取明天一天 ────────────────────────────────
-        // 原来从今天起扫 7 天，取第一个有课的日子。
-        // 结果周六没课时会一直找到下周一，却仍标成「明日课程」
-        // —— 标题写的是明天，内容却是下周一的课，对不上。
-        //
-        // 现在严格只看明天：明天没课就真的显示「明日无课」。
-        // 若确实需要预告「下次有课是哪天」，用 nextDay/nextCourses 单独表达，
-        // 不再冒充「明日」。
-        val tomorrowDate = today.plusDays(1)
-        val tomorrowCourses = coursesOfDay(tomorrowDate)
-
-        // 供 idle/vacation 状态用：未来 7 天内第一个有课的日子
+        val todayCourses = coursesOfDay(today)
         var nextDay: LocalDate? = null
         var nextCourses: List<WidgetCourse> = emptyList()
-        for (d in 0L..7L) {
+        for (d in 1L..7L) {
             val day = today.plusDays(d)
             val list = coursesOfDay(day)
             if (list.isNotEmpty()) {
@@ -201,235 +130,156 @@ object WidgetData {
             }
         }
 
-        val todayCourses = coursesOfDay(today)
         val current = todayCourses.firstOrNull { it.state == WidgetCourse.CURRENT }
         val next = todayCourses.firstOrNull { it.state == WidgetCourse.UPCOMING }
+        val dayProg = computeDayProgress(todayCourses, now)
 
-        val status = when {
-            !inTerm && todayCourses.isEmpty() -> idleOrVacation(nextDay, nextCourses, today, vacation = true)
+        val baseStatus = when {
+            !inTerm && todayCourses.isEmpty() -> idleStatus(WidgetStatus.Kind.VACATION, nextDay, nextCourses, "VACATION", "假期中", 0)
             current != null -> inClassStatus(current, now)
-            next != null -> countdownOrGap(next, now, todayCourses)
-            todayCourses.isNotEmpty() -> dayOverFull(todayCourses, nextDay, nextCourses, today)
-            else -> idleOrVacation(nextDay, nextCourses, today, vacation = false)
+            next != null -> countdownOrGap(next, now)
+            todayCourses.isNotEmpty() -> idleStatus(WidgetStatus.Kind.DAY_OVER, nextDay, nextCourses, "DONE", "今天课程已结束", 100)
+            else -> idleStatus(WidgetStatus.Kind.NO_TODAY, nextDay, nextCourses, "REST", "今天没有课程", 0)
         }
+        val status = baseStatus.copy(
+            dayProgress = if (baseStatus.kind == WidgetStatus.Kind.DAY_OVER) 100 else dayProg,
+        )
 
         val showTomorrow = (status.kind == WidgetStatus.Kind.NO_TODAY ||
-            status.kind == WidgetStatus.Kind.VACATION) && tomorrowCourses.isNotEmpty()
+            status.kind == WidgetStatus.Kind.VACATION ||
+            status.kind == WidgetStatus.Kind.DAY_OVER) && nextCourses.isNotEmpty()
+        val dayChar = "一二三四五六日"[(today.dayOfWeek.value - 1).coerceIn(0, 6)]
+        val weekTxt = if (inTerm) "第${week}周 周$dayChar" else "周$dayChar"
         return WidgetSnapshot(
             status = status,
             today = todayCourses,
-            // 右栏只放真正的明天，不再用「未来第一个有课日」顶替
-            tomorrow = if (showTomorrow) tomorrowCourses else emptyList(),
-            tomorrowLabel = "明日课程",
+            tomorrow = if (showTomorrow) nextCourses else emptyList(),
+            weekLabel = weekTxt,
+            useDotFont = settings.fontStyle != "normal",
         )
     }
 
-    // ------------------------------------------------------------ 正在上课（绿）
+    internal fun computeDayProgress(todayCourses: List<WidgetCourse>, now: LocalTime): Int {
+        val first = todayCourses.firstOrNull()?.start ?: return 0
+        val last = todayCourses.lastOrNull()?.end ?: return 0
+        val s = first.hour * 60 + first.minute
+        val e = last.hour * 60 + last.minute
+        val cur = now.hour * 60 + now.minute
+        if (e <= s) return 0
+        return ((cur - s) * 100f / (e - s)).toInt().coerceIn(0, 100)
+    }
 
     private fun inClassStatus(c: WidgetCourse, now: LocalTime): WidgetStatus {
         val mins = minutesUntil(now, c.end)
-        val total = (Duration.between(c.start, c.end).toMillis() + 59_999) / 60_000
-        val elapsed = (total - mins).coerceIn(0L, total)
+        val useClock = mins >= 100L
         return WidgetStatus(
             kind = WidgetStatus.Kind.IN_CLASS,
-            tone = WidgetTone.ACTIVE,
-            label = "正在上课",
+            label = "TO END",
+            bigNumber = if (useClock) c.end.toString() else "$mins",
+            unit = if (useClock) null else "MIN",
             title = c.name,
             titleShort = c.nameShort,
-            place = c.place.ifBlank { null },
-            cardLabel = "还剩",
-            cardMain = "$mins",
-            cardPost = "分钟",
-            ringProgress = (elapsed * 100L / total.coerceAtLeast(1L)).toInt().coerceIn(2, 99),
+            place = if (useClock) c.place.ifBlank { null } else listOf(c.start.toString(), c.place).filter { it.isNotBlank() }.joinToString(" "),
             refreshMinutes = 1,
             courseKey = c.key,
+            isLive = true,
+            isFullClock = useClock,
         )
     }
 
-    // ------------------------------------------------------------ 倒计时：≤20 蓝 / >20 课间紫 或 橙
-
-    private fun countdownOrGap(next: WidgetCourse, now: LocalTime, todayCourses: List<WidgetCourse>): WidgetStatus {
+    private fun countdownOrGap(next: WidgetCourse, now: LocalTime): WidgetStatus {
         val mins = minutesUntil(now, next.start)
-        return when {
-            // 原「即将开始(红)」已删除：≤20min 统一由「即将上课(蓝)」承载
-            mins <= 20L -> WidgetStatus(
-                kind = WidgetStatus.Kind.COUNTDOWN,
-                tone = WidgetTone.SOON,
-                label = "即将上课",
-                bigNumber = "%02d".format(mins),
-                unit = "分钟后",
-                title = next.name,
-                titleShort = next.nameShort,
-                place = next.place.ifBlank { null },
-                cardLabel = "预计 ${next.start} 上课",
-                ringProgress = 22,
-                refreshMinutes = 1,
-                courseKey = next.key,
-            )
-            else -> {
-                // 课间空窗：刚结束一节且下一节还远 → 已下课（紫）
-                // 两行结构：大标题=课程名、小标题=教室；无底部框/进度环
-                val lastPast = todayCourses.lastOrNull { it.state == WidgetCourse.PAST }
-                if (lastPast != null) {
-                    WidgetStatus(
-                        kind = WidgetStatus.Kind.COURSE_GAP,
-                        tone = WidgetTone.DONE,
-                        label = "已下课",
-                        title = lastPast.name,
-                        titleShort = lastPast.nameShort,
-                        place = lastPast.place.ifBlank { null },
-                        refreshMinutes = 5,
-                        courseKey = lastPast.key,
-                    )
-                } else {
-                    nextOrange(next, mins)
-                }
-            }
-        }
-    }
-
-    private fun nextOrange(next: WidgetCourse, mins: Long): WidgetStatus = WidgetStatus(
-        kind = WidgetStatus.Kind.COUNTDOWN,
-        tone = WidgetTone.NEXT,
-        label = "下一节课",
-        bigNumber = if (mins > 99L) "99+" else "$mins",
-        unit = "分钟后",
-        title = next.name,
-        titleShort = next.nameShort,
-        place = next.place.ifBlank { null },
-        cardLabel = "预计 ${next.start} 上课",
-        ringProgress = 14,
-        refreshMinutes = if (mins > 60L) 15 else 5,
-        courseKey = next.key,
-    )
-
-    // ------------------------------------------------------------ 今天全部结束（暖橙 + 灰✓）
-
-    private fun dayOverFull(
-        todayCourses: List<WidgetCourse>,
-        nextDay: LocalDate?,
-        nextCourses: List<WidgetCourse>,
-        today: LocalDate,
-    ): WidgetStatus {
-        val first = nextCourses.firstOrNull()
+        val useClock = mins >= 100L
+        val soon = mins <= 20L
         return WidgetStatus(
-            kind = WidgetStatus.Kind.DAY_OVER,
-            tone = WidgetTone.NEXT,
-            label = "课程已结束",
-            title = "今天课程已结束",
-            subTitle = "辛苦啦！",
-            nextText = first?.let { nextInfoText(today, nextDay, it) },
-            refreshMinutes = 30,
+            kind = WidgetStatus.Kind.COUNTDOWN,
+            label = if (soon) "SOON" else "TO CLASS",
+            bigNumber = if (useClock) next.start.toString() else "$mins",
+            unit = if (useClock) null else "MIN",
+            title = next.name,
+            titleShort = next.nameShort,
+            place = if (useClock) next.place.ifBlank { null } else listOf(next.start.toString(), next.place).filter { it.isNotBlank() }.joinToString(" "),
+            refreshMinutes = when {
+                soon -> 1
+                mins > 60L -> 15
+                else -> 5
+            },
+            courseKey = next.key,
+            isLive = true,
+            isFullClock = useClock,
         )
     }
 
-    // ------------------------------------------------------------ 今天无课 / 假期（灰）
-
-    private fun idleOrVacation(
+    private fun idleStatus(
+        kind: WidgetStatus.Kind,
         nextDay: LocalDate?,
         nextCourses: List<WidgetCourse>,
-        today: LocalDate,
-        vacation: Boolean,
+        emptyLabel: String,
+        emptyTitle: String,
+        progress: Int,
     ): WidgetStatus {
         val first = nextCourses.firstOrNull()
+        val label = if (first != null && nextDay != null) "TOMORROW" else emptyLabel
         return WidgetStatus(
-            kind = if (vacation) WidgetStatus.Kind.VACATION else WidgetStatus.Kind.NO_TODAY,
-            tone = WidgetTone.IDLE,
-            label = if (vacation) "假期中" else "今天无课",
-            title = if (vacation) "假期中" else "今天没有课程",
-            restText = if (vacation && first == null) "下学期见" else "好好休息一下吧",
-            nextText = first?.let { nextInfoText(today, nextDay, it) },
+            kind = kind,
+            label = label,
+            bigNumber = first?.start?.toString(),
+            title = first?.name ?: emptyTitle,
+            titleShort = first?.nameShort,
+            place = first?.place?.ifBlank { null },
+            courseKey = first?.key,
             refreshMinutes = 30,
+            isLive = false,
+            isFullClock = first != null,
+            dayProgress = progress,
         )
     }
-
-    // ------------------------------------------------------------ 演示模式（真机预览各状态，adb: am start -e demo active|soon|next|gap|noclass|over）
 
     private fun demoCourse(name: String, place: String, start: String, end: String, state: Int): WidgetCourse {
         val cleaned = WidgetText.cleanName(name)
         return WidgetCourse(
-        key = "demo_$cleaned",
-        name = cleaned,
-        nameShort = WidgetText.shortName(cleaned),
-        place = WidgetText.abbrRoom(place),
-        start = LocalTime.parse(start),
-        end = LocalTime.parse(end),
-        state = state,
+            key = "demo_$cleaned",
+            name = cleaned,
+            nameShort = WidgetText.shortName(cleaned),
+            place = WidgetText.abbrRoom(place),
+            start = LocalTime.parse(start),
+            end = LocalTime.parse(end),
+            state = state,
         )
     }
 
     fun demoSnapshot(kind: String): WidgetSnapshot {
         val c1 = demoCourse("高等数学", "A栋 203", "10:25", "11:50", WidgetCourse.UPCOMING)
         val c2 = demoCourse("大学英语", "B栋 106", "13:00", "13:45", WidgetCourse.UPCOMING)
+        val c3 = demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.UPCOMING)
+        val c4 = demoCourse("体育", "操场", "17:10", "17:50", WidgetCourse.UPCOMING)
+        val week = "第7周 周四"
         return when (kind) {
             "active" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.IN_CLASS, tone = WidgetTone.ACTIVE, label = "正在上课",
-                    title = "高等数学", place = "A栋 203",
-                    cardLabel = "还剩", cardMain = "38", cardPost = "分钟",
-                    ringProgress = 72, refreshMinutes = 1, courseKey = c1.key,
-                ),
-                listOf(
-                    c1.copy(state = WidgetCourse.CURRENT),
-                    demoCourse("大学英语", "B栋 106", "13:00", "13:45", WidgetCourse.UPCOMING),
-                    demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.UPCOMING),
-                    demoCourse("体育", "操场", "17:10", "17:50", WidgetCourse.UPCOMING),
-                ),
+                WidgetStatus(WidgetStatus.Kind.IN_CLASS, "TO END", "高等数学", bigNumber = "18", unit = "MIN", place = "10:25 A栋 203", refreshMinutes = 1, courseKey = c1.key, isLive = true, dayProgress = 68),
+                listOf(c1.copy(state = WidgetCourse.CURRENT), c2, c3, c4),
+                weekLabel = week,
             )
             "soon" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.COUNTDOWN, tone = WidgetTone.SOON, label = "即将上课",
-                    bigNumber = "08", unit = "分钟后",
-                    title = "高等数学", place = "A栋 203",
-                    cardLabel = "预计 10:25 上课", ringProgress = 22,
-                    refreshMinutes = 1, courseKey = c1.key,
-                ),
-                listOf(
-                    c1,
-                    c2,
-                    demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.UPCOMING),
-                    demoCourse("体育", "操场", "17:10", "17:50", WidgetCourse.UPCOMING),
-                ),
+                WidgetStatus(WidgetStatus.Kind.COUNTDOWN, "SOON", "高等数学", bigNumber = "8", unit = "MIN", place = "10:25 A栋 203", refreshMinutes = 1, courseKey = c1.key, isLive = true, dayProgress = 12),
+                listOf(c1, c2, c3, c4),
+                weekLabel = week,
             )
             "next" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.COUNTDOWN, tone = WidgetTone.NEXT, label = "下一节课",
-                    bigNumber = "42", unit = "分钟后",
-                    title = "大学英语", place = "B栋 106",
-                    cardLabel = "预计 10:10 上课", ringProgress = 14,
-                    refreshMinutes = 5, courseKey = c2.key,
-                ),
-                listOf(
-                    c1.copy(state = WidgetCourse.PAST),
-                    c2,
-                    demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.UPCOMING),
-                    demoCourse("体育", "操场", "17:10", "17:50", WidgetCourse.UPCOMING),
-                ),
+                WidgetStatus(WidgetStatus.Kind.COUNTDOWN, "TO CLASS", "大学英语", bigNumber = "42", unit = "MIN", place = "13:00 B栋 106", refreshMinutes = 5, courseKey = c2.key, isLive = true, dayProgress = 45),
+                listOf(c1.copy(state = WidgetCourse.PAST), c2, c3, c4),
+                weekLabel = week,
             )
             "gap" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.COURSE_GAP, tone = WidgetTone.DONE, label = "已下课",
-                    title = "高等数学", place = "A栋 203",
-                    refreshMinutes = 5, courseKey = c1.copy(state = WidgetCourse.PAST).key,
-                ),
-                listOf(
-                    c1.copy(state = WidgetCourse.PAST),
-                    c2,
-                    demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.UPCOMING),
-                ),
+                WidgetStatus(WidgetStatus.Kind.COURSE_GAP, "GAP", "大学英语", bigNumber = "45", unit = "MIN", place = "13:00 B栋 106", refreshMinutes = 5, courseKey = c2.key, isLive = true, dayProgress = 35),
+                listOf(c1.copy(state = WidgetCourse.PAST), c2, c3),
+                weekLabel = week,
             )
             "over" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.DAY_OVER, tone = WidgetTone.NEXT, label = "课程已结束",
-                    title = "今天课程已结束", subTitle = "辛苦啦！",
-                    nextText = "明天 08:00 · 大学英语", refreshMinutes = 30,
-                ),
-                listOf(
-                    c1.copy(state = WidgetCourse.PAST),
-                    c2.copy(state = WidgetCourse.PAST),
-                    demoCourse("程序设计基础", "C栋 305", "15:00", "16:35", WidgetCourse.PAST),
-                    demoCourse("体育", "操场", "17:10", "17:50", WidgetCourse.PAST),
-                ),
+                WidgetStatus(WidgetStatus.Kind.DAY_OVER, "TOMORROW", "大学英语", bigNumber = "08:00", place = "B栋 106", isLive = false, isFullClock = true, dayProgress = 100),
+                listOf(c1, c2, c3, c4).map { it.copy(state = WidgetCourse.PAST) },
+                tomorrow = listOf(c1, c2),
+                weekLabel = week,
             )
             "cases" -> {
                 val rows = listOf(
@@ -439,49 +289,25 @@ object WidgetData {
                     demoCourse("马克思主义基本原理", "第3教学楼301", "16:00", "16:45", WidgetCourse.UPCOMING),
                 )
                 WidgetSnapshot(
-                    WidgetStatus(
-                        kind = WidgetStatus.Kind.COUNTDOWN, tone = WidgetTone.NEXT, label = "下一节课",
-                        bigNumber = "42", unit = "分钟后",
-                        title = "马克思主义基本原理", titleShort = "马原", place = "第3教学楼301",
-                        cardLabel = "预计 16:00 上课", ringProgress = 14, refreshMinutes = 5,
-                        courseKey = rows[3].key,
-                    ),
+                    WidgetStatus(WidgetStatus.Kind.COUNTDOWN, "TO CLASS", "马克思主义基本原理", titleShort = "马原", bigNumber = "42", unit = "MIN", place = "16:00 第3教学楼301", refreshMinutes = 5, courseKey = rows[3].key, isLive = true, dayProgress = 72),
                     rows,
+                    weekLabel = week,
                 )
             }
             "noclass" -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.NO_TODAY, tone = WidgetTone.IDLE, label = "今天无课",
-                    title = "今天没有课程", restText = "好好休息一下吧",
-                    nextText = "明天 08:00 · 大学英语", refreshMinutes = 30,
-                ),
+                WidgetStatus(WidgetStatus.Kind.NO_TODAY, "TOMORROW", "高等数学", bigNumber = "08:00", place = "A栋 203", isLive = false, isFullClock = true, dayProgress = 0),
                 emptyList(),
-                listOf(c1, c2),
+                tomorrow = listOf(c1, c2),
+                weekLabel = week,
             )
             else -> WidgetSnapshot(
-                WidgetStatus(
-                    kind = WidgetStatus.Kind.COUNTDOWN, tone = WidgetTone.NEXT, label = "下一节课",
-                    bigNumber = "42", unit = "分钟后", title = "高等数学", place = "A栋 203",
-                    cardLabel = "预计 10:25 上课", ringProgress = 14, courseKey = c1.key,
-                ),
+                WidgetStatus(WidgetStatus.Kind.COUNTDOWN, "TO CLASS", "高等数学", bigNumber = "42", unit = "MIN", place = "10:25 A栋 203", courseKey = c1.key, isLive = true, dayProgress = 42),
                 listOf(c1, c2),
+                weekLabel = week,
             )
         }
     }
 
-    // ------------------------------------------------------------ 工具
-
     private fun minutesUntil(now: LocalTime, target: LocalTime): Long =
         (Duration.between(now, target).toMillis() + 59_999) / 60_000
-
-    private fun nextInfoText(today: LocalDate, nextDay: LocalDate?, first: WidgetCourse): String =
-        "${dayLabel(today, nextDay!!)} ${first.start} · ${first.name}"
-
-    private fun dayLabel(today: LocalDate, day: LocalDate): String =
-        when (ChronoUnit.DAYS.between(today, day)) {
-            0L -> "今天"
-            1L -> "明天"
-            2L -> "后天"
-            else -> "周${"一二三四五六日"[day.dayOfWeek.value - 1]}"
-        }
 }

@@ -45,7 +45,7 @@ object BarcodeRenderer {
         val key = "$content|$width|$height"
         cache.get(key)?.let { return it }
         return try {
-            val hints = mapOf(EncodeHintType.MARGIN to 10)
+            val hints = mapOf(EncodeHintType.MARGIN to 4)
             val matrix: BitMatrix = Code128Writer().encode(content, BarcodeFormat.CODE_128, width, height, hints)
             val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
             val row = BitArray(width)

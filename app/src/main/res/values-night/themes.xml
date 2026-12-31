@@ -9,9 +9,9 @@
 
   现在夜间模式独立一套：
     · 父主题换成 Material.NoActionBar（非 Light）
-    · windowBackground 用深色 #0B0B0B
-    · 状态栏/导航栏图标改为浅色（windowLightStatusBar=false）
-    · Splash 背景跟随深色
+    · windowBackground 用深色 @color/window_background（#0B0B0B）
+    · 状态栏 / 导航栏图标改为浅色（windowLightStatusBar=false）
+    · Splash 用石墨深底 + 04 黑曜切面（不经 alias 直达 MainActivity 时用这套）
 -->
 <resources>
     <style name="Theme.Timetable" parent="android:Theme.Material.NoActionBar">
@@ -22,28 +22,50 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowBackground">@color/window_background</item>
 
-        <!-- Splash：深色底，不再刺眼 -->
+        <!-- Splash：石墨深底 + 04 黑曜切面 -->
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
-        <!--
-              用专用启动图标而非 @mipmap/ic_launcher：
-              系统会把它按 240dp 图标区域直接拉伸，而可见安全区只有约 160dp。
-              直接给 mipmap 会显得「又大又没圆角」——
-              因为 adaptive-icon 的圆角是 launcher 蒙版加的，SplashScreen 不加。
-              splash_icon 内容只占 62% 并自带圆角，拉伸后大小正常。
-            -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_obsidian</item>
     </style>
-    <!--
-      启动画面双主题，供 activity-alias 按 App 内主题挑选。
 
-      ★ 关键：这两个 style 在 values/ 和 values-night/ 里**定义完全相同**。
-        如果只写一处，Night 资源会继承 night 版本，等于又回到「跟随系统」。
-        显式写两遍之后，alias 引用哪个，splash 就是哪个色，与系统无关。
+    <!--
+      桌面入口（activity-alias）专用的启动主题。
+      ★ 与 values/ 里逐项写成相同的显式值：alias 引用哪条，启动画面就是哪条，
+        不受系统深浅或 values-night 的继承影响。
     -->
+
+    <!-- 01 朱砂书签（AUTO + 浅色） -->
     <style name="Theme.Timetable.SplashLight" parent="Theme.Timetable">
         <item name="android:windowSplashScreenBackground">@color/splash_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_bookmark</item>
+        <item name="android:windowBackground">@color/splash_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
+
+    <!-- 04 黑曜切面（AUTO + 深色） -->
     <style name="Theme.Timetable.SplashDark" parent="Theme.Timetable">
         <item name="android:windowSplashScreenBackground">@color/splash_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_obsidian</item>
+        <item name="android:windowBackground">@color/splash_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- 03 薄荷回环（MINT + 浅色） -->
+    <style name="Theme.Timetable.SplashMintLight" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_mint_light</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_mint</item>
+        <item name="android:windowBackground">@color/splash_mint_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <!-- 03 薄荷回环（MINT + 深色） -->
+    <style name="Theme.Timetable.SplashMintDark" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/splash_mint_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_mint</item>
+        <item name="android:windowBackground">@color/splash_mint_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

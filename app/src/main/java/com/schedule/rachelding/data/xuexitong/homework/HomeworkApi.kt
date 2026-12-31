@@ -643,11 +643,12 @@ class HomeworkApi(private val session: HomeworkSession) {
             checked++
             val rawGot = got?.existingAnswer.orEmpty().trim()
             val gotText = HomeworkAnswerHtml.plainText(rawGot).ifBlank { rawGot }
-            val hit = gotText.isNotEmpty() && (
-                gotText.contains(want) || want.contains(gotText) ||
-                    normalize(q, gotText, detail.randomOptions) ==
-                    normalize(q, want, detail.randomOptions)
-                )
+            val expected = normalize(q, want, detail.randomOptions)
+            val images = HomeworkAnswerHtml.imageUrls(rawWant)
+            val hit = gotText.isNotEmpty() && (gotText == want ||
+                (expected.isNotBlank() && normalize(q, gotText, detail.randomOptions) == expected)) &&
+                images == HomeworkAnswerHtml.imageUrls(rawGot) &&
+                (!rawWant.contains("<a ", ignoreCase = true) || rawWant == rawGot)
             if (hit) matched++ else {
                 missing += q.questionId
                 if (samples.size < 3) {

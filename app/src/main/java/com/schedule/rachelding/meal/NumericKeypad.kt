@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -90,38 +91,48 @@ internal fun NumericKeypad(
     onDelete: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 嵌在服务页里：键高压到 42dp，给上面的柜名卡和开箱按钮让出高度 */
+    compact: Boolean = false,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val keyGap = if (compact) 6.dp else 8.dp
+    val keyHeight = if (compact) 42.dp else 54.dp
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(keyGap)) {
         val rows = listOf(
             listOf("1", "2", "3"),
             listOf("4", "5", "6"),
             listOf("7", "8", "9"),
         )
         for (row in rows) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(keyGap)) {
                 for (d in row) {
                     KeypadKey(
                         text = d,
                         enabled = enabled,
                         onClick = { onDigit(d[0]) },
                         modifier = Modifier.weight(1f),
+                        compact = compact,
+                        keyHeight = keyHeight,
                     )
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(keyGap)) {
             KeypadKey(
                 text = "清空",
                 enabled = enabled,
                 alt = true,
                 onClick = onClear,
                 modifier = Modifier.weight(1f),
+                compact = compact,
+                keyHeight = keyHeight,
             )
             KeypadKey(
                 text = "0",
                 enabled = enabled,
                 onClick = { onDigit('0') },
                 modifier = Modifier.weight(1f),
+                compact = compact,
+                keyHeight = keyHeight,
             )
             KeypadKey(
                 icon = CdsIcons.Backspace,
@@ -130,6 +141,8 @@ internal fun NumericKeypad(
                 onClick = onDelete,
                 onLongRepeat = onDelete,
                 modifier = Modifier.weight(1f),
+                compact = compact,
+                keyHeight = keyHeight,
             )
         }
     }
@@ -144,6 +157,8 @@ private fun KeypadKey(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     alt: Boolean = false,
     enabled: Boolean = true,
+    compact: Boolean = false,
+    keyHeight: Dp = 54.dp,
     onClick: () -> Unit,
     onLongRepeat: (() -> Unit)? = null,
 ) {
@@ -182,7 +197,7 @@ private fun KeypadKey(
 
     Box(
         modifier
-            .height(54.dp)
+            .height(keyHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -207,12 +222,12 @@ private fun KeypadKey(
                 imageVector = icon,
                 contentDescription = "删除",
                 tint = if (enabled) LockerColors.textSecondary else LockerColors.textTertiary,
-                modifier = Modifier.height(24.dp),
+                modifier = Modifier.height(if (compact) 20.dp else 24.dp),
             )
         } else {
             Text(
                 text = text ?: "",
-                fontSize = if (alt) 17.sp else 27.sp,
+                fontSize = if (compact) { if (alt) 14.sp else 22.sp } else if (alt) 17.sp else 27.sp,
                 fontWeight = FontWeight.Medium,
                 color = when {
                     !enabled -> LockerColors.textTertiary

@@ -60,22 +60,18 @@ class ScheduleRepository(
 
         onLog("启动获取引擎…")
 
-        // 梧州金智：无验证码，且课表接口不走学期参数（固定 xnxq=2026,0）
+        // 梧州金智按请求学期取数
         if (wzzy.backendOf(s.baseUrl) == "wzzy") {
-            return@withContext syncWzzy(password, onLog)
+            return@withContext syncWzzy(password, requested ?: TermCalculator.autoTerm(), onLog)
         }
 
 
         // Saved lastXnm is the last *successful* semester, not the current one. A stale
         // value must never redirect automatic sync to a previous semester.
         val calendarTerm = TermCalculator.autoTerm()
-        val cachedTerm = cache.load()?.takeIf { it.courses.isNotEmpty() }?.let { TermSpec(it.xnm, it.term) }
-        val automaticTerm = TermCalculator.automaticTarget(calendarTerm, cachedTerm)
-        val target = requested ?: automaticTerm.also {
-            onLog("当前目标为 ${it.xnm}-${it.xnm + 1} 学年第 ${it.term} 学期")
-        }
-        // An empty/unavailable current term is a failure. Falling back and committing an
-        // older term used to replace the only cache and make the current semester blank.
+        if (requested != null && requested != calendarTerm) return@withContext SyncOutcome.Failure("教务仅支持当前学期，请查看本地历史缓存")
+        if (captcha.isNullOrBlank()) return@withContext SyncOutcome.NeedsCaptcha
+        val target = calendarTerm
         var lastError = ""
         for (candidate in listOf(target)) {
             val wantTermStart = requested == null && candidate == target
@@ -104,7 +100,7 @@ class ScheduleRepository(
                             java.time.LocalDate.of(parts[0], parts[1], parts[2]).toEpochDay()
                         }.getOrNull()
                         if (day != null && !s.hasTermStartFor(target)) {
-                            settings.setTermStartEpochDay(day, target)
+                            settings.setTermStartEpochDay(day, target, s)
                             onLog("从校历自动填入开学日期 $termStartText")
                         }
                     }
@@ -113,22 +109,25 @@ class ScheduleRepository(
                 onLog("检测课程异动并写入缓存…")
                 val now = System.currentTimeMillis()
                 // 课程异动检测：同一学期且有旧课表时，对比新旧课表记录变化
-                val oldCached = cache.load(candidate)
+                val oldCached = cache.load(s, candidate)
                 val detected = if (oldCached != null &&
                     oldCached.xnm == schedule.xnm && oldCached.term == schedule.term &&
+                    oldCached.baseUrl == s.baseUrl && oldCached.student.studentId == s.account &&
                     oldCached.courses.isNotEmpty()
                 ) {
                     diffSchedule(oldCached, schedule, now)
                 } else {
                     emptyList()
                 }
-                val isLatest = cache.save(schedule.copy(baseUrl = s.baseUrl))
+                val current = settings.first()
+            check(current.account == s.account && current.baseUrl == s.baseUrl) { "账号已切换，忽略旧结果" }
+            val isLatest = cache.save(schedule.copy(baseUrl = s.baseUrl))
                 if (isLatest) {
                     changes.save(detected)
-                    settings.setLastSync(candidate.xnm, candidate.term, now)
+                    settings.setLastSync(candidate.xnm, candidate.term, now, s)
                 }
                 onLog("完成：共 ${schedule.courses.size} 门课程")
-                return@withContext SyncOutcome.Success(schedule)
+                return@withContext SyncOutcome.Success(schedule.copy(baseUrl = s.baseUrl))
             } catch (e: Exception) {
                 val message = e.message ?: e.javaClass.simpleName
                 if (message.contains("NEED_CAPTCHA")) {
@@ -147,10 +146,10 @@ class ScheduleRepository(
      *
      * 与 URP 的差异：
      *   · 没有图形验证码，登录一次到底；
-     *   · 课表接口固定 xnxq=2026,0（2026-2027 学年第一学期），不按 year/term 请求；
+     *   · 按学年和学期转换为学校使用的参数；
      *   · 已调课的课在教务侧 skzs 就是单周值，解析阶段已标 is_one_off。
      */
-    private suspend fun syncWzzy(password: String, onLog: (String) -> Unit): SyncOutcome {
+    private suspend fun syncWzzy(password: String, target: TermSpec, onLog: (String) -> Unit): SyncOutcome {
         return try {
             onLog("连接梧州职业学院教务…")
             val s = settings.first()
@@ -164,48 +163,50 @@ class ScheduleRepository(
             onLog("已登录：${loginRaw.optString("userName")}（${loginRaw.optString("termDesc")}）")
 
             onLog("拉取全学期课表…")
-            val raw = wzzy.fetchSchedule(0, password).getOrElse { e ->
+            val raw = wzzy.fetchSchedule(0, password, target).getOrElse { e ->
                 val msg = e.message ?: e.javaClass.simpleName
                 return SyncOutcome.Failure(msg)
             }
             if (raw.isBlank()) return SyncOutcome.Failure("教务返回了空课表")
 
             onLog("解析课程数据…")
-            val target = TermSpec(2026, 1)
             val schedule = parseBridgeJson(raw, account, target)
                 ?: return SyncOutcome.Failure("课表解析失败")
             if (schedule.courses.isEmpty()) {
                 return SyncOutcome.Failure("该学期暂无课表数据")
             }
 
-            // 开学日期：梧州学期固定从 2026-08-31 开始（由喜鹊数据双点反推得到）
+            // 仅提供该学期的推算起点，已设置的校历优先。
             val epochDay = runCatching {
-                java.time.LocalDate.of(2026, 8, 31).toEpochDay()
+                TermCalculator.defaultTermStart(target.xnm, target.term).toEpochDay()
             }.getOrNull()
             if (epochDay != null && !s.hasTermStartFor(target)) {
-                settings.setTermStartEpochDay(epochDay, target)
-                onLog("已写入开学日期 2026-08-31")
+                settings.setTermStartEpochDay(epochDay, target, s)
+                onLog("已按学期推算开学日期，请核对校历")
             }
 
             onLog("检测课程异动并写入缓存…")
             val now = System.currentTimeMillis()
-            val oldCached = cache.load(target)
+            val oldCached = cache.load(s, target)
             val detected = if (oldCached != null &&
                 oldCached.xnm == schedule.xnm && oldCached.term == schedule.term &&
+                    oldCached.baseUrl == s.baseUrl && oldCached.student.studentId == s.account &&
                 oldCached.courses.isNotEmpty()
             ) {
                 diffSchedule(oldCached, schedule, now)
             } else {
                 emptyList()
             }
+            val current = settings.first()
+            check(current.account == s.account && current.baseUrl == s.baseUrl) { "账号已切换，忽略旧结果" }
             val isLatest = cache.save(schedule.copy(baseUrl = s.baseUrl))
             if (isLatest) {
                 changes.save(detected)
-                settings.setLastSync(schedule.xnm, schedule.term, now)
+                settings.setLastSync(schedule.xnm, schedule.term, now, s)
             }
             val oneOff = schedule.courses.count { it.isOneOff }
             onLog("完成：${schedule.courses.size} 门课程（其中单周调课 $oneOff 条）")
-            SyncOutcome.Success(schedule)
+            SyncOutcome.Success(schedule.copy(baseUrl = s.baseUrl))
         } catch (e: Exception) {
             SyncOutcome.Failure(e.message ?: e.javaClass.simpleName)
         }
@@ -217,46 +218,7 @@ class ScheduleRepository(
     private fun parseBridgeJson(raw: String, account: String, term: TermSpec): CachedSchedule? {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val items = UrpCourseParser.coursesFromEnvelope(root)
-        val courses = buildList {
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val name = item.optString("course").ifBlank { continue }
-                val day = item.optString("week_day").toIntOrNull() ?: item.optInt("week_day", -1)
-                if (day !in 1..7) continue
-                val weeksArr = item.optJSONArray("weeks_arr") ?: JSONArray()
-                val weeks = buildList {
-                    for (w in 0 until weeksArr.length()) add(weeksArr.optInt(w))
-                }.filter { it > 0 }
-                if (weeks.isEmpty()) continue
-                val (start, end) = parseSection(item.optString("section").ifBlank { "1" })
-                add(
-                    CourseBlock(
-                        name = name,
-                        place = item.optString("place"),
-                        teacher = item.optString("teacher"),
-                        campus = item.optString("campus"),
-                        dayOfWeek = day,
-                        startPeriod = start,
-                        endPeriod = end,
-                        weeks = weeks,
-                        weeksText = item.optString("weeks_text"),
-                        isOneOff = item.optBoolean("is_one_off", false),
-                    )
-                )
-            }
-        }.let { blocks ->
-            // 同课程同时段条目合并周次
-            val merged = LinkedHashMap<String, CourseBlock>()
-            for (b in blocks) {
-                val key = "${b.name}|${b.dayOfWeek}|${b.startPeriod}|${b.endPeriod}|${b.place}|${b.teacher}"
-                val prev = merged[key]
-                merged[key] = if (prev == null) b else prev.copy(
-                    weeks = (prev.weeks + b.weeks).distinct().sorted(),
-                )
-            }
-            merged.values.sortedWith(compareBy({ it.dayOfWeek }, { it.startPeriod }))
-        }
-
+        val courses = ScheduleBlocks.parse(items)
         val student = StudentInfo(
             name = root.optString("username"),
             studentId = account,
@@ -267,54 +229,10 @@ class ScheduleRepository(
             term = term.term,
             fetchedAt = System.currentTimeMillis(),
             student = student,
-            courses = courses.mergeContiguousCourses(),
+            courses = courses,
         )
     }
 
-
-    /** 课程异动对比：按课名匹配，检测 新增 / 取消 / 调整（上课时间或教室变化） */
-    private fun diffSchedule(old: CachedSchedule, new: CachedSchedule, now: Long): List<CourseChange> {
-        fun key(c: CourseBlock) = Triple(c.dayOfWeek, c.startPeriod, c.endPeriod)
-        // 对比前先连堂合并，否则升级后第一次同步会把「1-1 + 2-2」判成「2-2 被取消」
-        val oldByName = old.courses.mergeContiguousCourses().groupBy { it.name }
-        val newByName = new.courses.mergeContiguousCourses().groupBy { it.name }
-        val out = mutableListOf<CourseChange>()
-        fun dowName(d: Int) = "周${"一二三四五六日"[d - 1]}"
-        fun CourseBlock.slotDesc() = "${dowName(dayOfWeek)} $startPeriod-${endPeriod}节 · ${place.ifBlank { "待定" }}"
-
-        for ((name, newList) in newByName) {
-            val oldList = oldByName[name]
-            when {
-                oldList == null -> out += CourseChange(
-                    type = ChangeType.ADDED, course = name,
-                    detail = "新增 ${newList.minByOrNull { it.startPeriod }!!.slotDesc()}",
-                    detectedAt = now,
-                )
-                oldList.map { key(it) to it.place }.toSet() !=
-                    newList.map { key(it) to it.place }.toSet() -> {
-                    val o = oldList.minByOrNull { it.startPeriod }!!
-                    val n = newList.minByOrNull { it.startPeriod }!!
-                    out += CourseChange(
-                        type = ChangeType.CHANGED, course = name,
-                        detail = "${o.slotDesc()} → ${n.slotDesc()}",
-                        detectedAt = now,
-                    )
-                }
-            }
-        }
-        for ((name, oldList) in oldByName) {
-            if (name !in newByName) {
-                out += CourseChange(
-                    type = ChangeType.REMOVED, course = name,
-                    detail = "取消 ${oldList.minByOrNull { it.startPeriod }!!.slotDesc()}",
-                    detectedAt = now,
-                )
-            }
-        }
-        // 排序：调整 > 新增 > 取消，同类按课名
-        val order = mapOf(ChangeType.CHANGED to 0, ChangeType.ADDED to 1, ChangeType.REMOVED to 2)
-        return out.sortedWith(compareBy({ order[it.type] ?: 3 }, { it.course }))
-    }
 
     /** 按配置识别学校。UI 用它决定是否显示验证码输入。 */
     fun backendOf(baseUrl: String): String = SchoolBackend.detect(baseUrl)
@@ -323,20 +241,55 @@ class ScheduleRepository(
 
     fun resetCaptcha(baseUrl: String) = urp.clear()
     /** "1-2" → (1,2)；"3" → (3,3)；"1-2,5-6" 取第一段 */
-    private fun parseSection(section: String): Pair<Int, Int> {
-        val first = section.split(",", "，").firstOrNull { it.isNotBlank() } ?: "1"
-        val nums = Regex("""\d+""").findAll(first).toList()
-        return when {
-            nums.isEmpty() -> 1 to 1
-            nums.size == 1 -> {
-                val v = nums[0].value.toIntOrNull() ?: 1
-                v to v
-            }
-            else -> {
-                val a = nums[0].value.toIntOrNull() ?: 1
-                val b = nums[1].value.toIntOrNull() ?: a
-                minOf(a, b) to maxOf(a, b)
+
+}
+
+/** 课程异动对比：按课名匹配，检测 新增 / 取消 / 调整（上课时间或教室变化） */
+internal fun diffSchedule(old: CachedSchedule, new: CachedSchedule, now: Long): List<CourseChange> {
+    fun key(c: CourseBlock) = listOf(c.dayOfWeek, c.startPeriod, c.endPeriod, c.place,
+        c.weeks.distinct().sorted(), c.teacher, c.className, c.campus)
+    // 对比前先连堂合并，否则升级后第一次同步会把「1-1 + 2-2」判成「2-2 被取消」
+    val oldByName = old.courses.mergeContiguousCourses().groupBy { it.name }
+    val newByName = new.courses.mergeContiguousCourses().groupBy { it.name }
+    val out = mutableListOf<CourseChange>()
+    fun dowName(d: Int) = "周${"一二三四五六日"[d - 1]}"
+    fun CourseBlock.slotDesc() = listOf(dowName(dayOfWeek) + " 第$startPeriod-${endPeriod}节", place.ifBlank { "待定" },
+        "第" + weeks.distinct().sorted().joinToString(",") + "周", teacher, className, campus).filter { it.isNotBlank() }.joinToString(" · ")
+
+    for ((name, newList) in newByName) {
+        val oldList = oldByName[name]
+        when {
+            oldList == null -> out += CourseChange(
+                type = ChangeType.ADDED, course = name,
+                detail = "新增 ${newList.minByOrNull { it.startPeriod }!!.slotDesc()}",
+                detectedAt = now,
+            )
+            oldList.groupingBy(::key).eachCount() != newList.groupingBy(::key).eachCount() -> {
+                val remaining = oldList.toMutableList()
+                val added = newList.filter { entry ->
+                    val i = remaining.indexOfFirst { key(it) == key(entry) }
+                    if (i < 0) true else { remaining.removeAt(i); false }
+                }
+                fun describe(rows: List<CourseBlock>) = rows.joinToString("；") { it.slotDesc() }.ifBlank { "无" }
+                out += CourseChange(
+                    type = ChangeType.CHANGED, course = name,
+                    detail = describe(remaining) + " → " + describe(added),
+                    detectedAt = now,
+                )
             }
         }
     }
+    for ((name, oldList) in oldByName) {
+        if (name !in newByName) {
+            out += CourseChange(
+                type = ChangeType.REMOVED, course = name,
+                detail = "取消 ${oldList.minByOrNull { it.startPeriod }!!.slotDesc()}",
+                detectedAt = now,
+            )
+        }
+    }
+    // 排序：调整 > 新增 > 取消，同类按课名
+    val order = mapOf(ChangeType.CHANGED to 0, ChangeType.ADDED to 1, ChangeType.REMOVED to 2)
+    return out.sortedWith(compareBy({ order[it.type] ?: 3 }, { it.course }))
 }
+

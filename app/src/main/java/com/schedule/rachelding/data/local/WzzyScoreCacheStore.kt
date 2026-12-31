@@ -49,23 +49,24 @@ class WzzyScoreCacheStore(context: Context) {
         }.getOrElse { WzzyScoreCacheConfig() }
     }
 
-    @Synchronized
+    private companion object { val lock = Any() }
     private fun write(config: WzzyScoreCacheConfig) {
-        runCatching {
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(config))
-            if (!tmp.renameTo(file)) {
-                file.writeText(json.encodeToString(config))
-                tmp.delete()
-            }
-        }
+        runCatching { file.replaceTextAtomically(json.encodeToString(config)) }
     }
 
-    /** 保留原始抓取时间。过期时先显示上次结果，同时由页面联网更新。 */
+    fun readOrMigrate(key: String, oldKey: String): WzzyScoreCacheConfig.Entry? = synchronized(lock) {
+        val cfg = load()
+        cfg.entries[key]?.let { return@synchronized it }
+        val old = cfg.entries[oldKey] ?: return@synchronized null
+        write(WzzyScoreCacheConfig(cfg.entries - oldKey + (key to old)))
+        old
+    }
+
     fun get(key: String): WzzyScoreCacheConfig.Entry? = load().entries[key]?.takeIf { it.at > 0L }
 
-    fun put(key: String, headers: List<String>, rows: List<List<String>>, now: Long) {
+    fun put(key: String, headers: List<String>, rows: List<List<String>>, now: Long) = synchronized(lock) {
         val cfg = load()
+        if ((cfg.entries[key]?.at ?: 0L) > now) return@synchronized
         // 保留同一账号的另一份报表，避免刷新成绩后丢失考试的上次成功时间。
         val accountPrefix = key.substringBeforeLast('|').substringBeforeLast('|') + "|"
         val kept = cfg.entries.filter { (k, v) -> k.startsWith(accountPrefix) || now - v.at <= WzzyScoreCacheConfig.TTL_MS }
@@ -76,9 +77,9 @@ class WzzyScoreCacheStore(context: Context) {
         )
     }
 
-    fun drop(key: String) {
+    fun drop(key: String) = synchronized(lock) {
         val cfg = load()
-        if (key !in cfg.entries) return
+        if (key !in cfg.entries) return@synchronized
         write(WzzyScoreCacheConfig(cfg.entries - key))
     }
 }

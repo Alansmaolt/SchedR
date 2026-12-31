@@ -50,9 +50,19 @@ class AlarmListStore(context: Context) {
         val skippedDows: Set<java.time.DayOfWeek> = emptySet(),
         /** 用户手动加的闹钟 */
         val manual: List<LocalDateTime> = emptyList(),
-    )
+        /** 列表展示用，登记状态不参与手动计划文件的修改。 */
+        val manualStatus: Map<LocalDateTime, String> = emptyMap(),
+    ) {
+        // 到点广播可能晚于冷启动重排。同日待送达项仍留在文件里，只排程和展示将来的项。
+        internal fun retained(today: LocalDate) = copy(
+            skipped = skipped.filterNot { it.isBefore(today) }.toSet(),
+            manual = manual.filterNot { it.toLocalDate().isBefore(today) },
+        )
 
-    fun load(): State = runCatching {
+        internal fun upcoming(now: LocalDateTime) = copy(manual = manual.filter { it.isAfter(now) })
+    }
+
+    fun load(): State {
         if (!file.exists()) return State()
         val skipped = mutableSetOf<LocalDate>()
         val skippedDows = mutableSetOf<java.time.DayOfWeek>()
@@ -71,22 +81,16 @@ class AlarmListStore(context: Context) {
                     .getOrNull()?.let { manual += it }
             }
         }
-        State(skipped, skippedDows, manual.distinct().sorted())
-    }.getOrDefault(State())
+        return State(skipped, skippedDows, manual.distinct().sorted())
+    }
 
     private fun save(s: State) {
-        runCatching {
-            if (s.skipped.isEmpty() && s.skippedDows.isEmpty() && s.manual.isEmpty()) {
-                file.delete()
-                return
-            }
-            val sb = StringBuilder()
-            s.skipped.sorted().forEach { sb.append("skip|").append(it).append('\n') }
+        file.replaceTextAtomically(buildString {
+            s.skipped.sorted().forEach { append("skip|").append(it).append('\n') }
             s.skippedDows.sortedBy { it.value }
-                .forEach { sb.append("skipdow|").append(it.name).append('\n') }
-            s.manual.sorted().forEach { sb.append("manual|").append(it).append('\n') }
-            file.writeText(sb.toString())
-        }
+                .forEach { append("skipdow|").append(it.name).append('\n') }
+            s.manual.sorted().forEach { append("manual|").append(it).append('\n') }
+        })
     }
 
     /** 用户删了某天的自动闹钟。 */
@@ -145,16 +149,11 @@ class AlarmListStore(context: Context) {
         return next
     }
 
-    /** 清掉过期的（昨天的 skip、已过去的手动）。 */
+    /** 清理以往日期。当天到点的手动项由广播消费，删除的项不会被重建。 */
     fun prune(now: LocalDateTime = LocalDateTime.now()): State {
         val cur = load()
-        val next = State(
-            skipped = cur.skipped.filter { !it.isBefore(now.toLocalDate()) }.toSet(),
-            // 星期几的关闭是「以后都不设」，不随时间过期
-            skippedDows = cur.skippedDows,
-            manual = cur.manual.filter { it.isAfter(now) },
-        )
-        if (next != cur) save(next)
-        return next
+        val kept = cur.retained(now.toLocalDate())
+        if (kept != cur) save(kept)
+        return kept.upcoming(now)
     }
 }

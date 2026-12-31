@@ -21,7 +21,7 @@ object ExpressSettings {
     fun setNotifyEnabled(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_NOTIFY, enabled).apply()
         if (enabled) {
-            com.aggapp.app.notify.ExpressNotifyWorker.schedule(ctx)
+            com.aggapp.app.notify.ExpressNotifyWorker.schedule(ctx, keepExisting = true)
         } else {
             runCatching {
                 androidx.work.WorkManager.getInstance(ctx.applicationContext)

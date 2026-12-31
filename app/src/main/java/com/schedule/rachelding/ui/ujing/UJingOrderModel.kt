@@ -76,10 +76,19 @@ object UJingTime {
      * 解析失败返回空串，绝不抛异常 —— 列表页不能因为一条脏数据整页崩。
      */
     fun format(raw: String?, withDate: Boolean = false): String {
-        if (raw.isNullOrBlank()) return ""
+        val instant = parseInstant(raw) ?: return ""
+        val fmt = if (withDate) dateOnly else full
+        return fmt.format(instant.atZone(zone))
+    }
+
+    /** 解析服务端时间串为毫秒时间戳；解析失败返回 0。 */
+    fun millis(raw: String?): Long = parseInstant(raw)?.toEpochMilli() ?: 0L
+
+    private fun parseInstant(raw: String?): java.time.Instant? {
+        if (raw.isNullOrBlank()) return null
         val text = raw.trim()
         return runCatching {
-            val instant = when {
+            when {
                 // 带 Z 或带偏移：按 ISO 解析
                 text.endsWith("Z") || text.contains('+') ||
                     Regex(""".T\d{2}:\d{2}:\d{2}[+-]\d{2}""").containsMatchIn(text) ->
@@ -94,9 +103,7 @@ object UJingTime {
                     local.atZone(zone).toInstant()
                 }
             }
-            val fmt = if (withDate) dateOnly else full
-            fmt.format(instant.atZone(zone))
-        }.getOrDefault("")
+        }.getOrNull()
     }
 
     /** 把秒数转成「6分2秒」，用于洗浴时长展示。 */

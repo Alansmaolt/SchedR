@@ -76,6 +76,7 @@ fun HomeworkImageViewer(
             controller.isAppearanceLightStatusBars = false
             controller.isAppearanceLightNavigationBars = false
         }
+        com.schedule.rachelding.ui.common.DialogWindowMotion()
 
         val pager = rememberPagerState(
             initialPage = startIndex.coerceIn(0, images.size - 1),

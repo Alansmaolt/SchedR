@@ -48,6 +48,19 @@ class BackupPolicyTest {
         assertEquals("2", files[1].readText())
     }
 
+    @Test fun onlyOfficialDataCanEnterEitherBackup() {
+        for (name in listOf("aggapp.log.1", "hb_cards_dump.json", "schedule_terms/2026_1.json.tmp",
+            "schedule_terms/unknown.json", "notes/stale.part", "study_notes/temp.dat", "unrelated.json")) {
+            assertFalse(name, BackupPolicy.include(name, true))
+            assertFalse(name, BackupPolicy.include(name, false))
+        }
+        for (name in listOf("power.json", "sp/settings.xml", "datastore/timetable_settings.preferences_pb", "icon_style.json")) {
+            assertTrue(name, BackupPolicy.include(name, true))
+            assertFalse(name, BackupPolicy.include(name, false))
+        }
+        assertTrue(BackupPolicy.include("schedule_terms/2026_1.json", false))
+    }
+
     @Test fun omitTemporaryDataButKeepCourseAndNoteFiles() {
         for (name in listOf("chaquopy/stdlib.zip", "free_classroom_cache_1.json", "seat_debug/rooms.json",
             "score_poll_log.txt", "work_diag.log", "urp/old.lwp", "wzzy/session1.json")) {

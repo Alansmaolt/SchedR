@@ -62,6 +62,10 @@ internal fun ServerInfoPage(
     probing: Boolean,
     probe: UrpRepository.ServerProbe?,
     config: UrpRepository.ServerConfig?,
+    /** 验证码服务探测结果（私有版有；公开版恒 null） */
+    captcha: com.schedule.rachelding.privonly.CaptchaProbe? = null,
+    /** 验证码服务配置：地址 / 打码 token / 超时（公开版恒 null） */
+    captchaEndpoint: com.schedule.rachelding.privonly.CaptchaEndpoint? = null,
     diag: String = "",
     /** 当前数据是否来自本地缓存（还没刷新完） */
     fromCache: Boolean = false,
@@ -181,11 +185,104 @@ internal fun ServerInfoPage(
 
         Spacer(Modifier.height(CdsSpace.lg))
 
-        ConfRow("登录方式", "手动输入验证码")
-        ConfRow("后台轮询", "会话过期后请打开教务页面重新登录")
-        config?.let { ConfRow("教务地址", it.urpBase) }
+        // ══ 2. 验证码服务 ══════════════════════════════════════
+        SectionHeader(
+            icon = CdsIcons.Dns,
+            title = "验证码服务",
+            subtitle = when {
+                captcha == null -> "未接入"
+                !captcha.reachable -> captcha.detail.ifBlank { "不可达" }
+                else -> "${captcha.base.removePrefix("https://").removePrefix("http://")} · ${captcha.ms}ms"
+            },
+            status = when {
+                captcha == null -> StatusDot.IDLE
+                captcha.reachable && captcha.ok -> StatusDot.GOOD
+                else -> StatusDot.BAD
+            },
+            onRefresh = onRefresh,
+        )
+        Spacer(Modifier.height(CdsSpace.sm))
+
+        if (captcha != null && captcha.reachable) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+            ) {
+                StatBox("状态", if (captcha.ok) "正常" else "异常", "health", Modifier.weight(1f))
+                StatBox("延迟", "${captcha.ms} ms", "往返", Modifier.weight(1f))
+            }
+            if (captcha.detail.isNotBlank()) {
+                Spacer(Modifier.height(CdsSpace.xs))
+                EmptyBox(captcha.detail)
+            }
+        } else if (captcha != null) {
+            EmptyBox(captcha.detail.ifBlank { "验证码服务不可达" })
+        } else {
+            EmptyBox("未接入验证码服务")
+        }
+
+        Spacer(Modifier.height(CdsSpace.lg))
+
+        // ══ 3. 服务端性能（服务端未提供时显示待接入）════════════
+        SectionHeader(
+            icon = CdsIcons.Memory,
+            title = "服务端性能",
+            subtitle = "待接入",
+            status = StatusDot.IDLE,
+        )
+        Spacer(Modifier.height(CdsSpace.sm))
+        EmptyBox("服务端未提供性能接口（需要 GET /metrics）")
+
+        Spacer(Modifier.height(CdsSpace.lg))
+
+        // ══ 4. 配置 ═════════════════════════════════════════════
+        SectionHeader(
+            icon = CdsIcons.Storage,
+            title = "配置",
+            subtitle = "",
+            status = StatusDot.IDLE,
+        )
+        Spacer(Modifier.height(CdsSpace.sm))
+
+        if (config != null && config.error.isBlank()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(CdsRadius.xl))
+                    .background(InkDark.copy(alpha = 0.035f))
+                    .padding(CdsSpace.md),
+            ) {
+                ConfRow("教务地址", config.urpBase)
+                ConfRow("验证码接口", stripBase(config.urpCaptcha, config.urpBase))
+                ConfRow("登录接口", stripBase(config.urpLogin, config.urpBase))
+                ConfRow("成绩接口", stripBase(config.urpScore, config.urpBase))
+                ConfRow("课表接口", stripBase(config.urpSchedule, config.urpBase))
+                ConfRow("登录方式", if (captchaEndpoint != null) "自动识别验证码，失败回落手动" else "手动输入验证码")
+                ConfRow("后台轮询", "会话过期时自动重新登录")
+                if (captchaEndpoint != null) {
+                    ConfRow("验证码服务", captchaEndpoint.base)
+                    ConfRow("服务 Token", captchaEndpoint.tokenMasked)
+                    ConfRow("超时", "${captchaEndpoint.timeoutSec} 秒")
+                }
+                ConfRow("Cookie", if (config.hasCookies) "已落盘" else "无")
+                ConfRow("会话 TTL", "${config.ttlMinutes} 分钟（固定超时）")
+                ConfRow("时区", "${config.timezone}（${config.utcOffset}）")
+            }
+        } else if (config != null) {
+            EmptyBox("读取配置失败：${config.error}")
+        } else {
+            EmptyBox("尚未读取配置")
+        }
 
     }
+}
+
+/** 把 URL 里的基址部分去掉，只留路径（配置清单更紧凑）。 */
+private fun stripBase(url: String, base: String): String {
+    if (base.isNotBlank() && url.startsWith(base)) return url.removePrefix(base)
+    val u = url.removePrefix("http://").removePrefix("https://")
+    val slash = u.indexOf('/')
+    return if (slash >= 0) u.substring(slash) else u
 }
 
 // ────────────────────────────────────────────────────────────────────────

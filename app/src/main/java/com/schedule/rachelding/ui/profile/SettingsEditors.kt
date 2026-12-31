@@ -39,33 +39,6 @@ private val TIME_REGEX = Regex("""^([01]?\d|2[0-3]):([0-5]\d)$""")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProfileEditors(editor: String?, settings: AppSettings, start: LocalDate, model: MainViewModel, dismiss: () -> Unit) {
-    // ── 底栏排序与显示：全屏式弹窗，拖动手感与真实底栏同源 ──
-    if (editor == "bottombar") {
-        val cfg by model.bottomBar.collectAsStateWithLifecycle()
-        AppAlertDialog(
-            onDismissRequest = dismiss,
-            title = { Text("底栏排序与显示", fontWeight = FontWeight.Bold) },
-            text = {
-                Column {
-                    Text(
-                        "长按拖动调整顺序，把入口拖出底栏即可隐藏",
-                        fontSize = CdsType.bodySm, color = InkGray,
-                    )
-                    Spacer(Modifier.height(CdsSpace.lg))
-                    BottomBarEditor(
-                        config = cfg,
-                        onChange = { model.updateBottomBar(it) },
-                    )
-                }
-            },
-            confirmButton = {
-                CdsDialogButton(text = "完成", variant = CdsButtonVariant.Primary, onClick = dismiss)
-            },
-        )
-        return
-    }
-
-
     // ── 自动闹钟：时间选择 ──
     if (editor == "alarmFirst" || editor == "alarmSecond") {
         val isFirst = editor == "alarmFirst"
@@ -253,7 +226,7 @@ internal fun ProfileEditors(editor: String?, settings: AppSettings, start: Local
                                 Text(mode.label, fontSize = CdsType.title, color = InkDark)
                                 when (mode) {
                                     com.schedule.rachelding.widget.WidgetDarkMode.System ->
-                                        Text("随系统夜间模式自动切换（默认）",
+                                        Text("跟随 App 外观自动切换（默认）",
                                             fontSize = CdsType.caption, color = InkGray)
                                     com.schedule.rachelding.widget.WidgetDarkMode.Light ->
                                         Text("无论系统如何，始终用浅色卡片",

@@ -120,12 +120,12 @@ class WzzyRepository(
      * 拉课表。week=0 表示全学期。
      * 返回原始 JSON（归一化格式：course/place/teacher/week_day/section/weeks_arr/weeks_text）
      */
-    suspend fun fetchSchedule(week: Int = 0, inputPassword: String? = null): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchSchedule(week: Int = 0, inputPassword: String? = null, target: TermSpec = TermCalculator.autoTerm()): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val s = settings.first()
             val password = inputPassword ?: Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-            client.schedule(s.account, password, week).toString()
+            client.schedule(s.account, password, week, target).toString()
         }
     }
 
@@ -135,14 +135,14 @@ class WzzyRepository(
      * 这就是「打开 App 就刷新，有调课就提醒」的入口。
      * oldJson 传上次缓存的原始 JSON；传空串则视为首次同步，不产生变化。
      */
-    suspend fun refreshAndDiff(oldJson: String): Result<RefreshResult> =
+    suspend fun refreshAndDiff(oldJson: String, target: TermSpec = TermCalculator.autoTerm()): Result<RefreshResult> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val s = settings.first()
                 val password = Crypto.decryptOrNull(s.passwordEnc)
                 ?: throw IllegalStateException("密码无法解密（备份来自其他设备），请到「我的 → 教务系统账户」重新输入密码")
-                val snapshot = client.schedule(s.account, password)
-                val sch = parseSchedule(snapshot, s.account)
+                val snapshot = client.schedule(s.account, password, target = target)
+                val sch = parseSchedule(snapshot, s.account, target).copy(baseUrl = s.baseUrl)
                 val changes = parseChanges(WzzyCourses.diff(oldJson, snapshot.toString()))
                 RefreshResult(
                     schedule = sch,
@@ -381,57 +381,11 @@ class WzzyRepository(
      *
      * @param account 学号（由调用方传入，避免在非 suspend 处调 settings.first()）
      */
-    private fun parseSchedule(root: JSONObject, account: String): CachedSchedule {
+    private fun parseSchedule(root: JSONObject, account: String, target: TermSpec): CachedSchedule {
         val items = root.optJSONArray("courses") ?: JSONArray()
-        val blocks = buildList {
-            for (i in 0 until items.length()) {
-                val item = items.optJSONObject(i) ?: continue
-                val course = item.optString("course")
-                if (course.isBlank()) continue
-                val day = item.optInt("week_day", -1)
-                if (day !in 1..7) continue
-                val weeksArr = item.optJSONArray("weeks_arr") ?: JSONArray()
-                val weeks = buildList {
-                    for (w in 0 until weeksArr.length()) add(weeksArr.optInt(w))
-                }.filter { it > 0 }
-                if (weeks.isEmpty()) continue
-                val secText = item.optString("section").ifBlank { "1" }
-                val start = secText.substringBefore("-").toIntOrNull() ?: 1
-                val end = secText.substringAfter("-", secText).toIntOrNull() ?: start
-                add(
-                    CourseBlock(
-                        name = course,
-                        place = item.optString("place"),
-                        teacher = item.optString("teacher"),
-                        campus = item.optString("campus"),
-                        dayOfWeek = day,
-                        startPeriod = start,
-                        endPeriod = end,
-                        weeks = weeks,
-                        weeksText = item.optString("weeks_text"),
-                        isOneOff = item.optBoolean("is_one_off", false),
-                    )
-                )
-            }
-        }
-        // 同课程同时段合并周次
-        val merged = LinkedHashMap<String, CourseBlock>()
-        for (b in blocks) {
-            val key = "${b.name}|${b.dayOfWeek}|${b.startPeriod}|${b.endPeriod}|${b.place}|${b.teacher}"
-            val prev = merged[key]
-            merged[key] = if (prev == null) b else prev.copy(
-                weeks = (prev.weeks + b.weeks).distinct().sorted(),
-            )
-        }
-        val courses = merged.values.sortedWith(
-            compareBy({ it.dayOfWeek }, { it.startPeriod })
-        )
-
-        // 梧州学期固定为 2026-2027 学年第一学期（xnxq=2026,0）
-        // 开学日期由调用方（ScheduleRepository.syncWzzy）写入 SettingsStore，
-        // 因为 setTermStartEpochDay 是 suspend 函数，这里不能直接调。
-        val xnm = 2026
-        val termNo = 1
+        val courses = com.schedule.rachelding.data.ScheduleBlocks.parse(items)
+        val xnm = target.xnm
+        val termNo = target.term
         return CachedSchedule(
             xnm = xnm,
             term = termNo,

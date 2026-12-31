@@ -20,7 +20,6 @@ import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.common.rememberEmilEnter
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -131,14 +130,19 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                     }
                 } else {
                     val selected = slot.cd == s.waterSelectedCd
+                    val shape = RoundedCornerShape(CdsRadius.xl)
                     Column(
                         Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(CdsRadius.xl))
+                            .clip(shape)
                             .background(
-                                if (selected) UJingSoft
+                                if (selected) UJingInk.copy(alpha = 0.20f)
                                 else if (IsDark) Color.White.copy(alpha = 0.05f)
                                 else com.schedule.rachelding.ui.theme.FillSubtle
+                            )
+                            .then(
+                                if (selected) Modifier.border(1.5.dp, UJingInk, shape)
+                                else Modifier
                             )
                             .pointerInput(slot.cd) {
                                 detectTapGestures(
@@ -154,7 +158,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWaterSection(
                             color = if (selected) UJingInk else InkDark,
                         )
                         Spacer(Modifier.height(CdsSpace.hairline))
-                        Text(slot.cd.takeLast(4), fontSize = CdsType.caption, color = InkGray)
+                        Text(
+                            slot.cd.takeLast(4),
+                            fontSize = CdsType.caption,
+                            color = if (selected) UJingInk.copy(alpha = 0.9f) else InkGray,
+                        )
                     }
                 }
             }
@@ -384,6 +392,31 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
         UJingSecondaryButton("刷新状态") { model.loadShower() }
     }
 
+    // 激活控制（放在「用水码」之前：先激活、再看/改码）
+    Spacer(Modifier.height(CdsSpace.md))
+    UJingCard {
+        UJingSectionTitle(if (sh.active) "已激活" else "激活洗浴")
+        if (sh.active) {
+            Text(
+                "当前用水码已激活，剩余 %d 分钟".format(sh.ttlSeconds / 60),
+                fontSize = CdsType.bodySm, color = InkMid,
+            )
+            Spacer(Modifier.height(CdsSpace.md))
+            UJingPrimaryButton("取消激活", busy = s.showerBusy, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
+                model.cancelShower()
+            }
+        } else {
+            UJingPrimaryButton("激活 2 小时", busy = s.showerBusy) {
+                model.activateShower(2)
+            }
+            Spacer(Modifier.height(CdsSpace.sm))
+            Text(
+                "激活后到浴室输入用水码即可出水；这个学校的机器只认 2 小时一档",
+                fontSize = CdsType.caption, color = InkGray,
+            )
+        }
+    }
+
     // 用水码
     Spacer(Modifier.height(CdsSpace.md))
     UJingCard {
@@ -424,31 +457,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingShowerSection(
                     input = ""
                 }
             }
-        }
-    }
-
-    // 激活控制
-    Spacer(Modifier.height(CdsSpace.md))
-    UJingCard {
-        UJingSectionTitle(if (sh.active) "已激活" else "激活洗浴")
-        if (sh.active) {
-            Text(
-                "当前用水码已激活，剩余 %d 分钟".format(sh.ttlSeconds / 60),
-                fontSize = CdsType.bodySm, color = InkMid,
-            )
-            Spacer(Modifier.height(CdsSpace.md))
-            UJingPrimaryButton("取消激活", busy = s.showerBusy, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger) {
-                model.cancelShower()
-            }
-        } else {
-            UJingPrimaryButton("激活 2 小时", busy = s.showerBusy) {
-                model.activateShower(2)
-            }
-            Spacer(Modifier.height(CdsSpace.sm))
-            Text(
-                "激活后到浴室输入用水码即可出水；这个学校的机器只认 2 小时一档",
-                fontSize = CdsType.caption, color = InkGray,
-            )
         }
     }
 
@@ -537,26 +545,24 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     // 探测要先记住「探哪一侧」：授权弹窗回来时列表可能已经变了，
     // 不能再靠 firstOrNull 去猜（猜错就一直探另一台）。
     var pendingProbeId by remember(s.dryerHubId) { mutableStateOf("") }
-    var pickAfterGrant by remember(s.dryerHubId) { mutableStateOf(false) }
     val blePermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
         val id = pendingProbeId
         pendingProbeId = ""
         if (id.isNotBlank() && grants.isNotEmpty() && grants.values.all { it }) {
-            if (pickAfterGrant) s.dryers.singleOrNull { it.subDeviceId == id && it.canStart }?.let { model.loadDryerModels(it) }
-            else model.probeDryerLocal(ctx, id)
+            model.probeDryerLocal(ctx, id)
         } else {
             android.widget.Toast.makeText(ctx, "请允许蓝牙权限后再试", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    fun probeUnit(unit: DryerUnit, pick: Boolean = false) {
+    /** 点左机 / 右机：一律先做现场蓝牙探测（服务端状态不可信），空闲时探测流程会直接弹出选档位 */
+    fun probeUnit(unit: DryerUnit) {
         if (s.dryerBusy) return
         if (hasBlePerm()) {
-            if (pick) model.loadDryerModels(unit) else model.probeDryerLocal(ctx, unit.subDeviceId)
+            model.probeDryerLocal(ctx, unit.subDeviceId)
         } else {
             pendingProbeId = unit.subDeviceId
-            pickAfterGrant = pick
             blePermLauncher.launch(blePerms)
         }
     }
@@ -565,40 +571,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
         return
     }
 
-    // ★ 吹风设备状态只靠 5 个瞬时点刷新（切 tab / 扫码 / 建单失败 / 启动结束 / 手动按钮），
-    //   没有任何轮询 → 人站在机器旁，别人用完走了，界面上那台还是「使用中」。
-    //   这里做前台轮询：可见时每 15 秒拉一次，离开页面立即取消（DisposableEffect）。
-    //   15 秒的依据：设备状态变化以分钟计，15 秒足够及时又不至于给服务端添压力。
-    val scope = rememberCoroutineScope()
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    // ★ 只在 App 处于前台（RESUMED）时轮询：退到后台还每 15 秒发一个请求纯属浪费电和流量。
-    var foreground by remember { mutableStateOf(false) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            when (event) {
-                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> foreground = true
-                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> foreground = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        foreground = lifecycleOwner.lifecycle.currentState
-            .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    DisposableEffect(foreground) {
-        val job = if (foreground) {
-            scope.launch {
-                while (true) {
-                    delay(15_000)
-                    model.refreshDryerStatuses()
-                }
-            }
-        } else null
-        onDispose { job?.cancel() }
-    }
-
-    // ── 残留订单提示：服务端记着未完成订单时，顶部先给一条能点的提示 ──
+    // ── 残留订单提示：服务端记着未启动的吹风订单时，顶部先给一条能点的提示 ──
     var showLeftover by remember { mutableStateOf(false) }
     var cancelTarget by remember { mutableStateOf<DryerRunningOrder?>(null) }
 
@@ -613,7 +586,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "你有 ${s.dryerLeftover} 个未完成的吹风订单，可能占着设备",
+                "你有 ${s.dryerLeftover} 笔已付款但未启动的吹风订单，占着机位",
                 fontSize = CdsType.caption,
                 lineHeight = 16.sp,
                 color = InkMid,
@@ -621,31 +594,34 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
             )
             Spacer(Modifier.width(CdsSpace.xs))
             Text(
-                "查看并取消",
+                "查看",
                 fontSize = CdsType.caption,
                 fontWeight = FontWeight.Medium,
                 color = UJingInk,
                 modifier = Modifier
                     .clip(RoundedCornerShape(CdsRadius.panel))
                     .clickable { showLeftover = true }
-                    .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
+                    .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
             )
         }
+        // ★ 提示条和下面「吹风机」卡片之间必须有留白：
+        //   少这一行时两块圆角贴在一起，看起来像连体。
+        Spacer(Modifier.height(CdsSpace.sm))
     }
 
     if (showLeftover) {
         com.schedule.rachelding.ui.common.AppAlertDialog(
             onDismissRequest = { showLeftover = false },
-            title = { Text("未完成的吹风订单", fontWeight = FontWeight.SemiBold) },
+            title = { Text("未启动的吹风订单", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(
                     Modifier
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 460.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
                     if (s.dryerRunning.isEmpty()) {
                         Text(
-                            "服务端记着 ${s.dryerLeftover} 笔未完成订单，但没有返回明细",
+                            "服务端记着 ${s.dryerLeftover} 笔未启动的吹风订单，但没有返回明细",
                             fontSize = CdsType.caption,
                         )
                     } else {
@@ -654,10 +630,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(CdsRadius.panel))
-                                    .clickable {
-                                        showLeftover = false
-                                        cancelTarget = o
-                                    }
                                     .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                             ) {
                                 Text("订单 ${o.orderId}", fontSize = CdsType.body, color = InkDark)
@@ -669,11 +641,40 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                                     fontSize = CdsType.caption,
                                     color = InkGray,
                                 )
+                                Spacer(Modifier.height(CdsSpace.xs))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        if (s.dryerBusy) "启动中…" else "继续启动",
+                                        fontSize = CdsType.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = UJingInk,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(CdsRadius.panel))
+                                            .clickable(enabled = !s.dryerBusy) {
+                                                showLeftover = false
+                                                model.resumeDryerOrder(o.orderId, ctx)
+                                            }
+                                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+                                    )
+                                    Spacer(Modifier.width(CdsSpace.xs))
+                                    Text(
+                                        "释放机位",
+                                        fontSize = CdsType.caption,
+                                        color = InkGray,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(CdsRadius.panel))
+                                            .clickable(enabled = !s.dryerBusy) {
+                                                showLeftover = false
+                                                cancelTarget = o
+                                            }
+                                            .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(CdsSpace.xs))
                         Text(
-                            "点其中一笔可以取消它。取消立即生效，机器若正在用会马上停。",
+                            "这些订单已经付过款，只是启动指令没送到机位。优先点「继续启动」用同一笔订单重新连机柜把机器开起来；只有确实不想用了再点「释放机位」，释放只终止这笔未启动的订单。",
                             fontSize = CdsType.caption,
                             color = InkGray,
                         )
@@ -689,7 +690,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
     cancelTarget?.let { target ->
         com.schedule.rachelding.ui.common.AppAlertDialog(
             onDismissRequest = { cancelTarget = null },
-            title = { Text("确认取消这笔订单？", fontWeight = FontWeight.SemiBold) },
+            title = { Text("释放机位？", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
                     Text("订单号 ${target.orderId}", fontSize = CdsType.body, color = InkDark)
@@ -698,8 +699,8 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                     }
                     Spacer(Modifier.height(CdsSpace.xs))
                     Text(
-                        "取消后这笔订单立即终止：如果它正占着某台吹风机，那台会马上停下。" +
-                            "确认无误再点「确认取消」。",
+                        "只会终止这笔没启动成功的订单、释放它占用的机位，不会影响正在使用的吹风机。" +
+                            "如果还想吹，建议先返回点「继续启动」。确认释放再点「释放机位」。",
                         fontSize = CdsType.caption,
                         color = InkGray,
                     )
@@ -707,7 +708,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
             },
             confirmButton = {
                 CdsDialogButton(
-                    text = "确认取消",
+                    text = "释放机位",
                     variant = CdsButtonVariant.Danger,
                     onClick = {
                         // ★ 取消请求只从这里发出：必须先在列表里选中订单、再经过这层确认。
@@ -762,15 +763,14 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                         .weight(1f)
                         .clip(RoundedCornerShape(CdsRadius.xl))
                         .background(
-                            when {
-                                unit.busy -> com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft
-                                else -> if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle
-                            }
+                            // 未点过探测：一律中性；只有现场探测确认占用才标警示色
+                            if (unit.probed && unit.busy) com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft
+                            else if (IsDark) Color.White.copy(alpha = 0.05f) else com.schedule.rachelding.ui.theme.FillSubtle
                         )
                         .clickable(enabled = !s.dryerBusy) {
-                            // 没绑机柜时，这块就是绑定入口；绑好之后才是「选设备启动」
+                            // 没绑机柜时，这块就是绑定入口；绑好之后点哪台就现场探测哪台
                             if (placeholder) model.requestScan(UJingTab.Dryer)
-                            else probeUnit(unit, pick = unit.canStart)
+                            else probeUnit(unit)
                         }
                         .padding(vertical = CdsSpace.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -779,7 +779,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                         unit.name, fontSize = CdsType.title, fontWeight = FontWeight.Bold,
                         color = when {
                             placeholder -> InkGray
-                            unit.idle -> UJingInk
+                            unit.probed && unit.idle -> UJingInk
                             else -> InkMid
                         },
                     )
@@ -787,18 +787,17 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                     Text(
                         when {
                             placeholder -> if (s.dryerBusy) "获取中…" else "左右机同一个码，扫一次即可"
-                            // status==-1：这次没查到状态。最常见的原因是
-                            // 不在设备附近（BLE 状态由设备上报）或网络抖动。
-                            unit.status == -1 -> "状态未知"
+                            // 没点过：不显示服务端状态（MQTT 在线标记经常和实际占用对不上）
+                            !unit.probed -> "点击现场检测"
                             unit.orderRejected -> "建单报占用 · 点击复查"
-                            unit.busy -> "服务端报占用"
-                            unit.idle -> "空闲 · 点击启动"
-                            else -> "不可用"
+                            unit.busy -> "使用中"
+                            unit.idle -> "空闲 · 选择档位"
+                            else -> "暂不可用"
                         },
                         fontSize = CdsType.caption,
                         color = when {
                             placeholder -> InkGray
-                            unit.idle -> UJingInk
+                            unit.probed && unit.idle -> UJingInk
                             else -> InkGray
                         },
                         maxLines = 1,
@@ -806,8 +805,11 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
                 }
             }
         }
-        Spacer(Modifier.height(CdsSpace.md))
-        UJingSecondaryButton("刷新设备状态") { model.loadDryers() }
+        Spacer(Modifier.height(CdsSpace.xs))
+        Text(
+            "点左机或右机：先现场蓝牙探测，空闲会直接弹出档位",
+            fontSize = CdsType.caption, color = InkGray,
+        )
 
         // BLE 现场测试：默认折叠。
         //
@@ -880,28 +882,6 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
 
         }   // end showDiag
 
-        // 左右机各自一个探测入口。原来只有一个「探测机柜」按钮，
-        // 内部靠 firstOrNull 选机 —— 想查右机却总在问左机，等于白探。
-        val probeTargets = s.dryers.filter { it.subDeviceId.isNotBlank() }
-        if (probeTargets.isNotEmpty()) {
-            Spacer(Modifier.height(CdsSpace.sm))
-            UJingHint("在机柜旁探测可同步对应机位。探测不会下单或付款。")
-            probeTargets.forEach { unit ->
-                Spacer(Modifier.height(CdsSpace.xs))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .clickable(enabled = !s.dryerBusy) { probeUnit(unit) }
-                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
-                ) {
-                    Text(
-                        "蓝牙探测${unit.name}",
-                        fontSize = CdsType.caption,
-                        color = UJingInk,
-                    )
-                }
-            }
-        }
     }
 
     if (s.dryerOrderId.isNotBlank()) {
@@ -929,7 +909,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingDryerSection(
         if (s.dryerPayOrderInfo.isBlank() || !model.beginDryerPayment(oid)) return@LaunchedEffect
         val act = dryCtx as? android.app.Activity
         if (act == null) {
-            model.onDryerPaid(oid, false, "无法打开支付宝，请查看未完成订单", dryCtx)
+            model.onDryerPaid(oid, false, "无法打开支付宝，请查看未启动的吹风订单", dryCtx)
             return@LaunchedEffect
         }
         UJingPay.payAlipay(act, s.dryerPayOrderInfo) { ok, msg ->
@@ -1022,7 +1002,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
     val refreshNearby: () -> Unit = { model.loadCampusStores(force = true) }
     LaunchedEffect(Unit) {
         // 进页面不强制刷新：有缓存就直接铺，30 分钟内不发请求
-        if (!s.washerStoresLoaded && !s.washerStoresBusy) model.loadCampusStores()
+        if (!s.washerStoresBusy) model.loadCampusStores()
     }
 
     UJingCard {
@@ -1094,7 +1074,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
                         Text(
                             label,
                             fontSize = CdsType.caption,
-                            color = if (on) Color.White else InkMid,
+                            color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(if (on) UJingFill else Color.Transparent)
@@ -1125,14 +1105,9 @@ internal fun androidx.compose.foundation.layout.ColumnScope.UJingWasherSection(
             val watchingStoreId = remember(watchTick) {
                 com.schedule.rachelding.notify.WasherWatch.idleStoreId(ctx)
             }
-            val haptic = LocalView.current
+            val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
             val onLong: (String) -> Unit = { id ->
-                runCatching {
-                    haptic.performHapticFeedback(
-                        android.view.HapticFeedbackConstants.LONG_PRESS,
-                        android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-                    )
-                }
+                haptics.longPress()
                 model.toggleWasherFav(id)
             }
 

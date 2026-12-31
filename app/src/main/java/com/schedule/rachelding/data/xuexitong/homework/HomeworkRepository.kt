@@ -2,6 +2,7 @@ package com.schedule.rachelding.data.xuexitong.homework
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -31,10 +32,16 @@ class HomeworkRepository(
     private var courseCache: List<HomeworkCourse> = emptyList()
     private var courseCacheAt = 0L
 
+    private data class CourseList(val rows: List<HomeworkCourse>, val complete: Boolean)
+
     /** 拉学习通课程列表。课程自带 cpi，省掉一次 interaction 请求。 */
-    fun courses(): List<HomeworkCourse> {
+    fun courses(): List<HomeworkCourse> = readCourses().rows
+
+    private fun readCourses(): CourseList {
         val now = System.currentTimeMillis()
-        if (courseCache.isNotEmpty() && now - courseCacheAt < COURSE_TTL_MS) return courseCache
+        if (courseCache.isNotEmpty() && now - courseCacheAt in 0L until COURSE_TTL_MS) {
+            return CourseList(courseCache, complete = true)
+        }
         HomeworkGuard.ensure()
         val raw = session().get(COURSE_URL, referer = "$BASE/")
         val err = HomeworkGuard.classify(raw.code, raw.body)
@@ -68,17 +75,23 @@ class HomeworkRepository(
         }
 
         val out = ArrayList<HomeworkCourse>()
-        val channels = root.optJSONArray("channelList") ?: return emptyList()
+        var malformed = false
+        val channels = root.optJSONArray("channelList")
+            ?: throw HomeworkException("课程列表结构不完整", HomeworkError.STRUCTURE)
         for (i in 0 until channels.length()) {
-            val ch = channels.optJSONObject(i) ?: continue
-            val content = ch.optJSONObject("content") ?: continue
-            if (content.optInt("state", 1) != 0) continue
-            val courseArr = content.optJSONObject("course")?.optJSONArray("data")
-                ?: continue
-            val course = courseArr.optJSONObject(0) ?: continue
-            val courseId = course.optString("id")
+            val content = channels.optJSONObject(i)?.optJSONObject("content")
+            if (content == null || content.optInt("state", -1) < 0) {
+                malformed = true
+                continue
+            }
+            if (content.optInt("state") != 0) continue
+            val course = content.optJSONObject("course")?.optJSONArray("data")?.optJSONObject(0)
+            val courseId = course?.optString("id").orEmpty()
             val classId = content.optString("id")
-            if (courseId.isBlank() || classId.isBlank()) continue
+            if (course == null || courseId.isBlank() || courseId == "null" || classId.isBlank() || classId == "null") {
+                malformed = true
+                continue
+            }
             out += HomeworkCourse(
                 courseId = courseId,
                 classId = classId,
@@ -87,20 +100,32 @@ class HomeworkRepository(
                 teacher = course.optString("teacherfactor"),
             )
         }
+        if (out.isEmpty() && malformed) {
+            throw HomeworkException("无法确认课程列表，已保留上次快照", HomeworkError.STRUCTURE)
+        }
         HomeworkGuard.onSuccess()
-        courseCache = out
-        courseCacheAt = System.currentTimeMillis()
-        return out
+        val rows = out.distinctBy { it.courseId to it.classId }
+        if (!malformed) {
+            courseCache = rows
+            courseCacheAt = System.currentTimeMillis()
+        }
+        return CourseList(rows, complete = !malformed)
     }
 
-    /**
-     * 全量刷新。
-     *
-     * @param force 忽略缓存直接拉
-     */
-    suspend fun refresh(force: Boolean = false): HomeworkSnapshot = withContext(Dispatchers.IO) {
-        if (!force) {
-            store.loadSnapshot()?.let { if (it.hasItems) return@withContext it }
+    private data class Partial(
+        val courses: List<HomeworkCourse>, val items: List<HomeworkItem>, val total: Int,
+        val at: Long, val completeList: Boolean,
+    )
+    private var partial: Partial? = null
+
+    /** 全量刷新，或只重试上一次尚未查完的课程。 */
+    suspend fun refresh(
+        force: Boolean = false, retryMissing: Boolean = false,
+        onProgress: suspend (HomeworkSnapshot) -> Unit = {},
+    ): HomeworkSnapshot = withContext(Dispatchers.IO) {
+        val resume = partial?.takeIf { retryMissing && System.currentTimeMillis() - it.at in 0L..300_000L }
+        if (!force && resume == null) {
+            store.loadSnapshot()?.let { return@withContext it }
         }
 
         val started = System.currentTimeMillis()
@@ -108,26 +133,30 @@ class HomeworkRepository(
         var firstMessage = ""
         var firstDetail = ""
         var firstCaptcha: CaptchaChallenge? = null
-        val collected = ArrayList<HomeworkItem>()
+        val collected = ArrayList<HomeworkItem>(resume?.items.orEmpty())
+        val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
 
         // ① 先走「全部作业」聚合页：和小程序同一个数据源，只含**进行中课程**的作业，
         //    已结课课程（高数这种）不会混进来。
         var aggregateOk = false
-        try {
-            val items = api.listAll()
-            aggregateOk = true
-            if (items.isNotEmpty()) collected += items
-        } catch (e: HomeworkException) {
-            if (firstError == HomeworkError.NONE) {
-                firstError = e.kind
-                firstMessage = e.message.orEmpty()
-                firstDetail = e.detail
-                firstCaptcha = e.captcha
-            }
-        } catch (e: Exception) {
-            if (firstError == HomeworkError.NONE) {
-                firstError = HomeworkError.OFFLINE
-                firstMessage = e.message.orEmpty()
+        if (resume == null) {
+            try {
+                val items = api.listAll()
+                coroutineContext.ensureActive()
+                aggregateOk = true
+                if (items.isNotEmpty()) collected += items
+            } catch (e: HomeworkException) {
+                if (firstError == HomeworkError.NONE) {
+                    firstError = e.kind
+                    firstMessage = e.message.orEmpty()
+                    firstDetail = e.detail
+                    firstCaptcha = e.captcha
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                if (firstError == HomeworkError.NONE) {
+                    firstError = HomeworkError.OFFLINE
+                    firstMessage = e.message.orEmpty()
+                }
             }
         }
 
@@ -136,19 +165,31 @@ class HomeworkRepository(
             val snapshot = HomeworkSnapshot(
                 // 保持接口原始顺序（小程序也是这样）；分组内的排序交给界面
                 items = collected,
-                summary = summarize(collected),
+                summary = summarizeHomework(collected),
                 error = firstError,
                 message = firstMessage,
                 detail = firstDetail,
                 captcha = firstCaptcha,
                 fetchedAt = System.currentTimeMillis(),
             )
-            if (collected.isNotEmpty()) store.saveSnapshot(snapshot)
+            if (aggregateOk) {
+                partial = null
+                if (!store.saveSnapshot(snapshot)) {
+                    store.clearSnapshot()
+                    return@withContext snapshot.copy(message = "已刷新，未能保存离线快照")
+                }
+            }
             return@withContext snapshot
         }
 
-        val courseList = try {
-            courses()
+        coroutineContext.ensureActive()
+        if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+            return@withContext (store.loadSnapshot(HomeworkStore.TTL_MS * 4) ?: HomeworkSnapshot()).copy(
+                error = HomeworkError.OFFLINE, message = "作业查询超时，请稍后重试",
+            )
+        }
+        val courseList = resume?.let { CourseList(it.courses, it.completeList) } ?: try {
+            readCourses()
         } catch (e: HomeworkException) {
             // 课程都拉不到：有缓存就给缓存，没有就把错误抛上去
             val cached = store.loadSnapshot(HomeworkStore.TTL_MS * 4)
@@ -168,13 +209,37 @@ class HomeworkRepository(
             )
         }
 
-        for (course in courseList) {
-            // 串行 + 间隔：并发是风控的头号触发器
-            delay(400)
+        firstError = HomeworkError.NONE
+        firstMessage = ""
+        firstDetail = ""
+        firstCaptcha = null
+        val remaining = courseList.rows.toMutableSet()
+        var completeList = courseList.complete
+        val total = resume?.total ?: remaining.size
+        for ((index, course) in courseList.rows.withIndex()) {
+            coroutineContext.ensureActive()
+            if (index > 0) {
+                val budget = (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                delay(minOf(COURSE_INTERVAL_MS, budget))
+            }
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                firstError = HomeworkError.OFFLINE
+                firstMessage = "查询超时，当前只显示部分课程，请稍后重试"
+                break
+            }
             try {
                 val cred = api.credential(course.courseId, course.classId, course.cpi)
-                val items = listAllPages(cred)
-                collected += items.map { it.copy(courseName = it.courseName.ifBlank { course.name }) }
+                coroutineContext.ensureActive()
+                val page = listAllPages(cred, deadline)
+                coroutineContext.ensureActive()
+                if (!page.complete) completeList = false
+                collected += page.rows.map { it.copy(courseName = it.courseName.ifBlank { course.name }) }
+                remaining.remove(course)
+                if (remaining.isNotEmpty()) {
+                    val batch = collected.toList()
+                    onProgress(HomeworkSnapshot(items = batch, summary = summarizeHomework(batch),
+                        message = "已查询 ${total - remaining.size}/$total 门课程", fetchedAt = started))
+                }
             } catch (e: HomeworkException) {
                 if (firstError == HomeworkError.NONE) {
                     firstError = e.kind
@@ -184,7 +249,7 @@ class HomeworkRepository(
                 }
                 // 验证码/登录失效属于全局问题，继续打其他课没意义，直接停
                 if (e.kind == HomeworkError.CAPTCHA || e.kind == HomeworkError.NEED_LOGIN) break
-            } catch (e: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 if (firstError == HomeworkError.NONE) {
                     firstError = HomeworkError.OFFLINE
                     firstMessage = e.message.orEmpty()
@@ -195,7 +260,7 @@ class HomeworkRepository(
 
         val snapshot = HomeworkSnapshot(
             items = collected,
-            summary = summarize(collected),
+            summary = summarizeHomework(collected),
             error = firstError,
             message = firstMessage,
             detail = firstDetail,
@@ -203,9 +268,22 @@ class HomeworkRepository(
             fetchedAt = System.currentTimeMillis(),
         )
 
-        // 只有拿到东西才覆盖缓存，避免一次失败的刷新把可用数据冲掉
-        if (collected.isNotEmpty()) store.saveSnapshot(snapshot)
-        snapshot
+        coroutineContext.ensureActive()
+        if (remaining.isNotEmpty()) {
+            partial = Partial(remaining.toList(), collected.toList(), total, resume?.at ?: started, completeList)
+            snapshot.copy(message = "已查询 ${total - remaining.size}/$total 门，${remaining.size} 门未完成。$firstMessage",
+                remainingCourses = remaining.size)
+        } else if (!completeList) {
+            partial = null
+            snapshot.copy(error = HomeworkError.STRUCTURE,
+                message = "课程列表或作业分页不完整，仅显示已查到的内容，已保留上次完整快照")
+        } else {
+            partial = null
+            if (store.saveSnapshot(snapshot)) snapshot else {
+                store.clearSnapshot()
+                snapshot.copy(message = "已刷新，未能保存离线快照")
+            }
+        }
     }
 
     /**
@@ -237,15 +315,17 @@ class HomeworkRepository(
                 val hit = runCatching {
                     val list = api.list(cred)
                     // 聚合页给的 workId 有时是空的或和课程列表对不上：
-                    // 先按 workId 精确找，找不到再按同课同名找，别直接放弃。
+                    // 已有 workId 必须精确匹配，只有缺少编号时才尝试同课唯一同名项。
                     list.firstOrNull {
                         it.workId.isNotBlank() && it.workId == item.workId && it.encTask.isNotBlank()
-                    } ?: list.firstOrNull {
-                        it.encTask.isNotBlank() && it.name.trim() == item.name.trim()
+                    } ?: list.singleOrNull {
+                        item.workId.isBlank() && item.name.isNotBlank() && it.workId.isNotBlank() &&
+                            it.encTask.isNotBlank() && it.name.trim() == item.name.trim()
                     }
                 }.getOrNull() ?: throw first
                 api.detail(
                     item.copy(
+                        workId = item.workId.ifBlank { hit.workId },
                         cpi = cpi.ifBlank { hit.cpi },
                         encTask = hit.encTask,
                         answerId = item.answerId.ifBlank { hit.answerId },
@@ -270,6 +350,10 @@ class HomeworkRepository(
         } else {
             result
         }
+    }
+
+    suspend fun checkAnswers(detail: HomeworkDetail, answers: Map<String, String>) = withContext(Dispatchers.IO) {
+        api.readback(detail, answers)
     }
 
     /** 上传图片，返回可直接嵌进答案的 URL。 */
@@ -317,24 +401,27 @@ class HomeworkRepository(
 
     // ── 内部 ──────────────────────────────────────────────────────
 
-    /**
-     * 把一门课的作业翻页拉完。
-     *
-     * 一页通常 15 条左右；少于这个数说明到底了。最多翻 5 页 ——
-     * 再多属于异常情况，继续翻只会加重风控。
-     */
-    private suspend fun listAllPages(cred: HomeworkCredential): List<HomeworkItem> {
-        val first = api.list(cred, page = 1)
-        if (first.size < PAGE_FULL) return first
-        val all = ArrayList<HomeworkItem>(first)
-        for (page in 2..MAX_PAGES) {
-            delay(300)
+    private data class CourseItems(val rows: List<HomeworkItem>, val complete: Boolean)
+
+    /** 重复页和满五页仍未见末页时，显示可用条目，但不把它们存成完整快照。 */
+    private suspend fun listAllPages(cred: HomeworkCredential, deadline: Long): CourseItems {
+        val all = linkedMapOf<String, HomeworkItem>()
+        for (page in 1..MAX_PAGES) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (page > 1) {
+                val budget = (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                delay(minOf(PAGE_INTERVAL_MS, budget))
+            }
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) {
+                throw java.io.IOException("作业列表查询超时")
+            }
             val next = api.list(cred, page = page)
-            if (next.isEmpty()) break
-            all += next
-            if (next.size < PAGE_FULL) break
+            val before = all.size
+            for (item in next) all[item.key] = item
+            if (next.isNotEmpty() && before == all.size) break
+            if (next.size < PAGE_FULL) return CourseItems(all.values.toList(), complete = true)
         }
-        return all
+        return CourseItems(all.values.toList(), complete = false)
     }
 
     private lateinit var sessionRef: () -> HomeworkSession
@@ -353,27 +440,11 @@ class HomeworkRepository(
      *   done    = 已交
      *   expired = 未交但已截止
      */
-    private fun summarize(items: List<HomeworkItem>): HomeworkSummary {
-        val expired = items.filter { !it.isDone && (it.isClosed || it.leftMinutes == 0) }
-        val todo = items.filter {
-            !it.isDone && !it.isClosed && it.leftMinutes > 0
-        }
-        val today = todo.filter { it.leftMinutes in 1..(24 * 60) }
-        val nearest = todo.minOfOrNull { it.leftMinutes } ?: Int.MAX_VALUE
-        return HomeworkSummary(
-            courseCount = items.map { it.courseName }.filter { it.isNotBlank() }.distinct().size,
-            todoCount = todo.size,
-            todayCount = today.size,
-            doneCount = items.count { it.isDone },
-            expiredCount = expired.size,
-            nearestMinutes = nearest,
-        )
-    }
-
     companion object {
-        /** 一页满这么多条就认为可能还有下一页 */
         /** 课程列表 10 分钟内复用：它变化极慢，重复拉只会白送风控计数 */
         private const val COURSE_TTL_MS = 10L * 60 * 1000
+        private const val COURSE_INTERVAL_MS = 400L
+        private const val PAGE_INTERVAL_MS = 300L
         private const val PAGE_FULL = 15
         private const val MAX_PAGES = 5
 
@@ -382,3 +453,21 @@ class HomeworkRepository(
             "https://mooc1-api.chaoxing.com/mycourse/backclazzdata?view=json&getTchClazzType=1&mcode="
     }
 }
+
+internal fun summarizeHomework(items: List<HomeworkItem>): HomeworkSummary {
+    val expired = items.filter { !it.isDone && (it.isClosed || it.leftMinutes == 0) }
+    val todo = items.filter {
+        !it.isDone && !it.isClosed && it.leftMinutes > 0
+    }
+    val today = todo.filter { it.leftMinutes in 1..(24 * 60) }
+    val nearest = todo.minOfOrNull { it.leftMinutes } ?: Int.MAX_VALUE
+    return HomeworkSummary(
+        courseCount = items.map { it.courseName }.filter { it.isNotBlank() }.distinct().size,
+        todoCount = todo.size,
+        todayCount = today.size,
+        doneCount = items.count { it.isDone },
+        expiredCount = expired.size,
+        nearestMinutes = nearest,
+    )
+}
+

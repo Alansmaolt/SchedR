@@ -1,6 +1,8 @@
 package com.schedule.rachelding.ui.common
 
+import android.view.ViewTreeObserver
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -9,9 +11,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
+import com.schedule.rachelding.R
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
 import com.schedule.rachelding.ui.theme.cds.CdsSurface
 import com.schedule.rachelding.ui.theme.cds.CdsText
 
@@ -31,9 +36,12 @@ import com.schedule.rachelding.ui.theme.cds.CdsText
  *   所以在弹层内部调用拿到的就是弹层自己的那个。
  *   不用 `android.view.DialogWindowProvider`：它在当前 compileSdk 的公开 SDK 里不可见，
  *   引用会直接编译失败（实测 Actions 报 Unresolved reference）。
+ *   （Compose 自己的 `androidx.compose.ui.window.DialogWindowProvider` 是公开的，见 [DialogWindowMotion]。）
  *
  * 用法：放在 `Dialog { }` / `ModalBottomSheet { }` 的 content 第一行。
  * 关闭弹层时不需要恢复：它改的是弹层自己的 Window，随窗口一起销毁。
+ *
+ * 顺带给弹层窗口挂上统一的淡入淡出（[DialogWindowMotion]）：全 App 的弹层都会调用本函数。
  */
 @Composable
 fun SyncSystemBarIcons() {
@@ -43,6 +51,47 @@ fun SyncSystemBarIcons() {
         val controller = ViewCompat.getWindowInsetsController(view) ?: return@SideEffect
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
+    }
+    DialogWindowMotion()
+}
+
+/**
+ * 弹层窗口（`Dialog` / `ModalBottomSheet`）的窗口级淡入淡出。
+ *
+ * ── 为什么在窗口这一级做 ─────────────────────────────────────────────
+ * Compose 的 `Dialog` 窗口默认没有窗口动画：调用方把 `showX = false` 一置，窗口当场移除，
+ * 弹窗「啪」一下消失（[CdsDialog] 只在返回键 / 点遮罩时才播得到自己的退场）。
+ * 按钮触发的关闭、表单提交后的关闭都发生在调用方，弹层内部拦不住。
+ * 窗口动画由系统在移除窗口时播放，所以不管谁关的、怎么关的，退场都一样顺。
+ *
+ * ── 第一帧晚一拍 ─────────────────────────────────────────────────────
+ * 弹层内容在窗口第一次 traversal 时才组合，这里改的窗口属性要到下一次 relayout 才送到 WMS；
+ * 而进场动画是在第一帧画完时按当时的属性选的。跳过第一帧（约 16ms），进场动画才稳定生效。
+ *
+ * 关闭动效（系统或应用内）时什么都不做，保持系统默认的即时显隐。
+ */
+@Composable
+fun DialogWindowMotion() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        if (window == null || !CdsReduceMotion.enabled) {
+            return@DisposableEffect onDispose { }
+        }
+        window.setWindowAnimations(R.style.TimetableDialogWindowAnimation)
+        val decor = window.decorView
+        val skipFirstFrame = object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val vto = decor.viewTreeObserver
+                if (vto.isAlive) vto.removeOnPreDrawListener(this)
+                return false
+            }
+        }
+        decor.viewTreeObserver.addOnPreDrawListener(skipFirstFrame)
+        onDispose {
+            val vto = decor.viewTreeObserver
+            if (vto.isAlive) vto.removeOnPreDrawListener(skipFirstFrame)
+        }
     }
 }
 

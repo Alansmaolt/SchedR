@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.profile
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
@@ -8,6 +10,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsType
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
 import com.schedule.rachelding.ui.theme.cds.CdsRole
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -27,7 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.schedule.rachelding.ui.common.cdsPress
+import com.schedule.rachelding.ui.common.cdsTopSpecular
 import com.schedule.rachelding.ui.theme.*
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
 
 internal val DangerBg: Color get() = if (IsDark) CdsRole.danger.copy(alpha = 0.2f) else com.schedule.rachelding.ui.theme.TintDangerSoft
 internal val DangerFg: Color get() = if (IsDark) CdsPalette.profileToneRed else CdsRole.danger
@@ -55,10 +61,19 @@ internal fun SettingsPage(title: String, onBack: (() -> Unit)? = null, content: 
 
 @Composable
 internal fun SettingsSection(title: String? = null, danger: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(CdsRadius.xxl)
     Column {
         if (title != null) Text(title, color = InkGray, fontSize = CdsType.body,
             modifier = Modifier.padding(start = CdsSpace.xs, top = CdsSpace.xs, bottom = CdsSpace.sm))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xxl)).background(if (danger) DangerBg else CardWhite), content = content)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(if (danger) DangerBg else CardGlassTint)
+                .then(if (!danger) Modifier.cdsTopSpecular() else Modifier)
+                .border(0.5.dp, CdsBorder.hairline, shape),
+            content = content,
+        )
     }
 }
 
@@ -87,7 +102,14 @@ internal fun SettingsItem(title: String, icon: ImageVector, subtitle: String? = 
 internal fun SettingsSwitchItem(title: String, icon: ImageVector, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit,
     enabled: Boolean = true, divider: Boolean = false, subtitleColor: Color = InkGray) {
     SettingsRow(title, icon, subtitle, enabled, false, { onChange(!checked) }, subtitleColor) {
-        Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = BrandGreen))
+        Switch(
+            checked, onChange, enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = BrandGreen,
+                checkedThumbColor = com.schedule.rachelding.ui.theme.AccentOnColor,
+                checkedBorderColor = BrandGreen,
+            ),
+        )
     }
     if (divider) SettingsDivider()
 }
@@ -109,12 +131,20 @@ internal fun AccountItem(title: String, icon: ImageVector, account: String, logg
 private fun SettingsRow(title: String, icon: ImageVector, subtitle: String?, enabled: Boolean, danger: Boolean,
     onClick: () -> Unit, subtitleColor: Color = InkGray, iconTint: Color = BrandGreen,
     onLongClick: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().let { base ->
-            if (onLongClick != null) base.combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
-            else base.clickable(enabled = enabled, onClick = onClick)
-        }.heightIn(min = if (subtitle == null) 56.dp else 72.dp)
-        .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .cdsPress(
+                enabled = enabled,
+                pressedScale = 0.985f,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .heightIn(min = if (subtitle == null) 56.dp else 72.dp)
+            .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(CdsSpace.md),
+    ) {
         Icon(icon, null, tint = (if (danger) DangerFg else iconTint).copy(alpha = if (enabled) 1f else .4f), modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = if (danger) DangerFg else InkDark)
@@ -165,6 +195,6 @@ internal fun SettingsHint(text: String, error: Boolean = false) {
 @Composable
 internal fun StudentAvatar(name: String, large: Boolean = false) {
     Box(Modifier.size(if (large) 76.dp else 52.dp).clip(CircleShape).background(BrandGreen), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).ifBlank { "学" }, color = Color.White, fontSize = if (large) 30.sp else 22.sp, fontWeight = FontWeight.Bold)
+        Text(name.trim().take(1).ifBlank { "学" }, color = AccentOnColor, fontSize = if (large) 30.sp else 22.sp, fontWeight = FontWeight.Bold)
     }
 }

@@ -8,16 +8,21 @@
     <color name="window_background">#0B0B0B</color>
 
     <!--
-      深色启动画面：真的是深色。
+      深色启动画面基础底色：石墨深（与 04 黑曜切面协调）。
 
       ★ 为什么现在敢写深色
         App 内切主题时会调 UiModeManager.setApplicationNightMode()，
         system_server 按「这个包」的夜间模式选 values / values-night，
-        所以 App 内选深色（或跟随系统且系统深色）时启动就是黑的；
+        所以 App 内选深色（或跟随系统且系统深色）时启动就是深的；
         选浅色时走 values/ 那份，也不会闪黑。
+
+      ★ splash_light / splash_dark / splash_mint_light / splash_mint_dark
+        是 alias 按 App 内主题显式挑选的固定色，这里与 values/ 写成同值，
+        保证 alias 主题不受系统深浅影响。
     -->
-    <color name="splash_background">#0B0B0B</color>
-    <!-- 两个显式色：alias 按 App 内主题指定，不跟随系统 -->
-    <color name="splash_light">#EDEDF1</color>
-    <color name="splash_dark">#0B0B0B</color>
+    <color name="splash_background">#1C1C1B</color>
+    <color name="splash_light">#FFFBF2</color>
+    <color name="splash_dark">#1C1C1B</color>
+    <color name="splash_mint_light">#F1FAF4</color>
+    <color name="splash_mint_dark">#1C1C1B</color>
 </resources>

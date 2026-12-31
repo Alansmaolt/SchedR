@@ -37,7 +37,6 @@ import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -63,14 +62,27 @@ internal fun BackupPage() {
     var pending by remember { mutableStateOf<BackupManager.Entry?>(null) }
     var pendingDelete by remember { mutableStateOf<BackupManager.Entry?>(null) }
     var needRestart by remember { mutableStateOf(false) }
+    var review by remember { mutableStateOf<BackupManager.Result?>(null) }
+
+    fun showReview(result: BackupManager.Result) {
+        if (result.review != null) review = result else hint = result.message
+        busy = false
+    }
 
     suspend fun reload() {
         entries = withContext(Dispatchers.IO) { manager.list() }
         autoEnabled = manager.autoBackupEnabled()
+        includeAccounts = manager.includeAccounts()
         loaded = true
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        reload()
+        withContext(Dispatchers.IO) { manager.pendingRestore() to manager.lastRestore() }.let { (waiting, latest) ->
+            needRestart = waiting
+            hint = if (waiting) "有待恢复备份。$latest" else latest
+        }
+    }
 
     // 从系统文件选择器导入：微信/QQ 收到别人的备份包，选一下就恢复
     val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -94,10 +106,7 @@ internal fun BackupPage() {
                         }
                     }.getOrElse { BackupManager.Result(false, "导入失败：${it.message}") }
                 }
-                hint = r.message
-                needRestart = r.needRestart
-                busy = false
-                reload()
+                showReview(r)
             }
         }
     }
@@ -111,12 +120,12 @@ internal fun BackupPage() {
                     "最近：${BackupManager.formatTime(it.createdAt)} · ${BackupManager.formatSize(it.sizeBytes)}"
                 } ?: "还没有备份，先来一份",
                 value = if (busy) "处理中" else null,
-                enabled = !busy,
+                enabled = loaded && !busy,
                 divider = true,
             ) {
                 busy = true
                 scope.launch {
-                    val r = manager.create(auto = false, includeAccounts = includeAccounts)
+                    val r = manager.create()
                     hint = r.message
                     busy = false
                     reload()
@@ -125,7 +134,7 @@ internal fun BackupPage() {
             SettingsItem(
                 "从文件导入",
                 CdsIcons.FileOpen,
-                subtitle = "选一个 zip（聊天收到的、从旧手机拷出来的）直接恢复",
+                subtitle = "选一个 zip（聊天收到的、从旧手机拷出来的）校验后于下次冷启动恢复",
                 enabled = !busy,
                 divider = true,
             ) {
@@ -150,10 +159,16 @@ internal fun BackupPage() {
             SettingsSwitchItem(
                 "包含账户与设置",
                 CdsIcons.Share,
-                "关掉就只备份课表、笔记、收藏这些；设置与登录态在 datastore 里，会整块跳过",
+                "手动和自动备份共用。关闭后仅保存课表、调课、笔记、笔记图片及考研计划",
                 includeAccounts,
-                { includeAccounts = it },
-                enabled = !busy,
+                { value ->
+                    busy = true
+                    scope.launch {
+                        if (manager.setIncludeAccounts(value)) includeAccounts = value else hint = "无法保存备份范围"
+                        busy = false
+                    }
+                },
+                enabled = loaded && !busy,
             )
         }
 
@@ -189,8 +204,8 @@ internal fun BackupPage() {
         }
 
         SettingsHint(
-            "恢复会覆盖当前数据，恢复前 App 会自动先把现状打一份包；恢复完成后需要重启 App 才会生效。" +
-                "备份包含课表、笔记和收藏。手动备份可选择包含账户与设置，自动备份默认包含。" +
+            "恢复会覆盖当前数据，恢复前 App 会自动先把现状打一份包；下次冷启动时执行恢复。" +
+                "普通备份按上面的开关选择范围。恢复前的安全副本会保留账户与设置。含课表的备份会替换对应账号的学期历史，其他文件按路径合并。" +
                 "原始数据上限 512 MiB，超限会取消备份并保留旧包。换设备或教务会话过期后需要重新登录。"
         )
         Spacer(Modifier.height(CdsSpace.sm))
@@ -224,23 +239,20 @@ internal fun BackupPage() {
 
                     BackupAction(
                         title = "恢复这份备份",
-                        subtitle = "覆盖当前的课表、设置与收藏；恢复前会自动把现状打一份包",
+                        subtitle = "先预览变更，确认后替换对应账号的学期历史，其他文件按路径合并",
                         onClick = {
                             val f = entry.file
                             pending = null
                             busy = true
                             scope.launch {
                                 val r = manager.restore(f)
-                                hint = r.message
-                                needRestart = r.needRestart
-                                busy = false
-                                reload()
+                                showReview(r)
                             }
                         },
                     )
                     BackupAction(
                         title = "分享",
-                        subtitle = "导出 zip，发微信 / 存网盘都行",
+                        subtitle = "${entry.fileCount} 个文件 · " + if (entry.includesAccounts) "含账户与设置，请谨慎分享" else "仅业务数据，可能含个人信息",
                         onClick = {
                             pending = null
                             runCatching {
@@ -288,8 +300,7 @@ internal fun BackupPage() {
                         val f = entry.file
                         pendingDelete = null
                         scope.launch {
-                            withContext(Dispatchers.IO) { manager.delete(f) }
-                            hint = "已删除"
+                            hint = if (manager.delete(f)) "已删除" else "未能删除这份备份"
                             reload()
                         }
                     },
@@ -301,14 +312,35 @@ internal fun BackupPage() {
         )
     }
 
+    review?.let { plan ->
+        fun finish(accept: Boolean) {
+            val file = plan.review ?: return
+            review = null
+            busy = true
+            scope.launch {
+                val result = manager.finishReview(file, accept)
+                hint = result.message
+                needRestart = result.needRestart
+                busy = false
+            }
+        }
+        com.schedule.rachelding.ui.common.AppAlertDialog(
+            onDismissRequest = { finish(false) },
+            title = { Text("确认下次启动时恢复？") },
+            text = { Text(plan.message + "数量按当前数据估算。恢复前会先备份已有数据。") },
+            confirmButton = { CdsDialogButton(text = "安排恢复", onClick = { finish(true) }) },
+            dismissButton = { CdsDialogButton(text = "取消", onClick = { finish(false) }) },
+        )
+    }
+
     // 恢复后重启
     if (needRestart) {
         com.schedule.rachelding.ui.common.AppAlertDialog(
             onDismissRequest = { needRestart = false },
-            title = { Text("重启 App 生效", fontWeight = FontWeight.SemiBold) },
+            title = { Text("已准备恢复", fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "备份已经写回去了，但设置和登录态要等进程重启才会重新读一次。点「立即重启」会自动关掉再打开。",
+                    "当前数据尚未改动。下次冷启动时将先保存安全副本，再恢复备份。需要立即生效时，请在系统应用信息中停止本应用后重新打开。恢复结果可在本页查看。",
                     fontSize = CdsType.bodySm,
                     color = InkMid,
                     lineHeight = 18.sp,
@@ -316,24 +348,18 @@ internal fun BackupPage() {
             },
             confirmButton = {
                 CdsDialogButton(
-                    text = "立即重启",
+                    text = "知道了",
                     variant = CdsButtonVariant.Primary,
-                    onClick = {
-                        needRestart = false
-                        scope.launch {
-                            runCatching {
-                                ctx.startActivity(
-                                    ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-                                )
-                            }
-                            delay(400)
-                            android.os.Process.killProcess(android.os.Process.myPid())
-                        }
-                    },
+                    onClick = { needRestart = false },
                 )
             },
             dismissButton = {
-                CdsDialogButton(text = "稍后", onClick = { needRestart = false })
+                CdsDialogButton(text = "取消恢复", onClick = {
+                    scope.launch {
+                        hint = if (manager.cancelPending()) "已取消恢复" else "取消失败，请检查待恢复状态"
+                        needRestart = false
+                    }
+                })
             },
         )
     }

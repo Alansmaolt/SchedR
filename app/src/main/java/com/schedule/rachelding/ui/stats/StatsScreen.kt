@@ -181,7 +181,13 @@ private val typeDeep: (String) -> Color = { t -> deepOf(typeColor(t)) }
 @Composable
 fun StatsContent(viewModel: MainViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val schedule = state.schedule
+    val schedule = remember(state.schedule, state.settings, state.courseAdjustments) {
+        state.schedule?.let { source ->
+            val courses = com.schedule.rachelding.data.local.mergedCourses(source, state.settings)
+            source.copy(courses = com.schedule.rachelding.data.local.EffectiveCourses.semester(
+                state.settings, courses, state.courseAdjustments))
+        }
+    }
     val bundle = remember(schedule, state.week, state.settings.termWeeks, state.settings) {
         if (schedule == null) null
         else StatsCalculator.compute(schedule.courses, state.week, state.settings.termWeeks, state.settings.periodTimes())

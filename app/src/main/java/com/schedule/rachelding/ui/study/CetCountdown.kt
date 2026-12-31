@@ -50,7 +50,6 @@ import java.time.LocalDate
  */
 private val KNOWN_CET_DATES: List<LocalDate> = listOf(
     LocalDate.of(2026, 12, 12),   // 主人确认：2026 年下半年场
-    LocalDate.of(2027, 6, 19),    // 2027 上半年（按规则推算，待官方公告后校正）
 )
 
 fun nextCetDate(today: LocalDate = LocalDate.now(), override: LocalDate? = null): LocalDate {
@@ -66,7 +65,7 @@ fun nextCetDate(today: LocalDate = LocalDate.now(), override: LocalDate? = null)
         return d.plusWeeks(2)   // 第 3 个周六
     }
 
-    val lastKnownYear = KNOWN_CET_DATES.last().year
+    val lastKnownYear = maxOf(today.year, KNOWN_CET_DATES.last().year)
     val candidates = buildList {
         for (y in lastKnownYear..lastKnownYear + 2) {
             add(thirdSaturday(y, 6))
@@ -93,6 +92,11 @@ internal fun CetCountdownCard(
 ) {
     val target = nextCetDate(today, override)
     val days = daysUntil(target, today)
+    val source = when {
+        target == override -> "自定日期"
+        target in KNOWN_CET_DATES -> "已知考期"
+        else -> "推算日期，以官方公告为准"
+    }
 
     val headline = when {
         days == 0L -> "今天考试"
@@ -150,7 +154,7 @@ internal fun CetCountdownCard(
                     fontWeight = FontWeight.Bold,
                     color = InkDark,
                 )
-                if (days > 0) {
+                if (days > 1) {
                     Spacer(Modifier.width(CdsSpace.xs))
                     Text(
                         "天",
@@ -163,6 +167,7 @@ internal fun CetCountdownCard(
             if (sub.isNotBlank()) {
                 Spacer(Modifier.height(CdsSpace.hairline))
                 Text(sub, fontSize = CdsType.caption, color = InkGray)
+                Text(source, fontSize = CdsType.caption, color = InkGray)
             }
         }
 

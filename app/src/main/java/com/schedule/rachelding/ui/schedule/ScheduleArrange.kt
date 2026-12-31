@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -354,7 +356,7 @@ fun ArrangeTopBar(onExit: () -> Unit) {
             fontSize = CdsType.bodySm,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            color = com.schedule.rachelding.ui.theme.AccentOnColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -364,7 +366,7 @@ fun ArrangeTopBar(onExit: () -> Unit) {
             fontSize = 11.5.sp,
             lineHeight = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White,
+            color = com.schedule.rachelding.ui.theme.AccentOnColor,
             modifier = Modifier
                 .clip(RoundedCornerShape(CdsRadius.panel))
                 .background(Color.White.copy(alpha = 0.20f))
@@ -473,7 +475,7 @@ fun ArrangePanel(
                             fontSize = CdsType.caption,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (on) Color.White else InkMid,
+                            color = if (on) AccentOnColor else InkMid,
                             maxLines = 1,
                         )
                         Box(
@@ -655,7 +657,7 @@ fun ArrangePanel(
                                     "$w",
                                     fontSize = CdsType.caption,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (on) Color.White else InkGray,
+                                    color = if (on) AccentOnColor else InkGray,
                                 )
                             }
                         }
@@ -695,7 +697,7 @@ fun ArrangePanel(
                 Icon(
                     CdsIcons.Check,
                     null,
-                    tint = if (valid) Color.White else InkGray,
+                    tint = if (valid) AccentOnColor else InkGray,
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -705,7 +707,7 @@ fun ArrangePanel(
                     fontSize = 12.5.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (valid) Color.White else InkGray,
+                    color = if (valid) com.schedule.rachelding.ui.theme.AccentOnColor else InkGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -757,7 +759,7 @@ private fun ArrangeChip(text: String, on: Boolean, onClick: () -> Unit) {
         fontSize = CdsType.caption,
         lineHeight = 15.sp,
         fontWeight = FontWeight.SemiBold,
-        color = if (on) Color.White else InkMid,
+        color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(CdsRadius.panel))

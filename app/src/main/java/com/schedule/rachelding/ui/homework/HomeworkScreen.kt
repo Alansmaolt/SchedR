@@ -74,8 +74,11 @@ import com.schedule.rachelding.data.xuexitong.homework.HomeworkSummary
 import com.schedule.rachelding.ui.common.emilEnter
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.rememberEmilEnter
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButton
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButtonSize
+import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.cds.CdsCard
 import com.schedule.rachelding.ui.theme.cds.CdsDotMode
@@ -109,6 +112,8 @@ fun HomeworkScreen(
     onRefresh: () -> Unit,
     onOpenItem: (HomeworkItem) -> Unit,
     onConsumeFocus: () -> Unit,
+    onCancelRefresh: () -> Unit = {},
+    onRetryMissing: () -> Unit = onRefresh,
     onClearCooling: () -> Unit = {},
     onLoadCaptcha: () -> Unit = {},
     onSubmitCaptcha: (String) -> Unit = {},
@@ -149,7 +154,7 @@ fun HomeworkScreen(
         if (state.captcha != null && state.captchaImage == null) onLoadCaptcha()
     }
 
-    Box(Modifier.fillMaxSize().background(HwColor.bg)) {
+    Box(Modifier.fillMaxSize().background(appBackground())) {
         Column(Modifier.fillMaxSize()) {
             HomeworkNavBar(
                 title = "作业",
@@ -158,6 +163,14 @@ fun HomeworkScreen(
                 refreshing = state.refreshing,
                 onClearCooling = onClearCooling,
             )
+
+            // 下拉刷新与顶栏已有动态旋转图标，不再额外占用一行展示「正在刷新 · 停止」字样；
+            // 仅在部分课程未完成时保留一键补查入口。
+            if (!state.refreshing && state.snapshot.remainingCourses > 0) {
+                androidx.compose.material3.TextButton(onClick = onRetryMissing) {
+                    Text("重试未完成的 ${state.snapshot.remainingCourses} 门课程")
+                }
+            }
 
             // 9010 验证码区块（独立在顶部，任何阶段都能解）
             AnimatedVisibility(
@@ -365,7 +378,9 @@ fun HomeworkScreen(
                                 item(key = "head-$title") {
                                     GroupHead(title = title, count = rows.size, icon = icon)
                                 }
-                                itemsIndexed(rows, key = { _, item -> item.key }) { idx, item ->
+                                itemsIndexed(rows, key = { _, item ->
+                                    "hw:${item.courseId}:${item.classId}:${item.key}"
+                                }) { idx, item ->
                                     val enter = rememberEmilEnter(idx.coerceAtMost(8), "sec-$filter-$title")
                                     HwCard(
                                         item = item,

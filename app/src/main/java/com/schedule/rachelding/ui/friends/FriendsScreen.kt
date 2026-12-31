@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.friends
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.animation.AnimatedContent
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -100,6 +102,7 @@ import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.schedule.ScheduleGrid
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.theme.CardWhite
+import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
@@ -109,6 +112,9 @@ import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -151,8 +157,31 @@ fun FriendsScreen(
     val store = remember { FriendsStore(ctx) }
     val clipboard = LocalClipboardManager.current
 
-    var friends by remember { mutableStateOf(store.list()) }
-    val myCode = remember { store.myCode() }
+    val quickApps = remember { QuickAppsStore(ctx) }
+    val initial by androidx.compose.runtime.produceState<Triple<List<Friend>, String, Set<String>>?>(null, store) {
+        value = withContext(Dispatchers.IO) { Triple(store.list(), store.myCode(), quickApps.load().ids.toSet()) }
+    }
+    val first = initial ?: run {
+        Text("正在读取好友…", modifier = Modifier.padding(20.dp))
+        return
+    }
+    var friends by remember { mutableStateOf(first.first) }
+    val myCode = first.second
+    var pinnedIds by remember { mutableStateOf(first.third) }
+    val writeLock = remember { kotlinx.coroutines.sync.Mutex() }
+    fun saveFriend(change: () -> Boolean, done: () -> Unit = {}) {
+        scope.launch {
+            writeLock.withLock {
+                val result = withContext(Dispatchers.IO) { if (change()) store.list() else null }
+                if (result == null) {
+                    android.widget.Toast.makeText(ctx, "好友数据读写失败，已保留原文件", android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    friends = result
+                    done()
+                }
+            }
+        }
+    }
     var detailId by remember { mutableStateOf(initialFriendId) }
     /**
      * 是不是从首页「常用应用」的好友格子直落进来的。
@@ -170,8 +199,6 @@ fun FriendsScreen(
         }
     }
     // 哪些好友被放进了首页「常用应用」
-    val quickApps = remember { QuickAppsStore(ctx) }
-    var pinnedIds by remember { mutableStateOf(quickApps.load().ids.toSet()) }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Friend?>(null) }
     var menuFor by remember { mutableStateOf<Friend?>(null) }
@@ -263,10 +290,7 @@ fun FriendsScreen(
                 myCourses = myAllCourses,
                 myAdjustments = myAdjustments,
                 myHidden = myHidden,
-                onRefresh = { updated ->
-                    store.upsert(updated)
-                    friends = store.list()
-                },
+                onRefresh = { updated -> saveFriend({ store.upsert(updated) }) },
             )
         } else {
             Column(
@@ -306,9 +330,16 @@ fun FriendsScreen(
                                     pinnedIds + key
                                 }
                                 val fixed = QuickAppsConfig.sanitize(next.toList())
-                                quickApps.save(fixed)
                                 pinnedIds = fixed.toSet()
-                                onQuickAppsChanged()
+                                scope.launch {
+                                    writeLock.withLock {
+                                        pinnedIds = withContext(Dispatchers.IO) {
+                                            quickApps.save(fixed)
+                                            quickApps.load().ids.toSet()
+                                        }
+                                        onQuickAppsChanged()
+                                    }
+                                }
                             },
                         )
                     }
@@ -351,10 +382,10 @@ fun FriendsScreen(
         ImportFriendDialog(
             onDismiss = { importing = false },
             onImported = { f ->
-                store.upsert(f)
-                friends = store.list()
-                importing = false
-                detailId = f.id
+                saveFriend({ store.upsert(f) }) {
+                    importing = false
+                    detailId = f.id
+                }
             },
         )
     }
@@ -363,10 +394,10 @@ fun FriendsScreen(
         AddFriendDialog(
             onDismiss = { adding = false },
             onAdded = { f ->
-                store.upsert(f)
-                friends = store.list()
-                adding = false
-                detailId = f.id
+                saveFriend({ store.upsert(f) }) {
+                    adding = false
+                    detailId = f.id
+                }
             },
             scope = scope,
         )
@@ -381,9 +412,7 @@ fun FriendsScreen(
             },
             onDelete = {
                 menuFor = null
-                store.remove(target.id)
-                friends = store.list()
-                if (detailId == target.id) detailId = null
+                saveFriend({ store.remove(target.id) }) { if (detailId == target.id) detailId = null }
             },
             onDismiss = { menuFor = null },
         )
@@ -394,15 +423,12 @@ fun FriendsScreen(
             current = target.nickname.ifBlank { target.account },
             onDismiss = { renaming = null },
             onConfirm = { name ->
-                store.rename(target.id, name)
-                friends = store.list()
-                renaming = null
+                saveFriend({ store.rename(target.id, name) }) { renaming = null }
             },
         )
     }
 }
 
-private val Hairline = Color.Black.copy(alpha = 0.16f)
 
 @Composable
 private fun MyCodeCard(code: String, onCopy: () -> Unit) {
@@ -860,7 +886,7 @@ private fun SegChip(text: String, selected: Boolean, onClick: () -> Unit) {
             text,
             fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else InkMid,
+            color = if (selected) AccentOnColor else InkMid,
         )
     }
 }

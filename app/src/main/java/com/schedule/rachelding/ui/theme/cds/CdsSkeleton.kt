@@ -37,17 +37,20 @@ fun CdsSkeleton(
     width: Dp? = null,
     radius: Dp = CdsRadius.lg,
 ) {
-    val transition = rememberInfiniteTransition(label = "cds-skeleton")
-    val phase by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing),
-        ),
-        label = "cds-skeleton-phase",
-    )
-    // 关闭动效时停在中间态，不闪
-    val p = if (CdsReduceMotion.enabled) 0.5f else phase
+    val p = if (!CdsReduceMotion.enabled) {
+        0.5f
+    } else {
+        val transition = rememberInfiniteTransition(label = "cds-skeleton")
+        val phase by transition.animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1600, easing = LinearEasing),
+            ),
+            label = "cds-skeleton-phase",
+        )
+        phase
+    }
 
     val base = alpha1
     val shine = if (com.schedule.rachelding.ui.theme.IsDark) {

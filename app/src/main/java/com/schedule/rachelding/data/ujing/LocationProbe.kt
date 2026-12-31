@@ -30,6 +30,8 @@ object LocationProbe {
         val ageMs: Long,
         /** 水平精度（米）；未知给 -1 */
         val accuracyM: Float,
+        /** 是否来自模拟定位（虚拟定位 App / 开发者模拟位置） */
+        val isMock: Boolean = false,
     )
 
     private const val ACCEPT_AGE_MS = 30_000L
@@ -53,6 +55,13 @@ object LocationProbe {
 
         val last = lastKnown(lm) ?: return null
         return last.toFix()
+    }
+
+    /** 只看系统缓存点（毫秒级返回，不订阅、不等待） */
+    fun peek(ctx: Context): Fix? {
+        if (!hasPermission(ctx)) return null
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        return lastKnown(lm)?.toFix()
     }
 
     fun hasFinePermission(ctx: Context): Boolean =
@@ -82,11 +91,16 @@ object LocationProbe {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun Location.mockFlag(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= 31) isMock else isFromMockProvider
+
     private fun Location.toFix() = Fix(
         latitude = latitude,
         longitude = longitude,
         ageMs = (System.currentTimeMillis() - time).coerceAtLeast(0),
         accuracyM = if (hasAccuracy()) accuracy else -1f,
+        isMock = mockFlag(),
     )
 
     /** 订阅几秒定位更新：优先 30 秒内的点，否则取这段时间里精度最好的那个 */
@@ -110,8 +124,8 @@ object LocationProbe {
         providers.forEach { p ->
             runCatching { lm.requestLocationUpdates(p, 1_000L, 0f, listener, Looper.getMainLooper()) }
         }
-        val got = withTimeoutOrNull(WAIT_MS) { done.await() }
-        runCatching { lm.removeUpdates(listener) }
+        val got = try { withTimeoutOrNull(WAIT_MS) { done.await() } }
+        finally { runCatching { lm.removeUpdates(listener) } }
         return got ?: best
     }
 

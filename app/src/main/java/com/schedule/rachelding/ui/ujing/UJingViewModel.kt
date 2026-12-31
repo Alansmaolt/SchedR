@@ -9,6 +9,7 @@ import com.schedule.rachelding.data.ujing.UJingApi
 import com.schedule.rachelding.data.ujing.UJingStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +54,8 @@ data class DryerUnit(
     /** 服务端给的不可用原因，例如「设备正在运行中，请使用其他设备」 */
     val reason: String = "",
     val orderRejected: Boolean = false,
+    /** 已在本机做过一次现场蓝牙探测：只有探测过的机位才展示状态（服务端 MQTT 状态不可信） */
+    val probed: Boolean = false,
 ) {
     val idle: Boolean get() = status == 1 && !orderRejected
     val busy: Boolean get() = status == 3
@@ -91,6 +94,9 @@ data class DryerRunningOrder(
     val statusText: String = "",
     /** 已转成本地时区的下单时间（MM-dd HH:mm）；服务端没给就是空串 */
     val timeText: String = "",
+    /** 服务端两位状态码：10 已预约 / 20 已支付 / 25 启动中 / 30 使用中 … */
+    val statusCode: String = "",
+    val createdMillis: Long = 0L,
 )
 
 /** 店铺小票档位（priceFen 单位【分】）。 */
@@ -435,6 +441,12 @@ class UJingViewModel(
 
     /** 吹风状态轻量刷新的在途 Job：轮询与手动刷新撞车时只跑一个 */
     private var dryerStatusJob: Job? = null
+    private var dryerListJob: Job? = null
+    private var storeListJob: Job? = null
+    private var storeDetailJob: Job? = null
+    private var campusLoadedAt = 0L
+    private var campusSubject = -1
+    private var campusRows = emptyList<WasherStore>()
 
     /** 当前用户未完成的吹风订单（来自 controlBox/orders/running） */
     private var runningDryerOrders: List<DryerRunningOrder> = emptyList()
@@ -468,6 +480,16 @@ class UJingViewModel(
         }
     }
 
+    /** App 里改了洗浴状态后同步桌面组件（组件里 active 时自带复查，这里只负责立刻触发一次） */
+    private fun refreshShowerWidget() {
+        runCatching {
+            com.schedule.rachelding.widget.UJingWidgetEngine.refreshAfterAction(
+                store.appContext,
+                com.schedule.rachelding.widget.UJingWidgetService.SHOWER,
+            )
+        }
+    }
+
     // ── 通用 ──────────────────────────────────────────────────────────────
 
     fun selectTab(tab: UJingTab) {
@@ -477,7 +499,7 @@ class UJingViewModel(
             UJingTab.Water -> if (_state.value.loggedIn) Unit
             UJingTab.Shower -> if (_state.value.loggedIn) loadShower()
             UJingTab.Dryer -> if (_state.value.loggedIn) {
-                // ★ 进吹风页除了拉设备列表，还要查一次「服务端记着的未完成订单」：
+                // ★ 进吹风页除了拉设备列表，还要查一次「服务端记着的未启动的吹风订单」：
                 //   上次没发成功的单会一直占着设备，用户站在机器旁只会看到「使用中」。
                 loadDryers()
                 checkRunningDryerOrders()
@@ -727,6 +749,13 @@ class UJingViewModel(
     }
 
     fun logout() {
+        dryerStatusJob?.cancel()
+        dryerListJob?.cancel()
+        storeListJob?.cancel()
+        storeDetailJob?.cancel()
+        campusRows = emptyList()
+        campusLoadedAt = 0L
+        campusSubject = -1
         viewModelScope.launch {
             store.logout()
             token = ""
@@ -734,7 +763,9 @@ class UJingViewModel(
             runningDryerOrders = emptyList()
             _state.update {
                 it.copy(
-                    loggedIn = false, nick = "", college = "",
+                    loggedIn = false, nick = "", college = "", washerStoresBusy = false, washerStoresLoadingMore = false,
+                    washerStores = emptyList(), washerStoresLoaded = false, washerStoreOpen = false, washerStore = null,
+                    washerBusy = false,
                     balanceFen = -1L, dryers = emptyList(),
                     dryerRunning = emptyList(), dryerLeftover = 0,
                     dryerPayOrderInfo = "", dryerOrderId = "", dryerBusy = false, dryerPendingSubId = "",
@@ -1186,6 +1217,7 @@ class UJingViewModel(
                     )
                 }
             }.onSuccess { r ->
+                val wasActive = _state.value.shower.active
                 _state.update {
                     it.copy(
                         shower = r.info,
@@ -1203,6 +1235,7 @@ class UJingViewModel(
                     )
                 }
                 persistBindings()
+                if (wasActive != r.info.active) refreshShowerWidget()
             }.onFailure {
                 _state.update { it.copy(showerBusy = false, message = it.message) }
             }
@@ -1266,6 +1299,7 @@ class UJingViewModel(
                     _state.update {
                         it.copy(showerBusy = false, message = if (alreadyActive) "该用水码已处于激活状态" else "已激活 $hours 小时")
                     }
+                    refreshShowerWidget()
                     loadShower()
                 } else {
                     _state.update { it.copy(showerBusy = false, message = r.message.ifBlank { "激活失败（${r.code}）" }) }
@@ -1292,6 +1326,7 @@ class UJingViewModel(
                 _state.update {
                     it.copy(showerBusy = false, message = if (r.ok) "已取消激活" else r.message.ifBlank { "取消失败" })
                 }
+                if (r.ok) refreshShowerWidget()
                 loadShower()
             }.onFailure { fail(it) }
         }
@@ -1309,57 +1344,52 @@ class UJingViewModel(
         }
         if (hubId == null && _state.value.dryerBusy) return
         dryerStatusJob?.cancel()
+        dryerListJob?.cancel()
+        val requestedToken = token
         _state.update {
             if (it.dryerHubId == hub) it.copy(dryerBusy = true)
             else it.copy(dryerBusy = true, dryerHubId = hub, dryers = emptyList(), dryerMac = "", dryerLaunchLog = "")
         }
         persistBindings()
-        viewModelScope.launch {
+        dryerListJob = viewModelScope.launch {
+            fun valid() = coroutineContext[Job]?.isActive == true && token == requestedToken && _state.value.dryerHubId == hub
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val info = api.dryerDevices(token, hub)
+                    val info = api.dryerDevices(requestedToken, hub)
+                    check(info.ok) { info.message }
                     val arr = info.obj?.optJSONArray("subDevice")
                         ?: throw IllegalStateException(info.message.ifBlank { "未获取到吹风机设备" })
                     // 记下机柜蓝牙 MAC，BLE 扫描时用来精确匹配
                     val mac = info.obj?.optString("macAddress").orEmpty()
-                    if (mac.isNotBlank()) {
-                        _state.update { it.copy(dryerMac = mac) }
-                    }
-                    // ★ 机柜 info 里的 status 不可信：实测恒为 0/1，与实际占用无关
-                    //   （左机 info=0 但下单成功、右机 info=1 但下单报 1213 运行中）。
-                    //   官方 placeOrder.js 的判定是 `1!==status` 才算可用，
-                    //   数据来自 /controlBox/devices/<subDeviceId>/status，
-                    //   所以这里对每台子设备再查一次实时状态。
-                    (0 until arr.length()).mapNotNull { i ->
+                    mac to (0 until arr.length()).mapNotNull { i ->
                         val o = arr.optJSONObject(i) ?: return@mapNotNull null
                         val subId = o.optString("subDeviceId")
                         val idx = o.optInt("index", i + 1)
-                        val live = runCatching { api.dryerStatus(token, subId) }.getOrNull()
-                        val st = live?.takeIf { it.ok }?.obj?.optInt("status", -1) ?: -1
-                        val reason = live?.obj?.optString("reason").orEmpty()
                         DryerUnit(
                             subDeviceId = subId,
                             index = idx,
                             name = if (idx == 1) "左机" else "右机",
-                            status = st,
+                            status = -1,
                             orderId = o.optString("orderId"),
-                            reason = reason,
+                            probed = false,
                         )
                     }
                 }
-            }.onSuccess { list ->
-                _state.update { it.copy(dryers = list, dryerBusy = false) }
+            }.onSuccess { (mac, list) ->
+                if (!valid()) return@launch
+                _state.update { it.copy(dryerMac = mac, dryers = list, dryerBusy = false) }
             }.onFailure {
+                if (!valid()) return@launch
                 _state.update { it.copy(dryerBusy = false, message = it.message) }
             }
         }
     }
 
-    /** 只读探测和选档后复查共用同一流程。所有请求都绑定到用户选中的机位。 */
+    /** 现场蓝牙探测：确认机位真实空闲后弹选档位。选档后不再重连蓝牙。 */
     fun probeDryerLocal(ctx: android.content.Context, subDeviceId: String) =
-        syncDryer(ctx, subDeviceId, null)
+        syncDryer(ctx, subDeviceId)
 
-    private fun syncDryer(ctx: android.content.Context, subDeviceId: String, model: DryerModel?) {
+    private fun syncDryer(ctx: android.content.Context, subDeviceId: String) {
         val st = _state.value
         val account = token
         if (st.dryerBusy || account.isBlank()) return
@@ -1369,16 +1399,11 @@ class UJingViewModel(
             _state.update { it.copy(message = "机位信息不完整，请重新扫码", dryerModelsFor = "") }
             return
         }
-        if (model != null && (st.dryerModelsFor != subDeviceId || model !in st.dryerModels || model.id <= 0)) {
-            _state.update { it.copy(message = "档位已变化，请重新选择", dryerModelsFor = "") }
-            return
-        }
         val appCtx = ctx.applicationContext
         val name = unit.name
-        val title = if (model == null) "$name · 蓝牙探测" else "$name · 建单前复查"
         dryerStatusJob?.cancel()
         _state.update {
-            it.copy(dryerBusy = true, dryerLaunchLog = "$title（机位 ${unit.index}）\n",
+            it.copy(dryerBusy = true, dryerLaunchLog = "$name · 蓝牙探测（机位 ${unit.index}）\n",
                 dryerModels = emptyList(), dryerModelsFor = "", message = "正在同步$name…")
         }
         viewModelScope.launch {
@@ -1409,22 +1434,31 @@ class UJingViewModel(
             if (!current()) return@launch
             val summary = "服务端：${dryerStatusLabel(before.status)} → ${dryerStatusLabel(after.status)}"
             log(summary)
+            // 只有探测确认过才在卡片上展示状态
+            val shown = after.copy(probed = sync.confirmed)
             _state.update { state ->
-                state.copy(dryers = state.dryers.map { if (it.subDeviceId == subDeviceId) after else it })
+                state.copy(dryers = state.dryers.map { if (it.subDeviceId == subDeviceId) shown else it })
             }
-            if (after.busy) checkRunningDryerOrders()
-            if (model == null || !sync.readyForOrder(after)) {
+            if (shown.busy) checkRunningDryerOrders()
+            // 现场探测：空闲就直接弹选档位；占用/失败只提示，不改卡片成「可用」
+            if (sync.readyForOrder(shown)) {
+                _state.update { it.copy(dryerBusy = false, message = "$name：空闲") }
+                loadDryerModels(shown)
+            } else {
                 val reason = when {
-                    after.busy -> "服务端仍报占用，请查看未完成订单。若无订单且持续占用，请联系门店核查"
-                    !after.canStart -> "尚未确认空闲，请稍后刷新"
-                    else -> sync.message
+                    !sync.confirmed -> sync.message
+                    shown.busy -> "确认机位占用中"
+                    else -> dryerStatusLabel(shown.status)
                 }
-                val result = if (model == null) "$name：$reason\n$summary" else "$name：$reason，未建单、未发起支付"
-                if (model != null) log("未建单、未发起支付")
-                _state.update { it.copy(dryerBusy = false, message = result) }
-                return@launch
+                _state.update {
+                    it.copy(
+                        dryerBusy = false,
+                        message = "$name：$reason",
+                        // 探测没确认空闲：卡片回到未探测态（不展示服务端状态）
+                        dryers = it.dryers.map { u -> if (u.subDeviceId == subDeviceId) u.copy(probed = false) else u },
+                    )
+                }
             }
-            createDryerOrder(st, after, model, account, ::log)
         }
     }
 
@@ -1437,7 +1471,8 @@ class UJingViewModel(
             // 逐台打 /status。单台失败保留旧值，不要让一次网络抖动把界面清空。
             val updated = withContext(Dispatchers.IO) {
                 st.dryers.map { unit ->
-                    if (unit.subDeviceId.isBlank()) return@map unit
+                    // 未探测过的机位不显示服务端状态，也不去刷它
+                    if (unit.subDeviceId.isBlank() || !unit.probed) return@map unit
                     val live = runCatching { api.dryerStatus(token, unit.subDeviceId) }.getOrNull()
                     if (live?.ok == true) {
                         val s = live.obj?.optInt("status", unit.status) ?: unit.status
@@ -1466,9 +1501,24 @@ class UJingViewModel(
                 withContext(Dispatchers.IO) { api.dryerRunningOrders(token) }
             }.getOrNull()
             runningDryerOrders = if (r?.ok == true) parseRunningDryers(r) else emptyList()
+            // 只有「有订单、但订单没能正常跑起来」才提示：
+            // 使用中(30) 属于正常吹风，不能把用户自己的正常使用也当成残留劝他取消。
+            val stuck = runningDryerOrders.filter { isDryerOrderStuck(it) }
             _state.update {
-                it.copy(dryerRunning = runningDryerOrders, dryerLeftover = runningDryerOrders.size)
+                it.copy(dryerRunning = stuck, dryerLeftover = stuck.size)
             }
+        }
+    }
+
+    /** 在途订单是否卡住了（已付款未启动 / 启动中长时间不推进）。使用中不算卡住。 */
+    private fun isDryerOrderStuck(o: DryerRunningOrder, now: Long = System.currentTimeMillis()): Boolean {
+        val st = o.statusCode.trim()
+        return when (st) {
+            "10", "20" -> true
+            "25" -> o.createdMillis <= 0L || now - o.createdMillis > 120_000L
+            "30", "40", "50", "51", "53" -> false
+            "" -> true
+            else -> o.statusText.contains("支付") || o.statusText.contains("启动") || o.statusText.contains("未启动")
         }
     }
 
@@ -1488,16 +1538,87 @@ class UJingViewModel(
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val oid = o.optString("orderId").ifBlank { o.optString("id") }.trim()
             if (oid.isBlank() || oid == "0") return@mapNotNull null
+            val createdRaw = o.optString("createAt").ifBlank {
+                o.optString("createTime").ifBlank { o.optString("createdAt") }
+            }
+            val statusCode = o.optString("status").trim()
             DryerRunningOrder(
                 orderId = oid,
-                statusText = o.optString("statusRemark").ifBlank { o.optString("status") },
+                statusText = o.optString("statusRemark").ifBlank { dryerStatusText(statusCode, "") },
                 // createAt 是 UTC，必须转本地时区（UJingTime 已经处理了三种格式）
-                timeText = UJingTime.format(
-                    o.optString("createAt").ifBlank {
-                        o.optString("createTime").ifBlank { o.optString("createdAt") }
-                    },
-                ),
+                timeText = UJingTime.format(createdRaw),
+                statusCode = statusCode,
+                createdMillis = UJingTime.millis(createdRaw),
             )
+        }
+    }
+
+    /**
+     * 继续启动一笔「已付款但没启动成功」的吹风订单。
+     *
+     * 钱已经付过了，不该让用户取消重付：查订单详情拿到机位（macAddress + index），
+     * 用**同一个订单号**重新走一遍蓝牙同步 → startWash 取帧 → 下发。
+     * 服务端若返回 1223（订单已在启动中），DryerLauncher 会当成功处理。
+     */
+    fun resumeDryerOrder(orderId: String, ctx: android.content.Context) {
+        if (token.isBlank() || orderId.isBlank()) return
+        if (_state.value.dryerBusy) return
+        val appCtx = ctx.applicationContext
+        viewModelScope.launch {
+            _state.update { it.copy(dryerBusy = true, dryerLaunchLog = "", message = "正在查询订单机位…") }
+            val log: (String) -> Unit = { line ->
+                _state.update { it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000)) }
+            }
+            var launcher: DryerLauncher? = null
+            val (success, text) = try {
+                val detail = withContext(Dispatchers.IO) {
+                    runCatching { api.dryerOrderDetail(token, orderId) }.getOrNull()
+                }
+                val d = detail?.obj
+                if (detail?.ok != true || d == null) {
+                    false to "查询订单详情失败（${detail?.code ?: -1}），无法继续启动"
+                } else {
+                    val status = d.optString("status").trim()
+                    when (status) {
+                        "40", "50" -> false to "这笔订单已完成，无需继续启动"
+                        "51" -> false to "这笔订单已超时，无法继续启动"
+                        "53" -> false to "这笔订单已取消，无法继续启动"
+                        else -> {
+                            val mac = d.optString("macAddress").trim()
+                            val idx = d.optInt("index", 0).takeIf { it > 0 }
+                                ?: when {
+                                    d.optString("subDeviceId").endsWith(".1") -> 1
+                                    d.optString("subDeviceId").endsWith(".2") -> 2
+                                    else -> 0
+                                }
+                            if (mac.isBlank() || idx <= 0) {
+                                false to "订单缺少机位信息（mac/index），请到吹风机旁重试或释放机位"
+                            } else {
+                                log("订单 $orderId · 机位 $idx · MAC $mac")
+                                val l = DryerLauncher(appCtx, api, token).also { launcher = it }
+                                l.onProgress = log
+                                l.launch(mac, idx, orderId)
+                            }
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false to "继续启动异常（${e.javaClass.simpleName}）"
+            } finally {
+                runCatching { launcher?.cancel() }
+            }
+            _state.update {
+                it.copy(
+                    dryerBusy = false,
+                    message = if (success) "✅ $text" else "❌ $text",
+                )
+            }
+            checkRunningDryerOrders()
+            if (success) {
+                runCatching { refreshDryerStatuses() }
+            }
         }
     }
 
@@ -1505,7 +1626,7 @@ class UJingViewModel(
      * 取消一笔残留的吹风订单。
      *
      * ★ 必须二次确认：这是已付费或已锁设备的订单，误点会毁掉用户正在用的服务。
-     *   确认对话框在 UI 层（UJingSections 的「未完成订单」），这里只负责发请求。
+     *   确认对话框在 UI 层（UJingSections 的「未启动的吹风订单」），这里只负责发请求。
      */
     fun cancelDryerOrder(orderId: String, onDone: (Boolean, String) -> Unit) {
         if (token.isBlank()) return
@@ -1523,9 +1644,10 @@ class UJingViewModel(
                     else -> "已取消订单"
                 }
                 _state.update {
+                    val stuck = runningDryerOrders.filter { isDryerOrderStuck(it) }
                     it.copy(
-                        dryerRunning = runningDryerOrders,
-                        dryerLeftover = runningDryerOrders.size,
+                        dryerRunning = stuck,
+                        dryerLeftover = stuck.size,
                         message = text,
                     )
                 }
@@ -1738,9 +1860,57 @@ class UJingViewModel(
         }
     }
 
-    /** 选档后先同步并复查同一机位，再决定能否建单。 */
-    fun startDryer(ctx: android.content.Context, unit: DryerUnit, model: DryerModel) =
-        syncDryer(ctx, unit.subDeviceId, model)
+    /**
+     * 选档后直接建单：刚才的探测已经确认机位空闲，不再重连蓝牙。
+     * 建单前只读一次服务端状态兜底（这几秒里被别人占了也能拦住）；
+     * 真正的蓝牙握手在付款后的启动阶段（DryerLauncher.launch）做。
+     */
+    fun startDryer(ctx: android.content.Context, unit: DryerUnit, model: DryerModel) {
+        val st = _state.value
+        val account = token
+        if (st.dryerBusy || account.isBlank()) return
+        val target = st.dryers.singleOrNull { unit.subDeviceId.isNotBlank() && it.subDeviceId == unit.subDeviceId }
+        val mac = st.dryerMac
+        if (target == null || target.index !in 1..2 || mac.isBlank() || st.dryerHubId.isBlank()) {
+            _state.update { it.copy(message = "机位信息不完整，请重新扫码", dryerModelsFor = "") }
+            return
+        }
+        if (st.dryerModelsFor != unit.subDeviceId || model !in st.dryerModels || model.id <= 0) {
+            _state.update { it.copy(message = "档位已变化，请重新选择", dryerModelsFor = "") }
+            return
+        }
+        val name = target.name
+        dryerStatusJob?.cancel()
+        _state.update {
+            it.copy(dryerBusy = true, dryerLaunchLog = "$name · 下单前确认（机位 ${target.index}）\n",
+                dryerModels = emptyList(), dryerModelsFor = "", message = "正在确认${name}状态…")
+        }
+        viewModelScope.launch {
+            fun current() = token == account && _state.value.dryerHubId == st.dryerHubId && _state.value.dryerMac == mac
+            fun log(line: String) {
+                if (current()) _state.update { it.copy(dryerLaunchLog = (it.dryerLaunchLog + line + "\n").takeLast(4000)) }
+            }
+            val live = withContext(Dispatchers.IO) {
+                val obj = runCatching { api.dryerStatus(account, target.subDeviceId) }.getOrNull()?.takeIf { it.ok }?.obj
+                target.copy(
+                    status = obj?.optInt("status", -1) ?: -1,
+                    reason = obj?.optString("reason").orEmpty(),
+                    orderRejected = false,
+                )
+            }
+            if (!current()) return@launch
+            log("服务端状态：${dryerStatusLabel(live.status)}")
+            if (live.busy) {
+                log("未建单、未发起支付")
+                _state.update {
+                    it.copy(dryerBusy = false, message = "$name：机位占用中，请查看未启动的吹风订单，未建单、未发起支付")
+                }
+                return@launch
+            }
+            if (live.status == -1) log("状态查询失败，直接建单（建单接口会再校验一次）")
+            createDryerOrder(st, live.copy(probed = true), model, account, ::log)
+        }
+    }
 
     /** 复查通过后只建单一次。建单和支付参数失败必须分开提示，避免重复下单。 */
     private suspend fun createDryerOrder(
@@ -1770,13 +1940,13 @@ class UJingViewModel(
                             if (it.subDeviceId == unit.subDeviceId) it.copy(orderRejected = true) else it
                         })
                     }
-                    stop("状态接口显示空闲，但建单接口报占用（${create.code}），未发起支付。请重新探测或查看未完成订单")
+                    stop("状态接口显示空闲，但建单接口报占用（${create.code}），未发起支付。请重新探测或查看未启动的吹风订单")
                 } else stop("建单被拒（${create.code}），未发起支付")
                 return
             }
             created = true
             val oid = create.obj?.optString("orderId").orEmpty()
-            if (oid.isBlank() || oid == "null" || oid == "0") return stop("未取得订单号，请先查看未完成订单")
+            if (oid.isBlank() || oid == "null" || oid == "0") return stop("未取得订单号，请先查看未启动的吹风订单")
             stage = "获取支付参数"
             val args = withContext(Dispatchers.IO) { api.dryerPayArgs(account, oid) }
             if (!current()) return
@@ -1784,7 +1954,7 @@ class UJingViewModel(
             val payInfo = args.obj?.optJSONObject("payInfo") ?: args.obj
             val orderInfo = payInfo?.optString("orderInfo").orEmpty()
             if (!args.ok || orderInfo.isBlank() || orderInfo == "null") {
-                return stop("已建单，支付参数不可用（${args.code}），请先查看未完成订单")
+                return stop("已建单，支付参数不可用（${args.code}），请先查看未启动的吹风订单")
             }
             _state.update {
                 it.copy(dryerOrderId = oid, dryerPendingSubId = unit.subDeviceId,
@@ -1794,7 +1964,7 @@ class UJingViewModel(
             throw e
         } catch (e: Exception) {
             val result = if (created) "已建单" else "建单结果未知"
-            stop("$stage 异常（${e.javaClass.simpleName}），$result，请先查看未完成订单")
+            stop("$stage 异常（${e.javaClass.simpleName}），$result，请先查看未启动的吹风订单")
         }
     }
 
@@ -1815,7 +1985,7 @@ class UJingViewModel(
         val mac = st.dryerMac
         if (!ok || unit == null || mac.isBlank()) {
             _state.update { it.copy(dryerPayOrderInfo = "", dryerBusy = false, dryerPendingSubId = "",
-                message = if (!ok) msg else "已付款，但机位信息有变，请查看未完成订单") }
+                message = if (!ok) msg else "已付款，但机位信息有变；请在吹风页的未启动订单里重试或释放机位") }
             checkRunningDryerOrders()
             return
         }
@@ -1831,7 +2001,7 @@ class UJingViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                false to "已支付，启动异常，请查看未完成订单"
+                false to "已支付，启动异常；回到吹风页点「继续启动」可用同一订单重试"
             } finally {
                 launcher.cancel()
             }
@@ -2306,61 +2476,39 @@ class UJingViewModel(
      * 官方页面固定 scope=2000（米）、size=10；这里 size 给 20，
      * 校园里一楼一个店，10 个不够翻。
      */
-    fun loadNearbyStores(lat: Double, lont: Double) {
-        if (token.isBlank()) {
-            note("先登录 U净")
-            return
-        }
-        _state.update { it.copy(washerLat = lat, washerLon = lont) }
-        viewModelScope.launch {
-            _state.update { it.copy(washerStoresBusy = true) }
+    fun loadNearbyStores(lat: Double, lont: Double) = requestStores(lat, lont, false)
+
+    private fun requestStores(lat: Double, lont: Double, append: Boolean) {
+        val before = _state.value
+        val account = token
+        if (account.isBlank()) return note("先登录 U净")
+        if (append && (before.washerStoresBusy || before.washerStoresLoadingMore || !before.washerStoresMore ||
+                lat != before.washerLat || lont != before.washerLon)) return
+        val page = if (append) before.washerStoresPage + 1 else 1
+        campusLoadedAt = 0L
+        storeListJob?.cancel()
+        _state.update { it.copy(washerStoresBusy = !append, washerStoresLoadingMore = append) }
+        storeListJob = viewModelScope.launch {
             runCatching {
-                val r = withContext(Dispatchers.IO) { api.nearStores(token, lat, lont) }
-                if (r.code != 0) error(r.message.ifBlank { "附近洗衣房拉取失败" })
-                val arr = (r.data as? JSONObject)?.optJSONArray("storeList") ?: JSONArray()
-                (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val tags = o.optJSONArray("storeInfo")?.let { a ->
-                        (0 until a.length()).mapNotNull { j ->
-                            a.optJSONObject(j)?.let { t ->
-                                WasherStoreTag(
-                                    name = t.optString("name"),
-                                    idle = t.optInt("access"),
-                                    total = t.optInt("num"),
-                                )
-                            }
-                        }
-                    }.orEmpty()
-                    WasherStore(
-                        id = o.optString("id"),
-                        name = o.optString("name"),
-                        campus = o.optJSONObject("serviceSubject")?.optString("name").orEmpty(),
-                        distanceKm = o.optDouble("distance", 0.0),
-                        tags = tags,
-                    )
+                withContext(Dispatchers.IO) {
+                    val batch = api.nearStores(account, lat, lont, page = page).storePage()
+                    val previous = if (append) before.washerStores else emptyList()
+                    val merged = mergeStores(previous, batch)
+                    merged to (batch.size >= 20 && merged.size > previous.size)
                 }
-            }.onSuccess { list ->
-                _state.update {
-                    it.copy(
-                        washerStores = list,
-                        washerStoresBusy = false,
-                        washerStoresLoaded = true,
-                        message = if (list.isEmpty()) "附近 2 公里内没有洗衣房" else null,
-                    )
-                }
+            }.onSuccess { (list, more) ->
+                if (coroutineContext[Job]?.isActive != true || token != account) return@launch
+                _state.update { it.copy(washerStores = list, washerStoresLoaded = true, washerStoresPage = page,
+                    washerLat = lat, washerLon = lont, washerStoresMore = more, washerStoresBusy = false,
+                    washerStoresLoadingMore = false, message = if (list.isEmpty()) "附近 2 公里内没有洗衣房" else null) }
             }.onFailure { e ->
-                _state.update {
-                    it.copy(
-                        washerStoresBusy = false,
-                        washerStoresLoaded = true,
-                        message = e.message ?: "定位或网络失败",
-                    )
-                }
+                if (coroutineContext[Job]?.isActive != true || token != account) return@launch
+                _state.update { it.copy(washerStoresBusy = false, washerStoresLoadingMore = false,
+                    message = e.message ?: "门店加载失败，请重试") }
             }
         }
     }
 
-    /** 进店：先拿店铺详情（设备类型/提示），再按第一个设备类型拿套餐 */
     fun openWasherStore(store: WasherStore) {
         if (token.isBlank()) return
         _state.update {
@@ -2374,9 +2522,13 @@ class UJingViewModel(
                 washerBusy = true,
             )
         }
-        viewModelScope.launch {
+        storeDetailJob?.cancel()
+        val owner = token
+        storeDetailJob = viewModelScope.launch {
+            fun current() = coroutineContext[Job]?.isActive == true && token == owner &&
+                _state.value.washerStoreOpen && _state.value.washerStore?.id == store.id
             runCatching {
-                val info = withContext(Dispatchers.IO) { api.washerStoreInfo(token, store.id) }
+                val info = withContext(Dispatchers.IO) { api.washerStoreInfo(owner, store.id) }
                 val d = info.data as? JSONObject
                 val deviceTags = d?.optJSONArray("deviceTags")?.let { a ->
                     (0 until a.length()).mapNotNull { i ->
@@ -2393,16 +2545,17 @@ class UJingViewModel(
                 val notice = d?.optJSONObject("notification")?.optString("content").orEmpty()
                 val firstType = deviceTags.firstOrNull()?.deviceTypeId ?: 1
                 val prog = withContext(Dispatchers.IO) {
-                    api.washerProgramsByStore(token, store.id, firstType)
+                    api.washerProgramsByStore(owner, store.id, firstType)
                 }
                 val programs = parseWasherPrograms(prog.data as? JSONObject)
                 // 等位时间 / 筒自洁在 devices/reserve 里，program/info 不带
                 val reserve = runCatching {
-                    withContext(Dispatchers.IO) { api.washerReserve(token, store.id, firstType) }
+                    withContext(Dispatchers.IO) { api.washerReserve(owner, store.id, firstType) }
                 }.getOrNull()
                 val (waitMinutes, selfCleanId) = parseReserve(reserve?.data as? JSONObject)
                 StoreLoadResult(deviceTags, notice, programs, waitMinutes, selfCleanId)
             }.onSuccess { (deviceTags, notice, programs, waitMinutes, selfCleanId) ->
+                if (!current()) return@launch
                 _state.update {
                     it.copy(
                         washerStore = WasherStoreDetail(
@@ -2424,27 +2577,34 @@ class UJingViewModel(
                     )
                 }
             }.onFailure { e ->
+                if (!current()) return@launch
                 _state.update { it.copy(washerBusy = false, message = e.message ?: "店铺信息拉取失败") }
             }
         }
     }
 
-    fun closeWasherStore() = _state.update {
-        it.copy(washerStoreOpen = false, washerStore = null, washerSelAddons = emptyMap())
+    fun closeWasherStore() {
+        storeDetailJob?.cancel()
+        _state.update { it.copy(washerStoreOpen = false, washerStore = null, washerSelAddons = emptyMap(), washerBusy = false) }
     }
 
     /** 切换设备类型（波轮机 / 烘干机）后重新拉套餐 */
     fun selectWasherDeviceType(deviceTypeId: Int) {
         val storeId = _state.value.washerStore?.id ?: return
         if (token.isBlank() || deviceTypeId == _state.value.washerDeviceTypeIdSel) return
-        _state.update { it.copy(washerDeviceTypeIdSel = deviceTypeId, washerBusy = true, washerSelAddons = emptyMap()) }
-        viewModelScope.launch {
+        _state.update { it.copy(washerDeviceTypeIdSel = deviceTypeId, washerBusy = true, washerSelAddons = emptyMap(), washerPrograms = emptyList(), washerSelProgram = 0) }
+        storeDetailJob?.cancel()
+        val owner = token
+        storeDetailJob = viewModelScope.launch {
+            fun current() = coroutineContext[Job]?.isActive == true && token == owner &&
+                _state.value.washerStoreOpen && _state.value.washerStore?.id == storeId
             runCatching {
                 val prog = withContext(Dispatchers.IO) {
-                    api.washerProgramsByStore(token, storeId, deviceTypeId)
+                    api.washerProgramsByStore(owner, storeId, deviceTypeId)
                 }
                 parseWasherPrograms(prog.data as? JSONObject)
             }.onSuccess { programs ->
+                if (!current()) return@launch
                 _state.update {
                     it.copy(
                         washerPrograms = programs,
@@ -2453,6 +2613,7 @@ class UJingViewModel(
                     )
                 }
             }.onFailure { e ->
+                if (!current()) return@launch
                 _state.update { it.copy(washerBusy = false, message = e.message ?: "套餐拉取失败") }
             }
         }
@@ -2536,96 +2697,64 @@ class UJingViewModel(
      *   · 过期或手动刷新 → 后台拉一次，回来替换列表并覆盖缓存。
      */
     fun loadCampusStores(force: Boolean = false) {
-        if (token.isBlank()) {
-            note("先登录 U净")
-            return
-        }
-
-        val empty = _state.value.washerStores.isEmpty()
-        var cachedCount = 0
-        if (empty) {
-            val (cached, at) = readStoresCache()
-            cachedCount = cached.size
-            if (cached.isNotEmpty()) {
-                _state.update {
-                    it.copy(
-                        washerStores = cached,
-                        washerStoresLoaded = true,
-                        washerStoresBusy = false,
-                    )
-                }
-                Log.i(TAG_STORES, "缓存铺列表 ${cached.size} 家（${(System.currentTimeMillis() - at) / 1000}s 前拉的）")
-                if (!force && System.currentTimeMillis() - at < STORES_CACHE_TTL_MS) return
+        val account = token
+        if (account.isBlank()) return note("先登录 U净")
+        val subject = _state.value.subjectId
+        val now = System.currentTimeMillis()
+        if (!force && (storeListJob?.isActive == true || (campusSubject == subject &&
+            campusRows.isNotEmpty() && now - campusLoadedAt in 0L until STORES_CACHE_TTL_MS))) return
+        storeListJob?.cancel()
+        storeListJob = viewModelScope.launch {
+            fun current() = coroutineContext[Job]?.isActive == true && token == account && _state.value.subjectId == subject
+            if (campusSubject != subject) {
+                campusSubject = subject
+                campusRows = emptyList()
+                campusLoadedAt = 0L
+                _state.update { it.copy(washerStores = emptyList(), washerStoresLoaded = false) }
             }
-        } else if (!force) {
-            // 已经有一份（内存或刚铺的缓存），不强制刷新就不再打网络
-            return
-        }
-
-        viewModelScope.launch {
-            _state.update { it.copy(washerStoresBusy = true, washerStoresExpanded = false) }
+            _state.update { it.copy(washerStoresBusy = true, washerStoresLoadingMore = false, washerStoresExpanded = false) }
+            if (campusRows.isEmpty()) {
+                val (cached, at) = withContext(Dispatchers.IO) { readStoresCache(subject) }
+                if (!current()) return@launch
+                if (cached.isNotEmpty()) {
+                    campusRows = cached
+                    campusLoadedAt = at
+                    val fresh = !force && System.currentTimeMillis() - at in 0L until STORES_CACHE_TTL_MS
+                    _state.update { it.copy(washerStores = cached, washerStoresLoaded = true,
+                        washerStoresBusy = !fresh, washerStoresMore = false) }
+                    if (fresh) return@launch
+                }
+            }
             val lat = _state.value.washerLat.takeIf { it != 0.0 } ?: 39.060886
             val lon = _state.value.washerLon.takeIf { it != 0.0 } ?: 117.107388
-            val merged = LinkedHashMap<String, WasherStore>()
-            val t0 = SystemClock.elapsedRealtime()
-            runCatching {
-                for (block in listOf("东苑", "西苑", "北苑", "南苑")) {
-                    var page = 1
-                    while (page <= 6) {
-                        val r = withContext(Dispatchers.IO) {
-                            api.nearStores(token, lat, lon, page = page, size = 50, scope = 20000, keyword = block)
-                        }
-                        if (r.code != 0) break
-                        val arr = (r.data as? JSONObject)?.optJSONArray("storeList") ?: break
-                        val n = arr.length()
-                        for (i in 0 until n) {
-                            val o = arr.optJSONObject(i) ?: continue
-                            val tags = o.optJSONArray("storeInfo")?.let { a ->
-                                (0 until a.length()).mapNotNull { j ->
-                                    a.optJSONObject(j)?.let { tg ->
-                                        WasherStoreTag(tg.optString("name"), tg.optInt("access"), tg.optInt("num"))
-                                    }
-                                }
-                            }.orEmpty()
-                            val st = WasherStore(
-                                id = o.optString("id"),
-                                name = o.optString("name"),
-                                campus = o.optJSONObject("serviceSubject")?.optString("name").orEmpty(),
-                                distanceKm = o.optDouble("distance", 0.0),
-                                tags = tags,
-                            )
-                            merged[st.id] = st
-                        }
-                        if (n < 50) break
-                        page++
-                    }
+            val previous = campusRows
+            val result = withContext(Dispatchers.IO) {
+                campusStores(previous) { area, page ->
+                    api.nearStores(account, lat, lon, page = page, size = 50, scope = 20000, keyword = area).storePage()
                 }
-            }.onFailure { e ->
-                _state.update { it.copy(washerStoresBusy = false, message = e.message ?: "校园门店拉取失败") }
-                return@launch
             }
-            val list = merged.values.sortedBy { s2 -> s2.name }
-            Log.i(TAG_STORES, "全网拉取 ${list.size} 家，耗时 ${SystemClock.elapsedRealtime() - t0}ms（缓存命中时这里不会执行）")
-            if (list.isNotEmpty()) saveStoresCache(list)
-            _state.update {
-                it.copy(
-                    washerStores = if (list.isEmpty()) it.washerStores else list,
-                    washerStoresBusy = false,
-                    washerStoresLoaded = true,
-                    washerStoresMore = false,
-                    message = if (list.isEmpty()) {
-                        if (cachedCount > 0) null else "没拉到门店，稍后再试"
-                    } else null,
-                )
+            if (!current()) return@launch
+            val complete = result.rows.isNotEmpty() && result.failed.isEmpty()
+            campusLoadedAt = if (complete) System.currentTimeMillis() else 0L
+            if (result.rows.isNotEmpty()) campusRows = result.rows
+            _state.update { it.copy(washerStores = campusRows, washerStoresBusy = false,
+                washerStoresLoaded = campusRows.isNotEmpty(), washerStoresMore = false, message = when {
+                    complete -> null
+                    result.failed.isNotEmpty() -> "${result.failed.joinToString("、")} 未更新，保留已有门店，可下拉重试"
+                    else -> "未取得完整门店列表，请重试"
+                }) }
+            if (complete) {
+                val at = campusLoadedAt
+                withContext(Dispatchers.IO) { saveStoresCache(result.rows, subject, at) }
             }
         }
     }
 
-    /** 读缓存：返回列表与写入时间（毫秒） */
-    private fun readStoresCache(): Pair<List<WasherStore>, Long> = runCatching {
+    private fun readStoresCache(subject: Int): Pair<List<WasherStore>, Long> = runCatching {
         val raw = store.storesCacheRaw()
         if (raw.isBlank()) return@runCatching emptyList<WasherStore>() to 0L
         val o = JSONObject(raw)
+        if (o.optInt("subject", -1) != subject) return@runCatching emptyList<WasherStore>() to 0L
         val arr = o.optJSONArray("stores") ?: JSONArray()
         val list = (0 until arr.length()).mapNotNull { i ->
             val st = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -2647,7 +2776,7 @@ class UJingViewModel(
         list to o.optLong("at", 0L)
     }.getOrDefault(emptyList<WasherStore>() to 0L)
 
-    private fun saveStoresCache(list: List<WasherStore>) {
+    private fun saveStoresCache(list: List<WasherStore>, subject: Int, at: Long) {
         runCatching {
             val arr = JSONArray()
             list.forEach { st ->
@@ -2665,7 +2794,7 @@ class UJingViewModel(
                 )
             }
             store.saveStoresCacheRaw(
-                JSONObject().put("at", System.currentTimeMillis()).put("stores", arr).toString(),
+                JSONObject().put("at", at).put("subject", subject).put("stores", arr).toString(),
             )
         }
     }
@@ -2693,46 +2822,7 @@ class UJingViewModel(
         it.copy(washerLocationAgeMs = ageMs, washerLocationAccuracyM = accuracyM)
     }
 
-    fun loadMoreWasherStores(lat: Double, lont: Double) {
-        val st = _state.value
-        if (token.isBlank() || st.washerStoresLoadingMore || !st.washerStoresMore) return
-        val nextPage = st.washerStoresPage + 1
-        _state.update { it.copy(washerStoresLoadingMore = true) }
-        viewModelScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) { api.nearStores(token, lat, lont, page = nextPage) }
-            }.onSuccess { r ->
-                val arr = (r.data as? JSONObject)?.optJSONArray("storeList") ?: JSONArray()
-                val more = (0 until arr.length()).mapNotNull { i ->
-                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val tags = o.optJSONArray("storeInfo")?.let { a ->
-                        (0 until a.length()).mapNotNull { j ->
-                            a.optJSONObject(j)?.let { t ->
-                                WasherStoreTag(t.optString("name"), t.optInt("access"), t.optInt("num"))
-                            }
-                        }
-                    }.orEmpty()
-                    WasherStore(
-                        id = o.optString("id"),
-                        name = o.optString("name"),
-                        campus = o.optJSONObject("serviceSubject")?.optString("name").orEmpty(),
-                        distanceKm = o.optDouble("distance", 0.0),
-                        tags = tags,
-                    )
-                }
-                _state.update {
-                    it.copy(
-                        washerStores = it.washerStores + more.filter { m -> it.washerStores.none { s2 -> s2.id == m.id } },
-                        washerStoresPage = nextPage,
-                        washerStoresMore = more.isNotEmpty(),
-                        washerStoresLoadingMore = false,
-                    )
-                }
-            }.onFailure {
-                _state.update { it.copy(washerStoresLoadingMore = false, washerStoresMore = false) }
-            }
-        }
-    }
+    fun loadMoreWasherStores(lat: Double, lont: Double) = requestStores(lat, lont, true)
 
     // ── 洗衣订单：进度 / 控制 / 支付 / 取消 ──────────────────────────────
 

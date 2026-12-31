@@ -18,7 +18,7 @@ import java.io.File
  * 和底栏配置同一套思路：id 稳定，动作由 MainScaffold 解释。
  * 存的是 id 列表，不存页面对象，升级加新入口不会破坏旧配置。
  *
- * 默认 4 个（一屏一行正好摆满），上限 8 个（两行）。
+ * 默认常用入口；新增入口时会通过一次性迁移追加到已有自定义列表。
  */
 @Serializable
 data class QuickAppsConfig(
@@ -36,6 +36,7 @@ data class QuickAppsConfig(
             QuickAppId.GRADES,
             QuickAppId.EXAMS,
             QuickAppId.UJING,
+            QuickAppId.HELLOBIKE_SCAN,
         )
 
         /** 清洗：丢掉未知 id、去重、截断到上限；空则回落到默认 */
@@ -70,8 +71,6 @@ object QuickAppId {
     const val EXAMS = "exams"           // 考试
     const val HOMEWORK = "homework"      // 学习通作业
     const val UJING = "ujing"           // U净
-    const val CET = "cet"               // 六级
-    const val KAOYAN = "kaoyan"         // 考研
     const val BACK_HOME = "back_home"   // 回家
     const val NOTICES = "notices"       // 调课通知
     const val FRIENDS = "friends"       // 好友课表 / 共同空闲
@@ -83,10 +82,14 @@ object QuickAppId {
     const val FREE_CLASSROOM = "free_classroom"
     /** 校园外卖柜取件 */
     const val MEAL_LOCKER = "meal_locker"
+    /** 哈啰单车：扫码开锁 / 骑行 / 还车 */
+    const val HELLOBIKE = "hellobike"
+    /** 直接打开哈啰扫码骑车 */
+    const val HELLOBIKE_SCAN = "hellobike_scan"
 
     val ALL = listOf(
-        TIMETABLE, GRADES, EXAMS, HOMEWORK, UJING, POWER, SEAT, CET, KAOYAN, BACK_HOME, NOTICES, FRIENDS,
-        EXPRESS, FREE_CLASSROOM, MEAL_LOCKER,
+        TIMETABLE, GRADES, EXAMS, HOMEWORK, UJING, POWER, SEAT, BACK_HOME, NOTICES, FRIENDS,
+        EXPRESS, FREE_CLASSROOM, MEAL_LOCKER, HELLOBIKE, HELLOBIKE_SCAN,
     )
 
     fun label(id: String): String {
@@ -97,8 +100,6 @@ object QuickAppId {
             EXAMS -> "考试"
             HOMEWORK -> "作业"
             UJING -> "U净"
-            CET -> "六级"
-            KAOYAN -> "考研"
             BACK_HOME -> "回家"
             NOTICES -> "调课通知"
             FRIENDS -> "好友课表"
@@ -107,35 +108,46 @@ object QuickAppId {
             EXPRESS -> "快递"
             FREE_CLASSROOM -> "空闲教室"
             MEAL_LOCKER -> "外卖柜"
+            HELLOBIKE -> "哈啰"
+            HELLOBIKE_SCAN -> "扫码骑车"
             else -> id
         }
     }
 }
 
 /** 常用应用的本地存储（files/quick_apps.json） */
-class QuickAppsStore(context: Context) {
+class QuickAppsStore(
+    context: Context,
+    /** 存储文件名：首页「常用应用」= quick_apps.json；底栏抽屉「常用功能」= quick_panel_apps.json（两边互不影响） */
+    fileName: String = "quick_apps.json",
+) {
 
-    private val file = File(context.applicationContext.filesDir, "quick_apps.json")
+    private val file = File(context.applicationContext.filesDir, fileName)
+    private val scanShortcutMigration = File(context.applicationContext.filesDir, "${fileName}.scan_v1_migrated")
+
+    fun exists(): Boolean = file.exists()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Synchronized
     fun load(): QuickAppsConfig {
-        if (!file.exists()) return QuickAppsConfig()
-        return runCatching {
+        val loaded = if (!file.exists()) QuickAppsConfig() else runCatching {
             QuickAppsConfig(QuickAppsConfig.sanitize(json.decodeFromString<QuickAppsConfig>(file.readText()).ids))
-        }.getOrElse { QuickAppsConfig() }
+        }.getOrElse { return QuickAppsConfig() }
+        // 老用户保留自己的排序与选择，只追加一次新入口；之后用户仍可在编辑里移除。
+        val migrateExisting = file.exists() && !scanShortcutMigration.exists()
+        val ids = QuickAppsConfig.sanitize(
+            loaded.ids + if (migrateExisting) listOf(QuickAppId.HELLOBIKE_SCAN) else emptyList()
+        )
+        if (migrateExisting) save(ids)
+        return QuickAppsConfig(ids)
     }
 
     @Synchronized
     fun save(ids: List<String>) {
         runCatching {
             val fixed = QuickAppsConfig(QuickAppsConfig.sanitize(ids))
-            val tmp = File(file.parentFile, "${file.name}.tmp")
-            tmp.writeText(json.encodeToString(fixed))
-            if (!tmp.renameTo(file)) {
-                file.writeText(json.encodeToString(fixed))
-                tmp.delete()
-            }
+            file.replaceTextAtomically(json.encodeToString(fixed))
+            scanShortcutMigration.replaceTextAtomically("1")
         }
     }
 }

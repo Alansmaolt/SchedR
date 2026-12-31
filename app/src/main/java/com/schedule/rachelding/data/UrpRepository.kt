@@ -124,8 +124,18 @@ class UrpRepository(
 
     suspend fun lastLoginLog() = client.lastResult
 
+    /** 最近一次取验证码图失败的原因（成功时清空）；给轮询日志用，不吞异常信息。 */
+    @Volatile var lastCaptchaError: String = ""
+        private set
+
     suspend fun fetchCaptcha(): ByteArray? = withContext(Dispatchers.IO) {
-        runCatching { client.captcha() }.getOrNull()
+        runCatching { client.captcha() }.fold(
+            onSuccess = { lastCaptchaError = ""; it },
+            onFailure = {
+                lastCaptchaError = it.message?.takeIf { m -> m.isNotBlank() } ?: it.javaClass.simpleName
+                null
+            },
+        )
     }
 
     suspend fun refreshCaptcha(): ByteArray? = fetchCaptcha()
@@ -377,19 +387,19 @@ class UrpRepository(
         if (raw.isNullOrBlank()) {
             return@withContext Result(emptyList(), note = "需要登录教务系统", needsLogin = true)
         }
-        runCatching {
+        run {
             val obj = JSONObject(raw)
-            val arr = obj.optJSONArray("spareroomObjList") ?: JSONArray()
+            val arr = obj.getJSONArray("spareroomObjList")
             val list = buildList {
                 for (i in 0 until arr.length()) {
-                    val b = arr.optJSONObject(i) ?: continue
-                    val rArr = b.optJSONArray("claroom") ?: JSONArray()
+                    val b = arr.getJSONObject(i)
+                    val rArr = b.getJSONArray("claroom")
                     val rooms = buildList {
                         for (j in 0 until rArr.length()) {
-                            val r = rArr.optJSONObject(j) ?: continue
+                            val r = rArr.getJSONObject(j)
                             add(
                                 FreeRoom(
-                                    classroom = r.optString("classroom").trim(),
+                                    classroom = r.getString("classroom").trim().also { require(it.isNotBlank()) },
                                     seats = r.optString("classNumberOfSeats").trim(),
                                     floor = r.optString("szlc").trim(),
                                 )
@@ -412,7 +422,7 @@ class UrpRepository(
                 note = obj.optString("curxqm"),
                 fetchedAt = System.currentTimeMillis(),
             )
-        }.getOrElse { Result(emptyList(), note = it.message ?: "空闲教室数据解析失败") }
+        }
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.schedule.rachelding.ui.profile
 
-import androidx.compose.foundation.Image
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -18,14 +17,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.schedule.rachelding.BuildConfig
-import com.schedule.rachelding.R
 import com.schedule.rachelding.ui.MainUiState
 import com.schedule.rachelding.ui.MainViewModel
 import com.schedule.rachelding.ui.theme.*
@@ -76,6 +73,7 @@ internal fun SyncSummary(state: MainUiState, onSync: () -> Unit) {
 internal fun AboutPage(
     openLicenses: () -> Unit,
     state: MainUiState,
+    currentIcon: com.schedule.rachelding.data.local.AppIconStyle,
     onCheckUpdate: () -> Unit,
     onOpenUpdate: (com.schedule.rachelding.data.update.UpdateInfo) -> Unit,
 ) {
@@ -88,7 +86,8 @@ internal fun AboutPage(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
     ) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), "课程表图标", Modifier.size(72.dp).clip(RoundedCornerShape(CdsRadius.xxl)).background(BrandGreenSoft))
+        // 关于页品牌图标：与当前桌面图标（01 朱砂书签 / 04 黑曜切面 / 03 薄荷回环）保持一致
+        CurrentAppIcon(style = currentIcon, size = 72.dp, modifier = Modifier.clip(RoundedCornerShape(CdsRadius.xxl)))
         Text("SchedR", fontSize = CdsType.display, fontWeight = FontWeight.Bold, color = InkDark)
         Text("版本 ${BuildConfig.VERSION_NAME}", color = InkGray, fontSize = CdsType.body)
         // 作者署名：放在版本号下面，弱化颜色，

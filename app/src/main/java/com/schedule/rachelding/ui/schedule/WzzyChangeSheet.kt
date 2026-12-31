@@ -50,7 +50,7 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.SageBg
 
-private val RedAccent = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
+private val RedAccent: Color get() = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
 
 /**
  * 课程页右上角的「调课」胶囊。
@@ -141,6 +141,7 @@ fun WzzyChangeSheet(
         sheetState = sheetState,
         containerColor = SageBg,  // ModalBottomSheet 要 Color，appBackground() 是 Brush
     ) {
+        com.schedule.rachelding.ui.common.SyncSystemBarIcons()
         Row(
             Modifier
                 .fillMaxWidth()

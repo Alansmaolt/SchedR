@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -57,6 +59,9 @@ import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import java.time.LocalDate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.time.temporal.ChronoUnit
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.AppAlertDialog
@@ -82,15 +87,50 @@ internal fun KaoyanPlanPage(
     var addingStage by remember { mutableStateOf<Int?>(null) }
     var editingTarget by remember { mutableStateOf(false) }
 
-    LaunchedEffect(store) {
-        state = store?.load() ?: KaoyanPlanState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var ready by remember(store) { mutableStateOf(false) }
+    var failed by remember(store) { mutableStateOf(false) }
+    var writing by remember(store) { mutableStateOf(false) }
+    var attempt by remember(store) { mutableStateOf(0) }
+    LaunchedEffect(store, attempt) {
+        failed = false
+        try {
+            state = withContext(Dispatchers.IO) { checkNotNull(store).load() }
+            ready = true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    if (!ready) {
+        if (failed) {
+            androidx.compose.material3.TextButton(onClick = { attempt++ }) {
+                Text("无法读取规划，已保留原文件。重试或从备份恢复")
+            }
+        } else Text("正在读取备考规划…")
+        return
     }
 
-    fun refresh() {
-        state = store?.load() ?: KaoyanPlanState()
+    fun persist(after: () -> Unit = {}, action: KaoyanPlanStore.() -> KaoyanPlanState) {
+        if (writing || store == null) return
+        writing = true
+        scope.launch {
+            try {
+                state = withContext(Dispatchers.IO) { store.action() }
+                after()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, "规划保存失败，请重试", android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                writing = false
+            }
+        }
     }
 
-    val examDate = remember(state.target.examDate) {
+    val examDate = remember(state.target.examDate, today) {
         runCatching { LocalDate.parse(state.target.examDate) }.getOrNull()
             ?: KaoyanPlan.defaultExamDate(today)
     }
@@ -199,7 +239,7 @@ internal fun KaoyanPlanPage(
                                 .background(BrandGreen)
                                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.hairline),
                         ) {
-                            Text("当前阶段", fontSize = CdsType.caption, color = Color.White)
+                            Text("当前阶段", fontSize = CdsType.caption, color = AccentOnColor)
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -243,13 +283,11 @@ internal fun KaoyanPlanPage(
                         task = task,
                         onToggle = {
                             haptic()
-                            store?.setDone(task.id, !task.done)
-                            refresh()
+                            persist { setDone(task.id, !task.done) }
                         },
                         onDelete = {
                             haptic()
-                            store?.deleteTask(task.id)
-                            refresh()
+                            persist { deleteTask(task.id) }
                         },
                     )
                 }
@@ -292,10 +330,8 @@ internal fun KaoyanPlanPage(
             onDismiss = { addingStage = null },
             onConfirm = { text ->
                 if (text.isNotBlank()) {
-                    store?.addTask(stageIdx, text)
-                    refresh()
-                }
-                addingStage = null
+                    persist(after = { addingStage = null }) { addTask(stageIdx, text) }
+                } else addingStage = null
             },
         )
     }
@@ -306,9 +342,7 @@ internal fun KaoyanPlanPage(
             initial = state.target,
             onDismiss = { editingTarget = false },
             onConfirm = { t ->
-                store?.setTarget(t)
-                refresh()
-                editingTarget = false
+                persist(after = { editingTarget = false }) { setTarget(t) }
             },
         )
     }
@@ -339,7 +373,7 @@ private fun PlanTaskRow(
                 Icon(
                     CdsIcons.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = AccentOnColor,
                     modifier = Modifier.size(12.dp),
                 )
             }

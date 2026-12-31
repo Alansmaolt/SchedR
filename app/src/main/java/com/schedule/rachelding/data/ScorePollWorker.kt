@@ -31,15 +31,25 @@ class ScorePollWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
 
+    private companion object {
+        val gate = kotlinx.coroutines.sync.Mutex()
+    }
+
     override suspend fun doWork(): Result {
+        gate.lock()
+        return try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { poll() } } finally { gate.unlock() }
+    }
+
+    private suspend fun poll(): Result {
         val app = applicationContext as? TimetableApp ?: return Result.failure()
         val ctx = app.applicationContext
         val log = ScorePollLog(ctx)
         val repo = app.container.urp
 
         val settings = runCatching { app.container.settings.first() }.getOrNull()
-        if (settings == null || !settings.urpHeartbeatServiceEnabled) {
-            log.info("开关已关闭，跳过本次轮询")
+        if (settings == null || !settings.urpHeartbeatServiceEnabled || settings.account.isBlank() ||
+            SchoolBackend.detect(settings.baseUrl) != "urp") {
+            log.info("轮询未启用或当前无匹配的教务账号")
             return Result.success()
         }
 
@@ -65,21 +75,75 @@ class ScorePollWorker(
         // 所以这个时间也永远不会被顺带写进去。
         val startedAt = System.currentTimeMillis()
         save(ctx) { st -> st.copy(enabled = true, lastRunAt = startedAt) }
+        // 每轮开头一条分隔线：日志是最新在最上，没有分隔线时两次运行会连成一片，读起来像「一路报错」
+        log.info("── 开始本轮检查 ──")
 
+        suspend fun stillActive(): Boolean {
+            val current = app.container.settings.first()
+            return current.account == settings.account && current.baseUrl == settings.baseUrl &&
+                current.passwordEnc == settings.passwordEnc && current.shouldPollNow()
+        }
         try {
             // ── ① 探活：能复用就直接抓，省掉验证码 ──────────────────
             val state = repo.sessionState(probe = true)
+            if (!stillActive()) return Result.success()
             if (!state.alive) {
-                val message = "请打开教务页面手动验证"
-                log.warn(message)
-                save(ctx) { st -> st.copy(lastResult = "need_login", lastMessage = message,
-                    sessionAlive = false, failStreak = st.failStreak + 1) }
-                return Result.success()
+                // 会话过期：私有版经 PrivBridge 自动重登；公开版返回 null → 仍走手动验证。
+                val r = com.schedule.rachelding.privonly.PrivBridge.keepAliveLogin(repo)
+                if (r == null) {
+                    val message = "请打开教务页面手动验证"
+                    log.warn(message)
+                    save(ctx) { st -> st.copy(lastResult = "need_login", lastMessage = message,
+                        sessionAlive = false, failStreak = st.failStreak + 1) }
+                    return Result.success()
+                }
+                if (!stillActive()) return Result.success()
+                if (r.ok) {
+                    log.info("登录成功 · 耗时 ${r.ms}ms · 试码 ${r.attempts} 次")
+                    if (r.trail.isNotBlank()) log.info("登录轨迹：${r.trail}")
+                    save(ctx) { st -> st.copy(
+                        lastLoginAt = System.currentTimeMillis(),
+                        lastLoginMode = "auto",
+                        lastLoginMs = r.ms,
+                        lastLoginAttempts = r.attempts,
+                        loginCount = st.loginCount + 1,
+                        sessionAlive = true,
+                        failStreak = 0,
+                    ) }
+                } else {
+                    var streak = 0
+                    save(ctx) { st ->
+                        streak = st.failStreak + 1
+                        st.copy(
+                            lastResult = "need_login",
+                            lastMessage = "自动登录失败：${r.reason}",
+                            failStreak = streak,
+                            sessionAlive = false,
+                            lastLoginAttempts = r.attempts,
+                        )
+                    }
+                    log.warn("自动登录失败，稍后自动重试（${r.ms}ms，试码 ${r.attempts} 次）：${r.reason}")
+                    if (r.trail.isNotBlank()) log.warn("失败轨迹：${r.trail}")
+                    // 连续 3 次失败就提示用户，之后不再打扰
+                    if (streak == 3) {
+                        ScoreNotifier.notifyPollBroken(
+                            ctx,
+                            "连续 3 次自动登录失败，成绩轮询已暂停。打开 App 手动登录一次即可恢复。",
+                        )
+                    }
+                    return Result.retry()
+                }
             }
             // ── ③ 抓成绩 ─────────────────────────────────────────
             // 注意：这里的 Result 是 UrpRepository.Result<T>（自定义类），
             // 不是 kotlin.Result，没有 isSuccess/getOrThrow。
             val result = repo.fetchScores()
+            if (!stillActive()) return Result.success()
+            val scope = ScoreCache.scopeOf(settings.baseUrl, settings.account)
+            if (!result.needsLogin) {
+                ScoreCache(app).apply { this.scope = scope }.saveScores(result.items, source = "poll",
+                    fetchedAt = result.fetchedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
+            }
             if (result.needsLogin || result.items.isEmpty()) {
                 // 会话在探活之后又失效了，或者教务确实没有成绩
                 log.warn(
@@ -100,7 +164,7 @@ class ScorePollWorker(
             log.info("读取到 ${items.size} 条成绩")
 
             // ── ④ 指纹比对 ───────────────────────────────────────
-            val prev = ScoreFingerprint.load(ctx)
+            val prev = ScoreFingerprint.load(ctx, scope)
             val nowKeys = items.map {
                 ScoreFingerprint.keyOf(it.course, it.score, it.term)
             }.toSet()
@@ -111,7 +175,7 @@ class ScorePollWorker(
                     keys = nowKeys.toList(),
                     baselined = true,
                     updatedAt = System.currentTimeMillis(),
-                ))
+                ), scope)
                 log.info("首次建立成绩基线（${nowKeys.size} 条），不发送通知")
                 save(ctx) { st -> st.copy(
                     lastResult = "ok",
@@ -130,21 +194,9 @@ class ScorePollWorker(
                 ScoreFingerprint.keyOf(it.course, it.score, it.term) in addedKeys
             }
 
+            if (!stillActive()) return Result.success()
             if (added.isNotEmpty()) {
                 log.info("发现 ${added.size} 条新成绩：${added.take(3).joinToString("、") { it.course }}")
-                // 抓到新成绩就落盘，页面下次打开即可看到新学期的分组，
-                // 不用等用户手动点刷新。按 term 组合并，不会抹掉本次没抓到的学期。
-                // 只在「确实有新增」这里写，无变化的分支不重复写盘。
-                runCatching {
-                    // 缓存按「教务地址 + 账号」分文件，所以这里必须自己派生一次 scope：
-                    // 后台被唤醒时 MainViewModel 可能从来没跑过，容器里那份实例的 scope
-                    // 还停在 DEFAULT_SCOPE —— 那样写进去的就是另一个文件，页面永远看不到。
-                    // 用独立实例而不是容器单例，避免在后台线程改共享状态。
-                    val cache = ScoreCache(app).apply {
-                        scope = ScoreCache.scopeOf(settings.baseUrl, settings.account)
-                    }
-                    cache.saveScores(items, source = "poll")
-                }
                 ScoreNotifier.notifyNewScores(ctx, added)
             } else {
                 log.info("无新增成绩")
@@ -154,7 +206,7 @@ class ScorePollWorker(
                 keys = nowKeys.toList(),
                 baselined = true,
                 updatedAt = System.currentTimeMillis(),
-            ))
+            ), scope)
 
             save(ctx) { st -> st.copy(
                 lastResult = "ok",
@@ -169,7 +221,10 @@ class ScorePollWorker(
             ) }
             return Result.success()
 
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (!stillActive()) return Result.success()
             log.error("轮询异常：${e.javaClass.simpleName} ${e.message ?: ""}")
             save(ctx) { st -> st.copy(
                 lastResult = "error",
@@ -194,8 +249,7 @@ class ScorePollWorker(
      */
     private fun save(ctx: Context, mutate: (ScorePollStatus) -> ScorePollStatus) {
         runCatching {
-            val fresh = ScorePollStatus.load(ctx)
-            ScorePollStatus.save(ctx, mutate(fresh))
+            ScorePollStatus.update(ctx, mutate)
         }
     }
 }
@@ -204,6 +258,7 @@ object ScorePollScheduler {
 
     const val WORK_NAME = "score_poll"
     private const val WORK_ONCE = "score_poll_once"
+    private const val WORK_RESUME = "score_poll_resume"
 
     /**
      * 轮询周期。
@@ -259,6 +314,7 @@ object ScorePollScheduler {
             val wm = WorkManager.getInstance(context)
             wm.cancelUniqueWork(WORK_NAME)
             wm.cancelUniqueWork(WORK_ONCE)
+            wm.cancelUniqueWork(WORK_RESUME)
         }
     }
 
@@ -308,17 +364,16 @@ object ScorePollScheduler {
 
             // 时段内 → 排上周期任务
             if (settings.shouldPollNow()) {
+                WorkManager.getInstance(context).cancelUniqueWork(WORK_RESUME)
                 ensure(context)
                 return
             }
 
-            // 时段外：取消周期任务，改排「下次开始时刻」的一次性唤醒
+            // 时段外保留周期任务，另排「下次开始时刻」的一次性唤醒
             val delayMinutes = minutesUntilNextWindow(settings)
             val wm = WorkManager.getInstance(context)
-
-            // 先清干净，避免上一轮的唤醒任务叠着
-            wm.cancelUniqueWork(WORK_NAME)
-            wm.cancelUniqueWork(WORK_ONCE)
+            // Keep the periodic worker alive. The one-time request only shortens wake-up latency.
+            ensure(context)
 
             val resume = OneTimeWorkRequestBuilder<ScorePollWorker>()
                 .setInitialDelay(Duration.ofMinutes(delayMinutes))
@@ -329,7 +384,7 @@ object ScorePollScheduler {
                 )
                 .build()
 
-            wm.enqueueUniqueWork(WORK_ONCE, ExistingWorkPolicy.REPLACE, resume)
+            wm.enqueueUniqueWork(WORK_RESUME, ExistingWorkPolicy.REPLACE, resume)
             log.info(
                 "当前不在轮询时段（${settings.pollWindowText()}），" +
                     "已排定 ${delayMinutes} 分钟后（约 ${formatMinutes(delayMinutes)}）自动恢复"

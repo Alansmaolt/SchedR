@@ -40,37 +40,8 @@ object FriendFetcher {
             require(SchoolBackend.detect(baseUrl) == "wzzy") { "此学校需要本人手动验证" }
             val root = WzzyClient().schedule(account, password)
             val items = root.optJSONArray("courses") ?: JSONArray()
-            val courses = buildList {
-                for (i in 0 until items.length()) {
-                    val item = items.optJSONObject(i) ?: continue
-                    val name = item.optString("course").ifBlank { continue }
-                    val day = item.optString("week_day").toIntOrNull()
-                        ?: item.optInt("week_day", -1)
-                    if (day !in 1..7) continue
-                    val weeksArr = item.optJSONArray("weeks_arr") ?: JSONArray()
-                    val weeks = buildList {
-                        for (w in 0 until weeksArr.length()) add(weeksArr.optInt(w))
-                    }.filter { it > 0 }
-                    if (weeks.isEmpty()) continue
-                    val (start, end) = parseSection(item.optString("section").ifBlank { "1" })
-                    add(
-                        CourseBlock(
-                            name = name,
-                            place = item.optString("place"),
-                            teacher = item.optString("teacher"),
-                            campus = item.optString("campus"),
-                            dayOfWeek = day,
-                            startPeriod = start,
-                            endPeriod = end,
-                            weeks = weeks,
-                            weeksText = item.optString("weeks_text"),
-                            isOneOff = item.optBoolean("is_one_off", false),
-                        ),
-                    )
-                }
-            }.mergeContiguousCourses()
-
-            if (courses.isEmpty()) {
+            val courses = com.schedule.rachelding.data.ScheduleBlocks.parse(items)
+        if (courses.isEmpty()) {
                 throw IllegalStateException("登录成功，但这学期没有抓到课程")
             }
 
@@ -130,12 +101,5 @@ object FriendFetcher {
     }
 
     /** "1-2" / "3" / "10-13" → (start, end) */
-    private fun parseSection(raw: String): Pair<Int, Int> {
-        val parts = raw.trim().split("-", "—", "~").mapNotNull { it.trim().toIntOrNull() }
-        return when {
-            parts.isEmpty() -> 1 to 1
-            parts.size == 1 -> parts[0] to parts[0]
-            else -> parts[0] to parts[1]
-        }
-    }
+
 }

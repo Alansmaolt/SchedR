@@ -25,6 +25,7 @@ object WzzyAutoRefresh {
     /** 两次自动刷新之间的最小间隔，防止频繁切后台/前台反复请求教务 */
     private const val MIN_INTERVAL_MS = 10 * 60 * 1000L
     @Volatile private var lastRunAt = 0L
+    @Volatile private var lastOwner = ""
     private val running = java.util.concurrent.atomic.AtomicBoolean()
 
     /**
@@ -42,30 +43,34 @@ object WzzyAutoRefresh {
         val now = System.currentTimeMillis()
         if (!running.compareAndSet(false, true)) return
         try {
-            if (!force && now - lastRunAt in 0 until MIN_INTERVAL_MS) return
             val s = settings.first()
             if (s.account.isBlank() || s.passwordEnc.isBlank()) return
 
             val wzzy = WzzyRepository(context, settings)
             if (wzzy.backendOf(s.baseUrl) != "wzzy") return
 
+            val owner = com.schedule.rachelding.data.local.courseOwner(s.baseUrl, s.account)
+            if (!force && owner == lastOwner && now - lastRunAt in 0 until MIN_INTERVAL_MS) return
+            lastOwner = owner
             lastRunAt = now
 
             // 先取旧缓存（基线），再抓新数据 —— 顺序不能反，否则基线被覆盖
-            val cached = cache.load()
-            val oldCached = cached?.takeIf { it.courses.isNotEmpty() }
+            val target = TermCalculator.autoTerm()
+            val cached = cache.load(s, target)
+            val oldCached = cached?.takeIf { it.courses.isNotEmpty() && it.baseUrl == s.baseUrl && it.student.studentId == s.account }
 
             // refreshAndDiff 传入旧快照 JSON，Kotlin 端一次算完，避免抓两遍
             val oldJson = oldCached?.toJsonForDiff().orEmpty()
-            val result = wzzy.refreshAndDiff(oldJson).getOrNull() ?: return
+            val result = wzzy.refreshAndDiff(oldJson, target).getOrNull() ?: return
             val sch = result.schedule
+            val current = settings.first()
+            if (current.account != s.account || current.baseUrl != s.baseUrl || sch.student.studentId != s.account || sch.baseUrl != s.baseUrl) return
             if (sch.courses.isEmpty()) return
 
             // 首次同步只建立基线，不当作「变化」（否则会推「150 节新增」）
             val isLatest = cache.save(sch)
             if (!isLatest) return
-            settings.setLastSync(sch.xnm, sch.term, System.currentTimeMillis())
-
+            settings.setLastSync(sch.xnm, sch.term, System.currentTimeMillis(), s)
             if (oldCached == null) return
             if (!result.hasChange || result.changes.isEmpty()) return
 

@@ -2,8 +2,23 @@ package com.aggapp.app.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.rounded.WarningAmber
+import com.schedule.rachelding.ui.common.SyncGlassBarScrim
+import com.schedule.rachelding.ui.theme.cds.CdsCard
+import com.schedule.rachelding.ui.theme.cds.CdsDotMode
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRadius
+import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
+import com.schedule.rachelding.ui.theme.cds.CdsRole
+import com.schedule.rachelding.ui.theme.cds.CdsStatusDot
+import com.schedule.rachelding.ui.theme.cds.CdsText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +83,10 @@ import com.aggapp.app.ui.theme.Brand
 import com.schedule.rachelding.ui.common.AppAlertDialog
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.common.emilEnter
+import com.schedule.rachelding.ui.common.GlassDockItem
+import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.common.GlassSegmentedDock
+import com.schedule.rachelding.ui.common.MenuGlyph
 import com.schedule.rachelding.ui.common.rememberEmilEnter
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.cds.CdsSpace
@@ -86,7 +105,7 @@ fun android.content.Context.findActivity(): android.app.Activity? {
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun IdCodeScreen(vm: MainViewModel) {
+fun IdCodeScreen(vm: MainViewModel, embedded: Boolean = false) {
     val state by vm.state.collectAsState()
     val platforms = Platform.entries.filter { it.enabled }.toList()
 
@@ -116,193 +135,233 @@ fun IdCodeScreen(vm: MainViewModel) {
     AggPage(
         title = "身份码",
         subtitle = "取件时出示 · 双击条码可放大",
-        action = {
-            IconButton(onClick = { vm.refreshAll(force = true) }) {
-                if (state.loading) {
-                    CircularProgressIndicator(
-                        Modifier.size(22.dp),
-                        strokeWidth = 2.5.dp,
-                    )
-                } else {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        "刷新",
-                        tint = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
-                    )
-                }
-            }
-        },
+        // 已经有下拉刷新（PullToRefreshBox）：右上角刷新按钮去掉，和快递页一致
+        embedded = embedded,
     ) { pagePad ->
         PullToRefreshBox(
             isRefreshing = state.loading,
             onRefresh = { vm.refreshAll(force = true) },
             modifier = Modifier.fillMaxSize(),
         ) {
+            val idScroll = rememberScrollState()
+            SyncGlassBarScrim(idScroll)
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(idScroll)
                     .padding(horizontal = 20.dp)
                     .padding(bottom = pagePad.calculateBottomPadding()),
             ) {
-                // ===== 平台切换：分段控件（选中白底浮起）=====
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        for (p in platforms) {
-                            val selected = p == state.selected
-                            val accent = Brand.PlatformColor[p] ?: MaterialTheme.colorScheme.primary
-                            Row(
+                // ===== 平台切换：液态玻璃分段栏（和上面「身份码 / 快递 / 我的」同款）+ 商品图标 =====
+                GlassSegmentedDock(
+                    items = platforms.map { p ->
+                        GlassDockItem(
+                            label = p.label,
+                            icon = when (p) {
+                                Platform.PDD -> CdsIcons.Storefront
+                                Platform.TAOBAO -> CdsIcons.LocalActivity
+                                Platform.JD -> CdsIcons.Inventory2
+                                Platform.SF -> CdsIcons.LocalShipping
+                                Platform.RYLL -> CdsIcons.Home
+                            },
+                            showIcon = true,
+                            glyph = when (p) {
+                                Platform.PDD -> MenuGlyph.Shop
+                                Platform.TAOBAO -> MenuGlyph.Bag
+                                Platform.JD -> MenuGlyph.Package
+                                Platform.SF -> MenuGlyph.Truck
+                                Platform.RYLL -> MenuGlyph.Home
+                            },
+                        )
+                    },
+                    selected = platforms.indexOf(state.selected).coerceAtLeast(0),
+                    onSelected = { idx -> platforms.getOrNull(idx)?.let { vm.select(it) } },
+                    modifier = Modifier.fillMaxWidth(),
+                    barHeight = 46.dp,
+                    fontSize = 12.sp,
+                    iconSize = 15.dp,
+                )
+                Spacer(Modifier.height(16.dp))
+                AnimatedContent(
+                    targetState = state.selected,
+                    transitionSpec = {
+                        if (!CdsReduceMotion.enabled) {
+                            fadeIn() togetherWith fadeOut()
+                        } else {
+                            fadeIn(CdsMotion.base()) togetherWith fadeOut(CdsMotion.snap())
+                        }
+                    },
+                    label = "idcode-platform",
+                ) { selectedPlatform ->
+                val code = state.codes[selectedPlatform]
+                val accent = Brand.PlatformColor[selectedPlatform] ?: Brand.Indigo
+                if (code == null) {
+                    CdsCard(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 44.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
                                 Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
-                                    )
-                                    .clickable { vm.select(p) }
-                                    .padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    p.label,
-                                    fontSize = 13.sp,
-                                    maxLines = 1,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    selectedPlatform.label.first().toString(),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
                                 )
                             }
-                        }
-                    }
-                val code = state.codes[state.selected]
-                if (code == null) {
-                    Card(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Box(
-                            Modifier.fillMaxWidth().height(220.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
                             Text(
-                                "暂无身份码\n单击条码区域或下拉刷新",
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                "暂无${selectedPlatform.label}身份码",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = CdsText.primary,
+                            )
+                            Text(
+                                "请先在「我的」页登录该平台，或下拉刷新",
+                                fontSize = 12.sp,
+                                color = CdsText.muted,
                             )
                         }
                     }
                 } else {
                     Column(Modifier.fillMaxWidth()) {
-                        // ===== 身份码大卡 =====
+                        // ===== 电子凭证票卡风格身份码大卡 =====
                         Card(
                             Modifier
                                 .fillMaxWidth()
-                                .emilEnter(rememberEmilEnter(1, "codecard"))
                                 .pointerInput(code.content) {
                                     detectTapGestures(
                                         onTap = { vm.refreshAll(force = true) },
                                         onDoubleTap = { fullscreen = true },
                                     )
                                 },
-                            shape = MaterialTheme.shapes.large,
-                            elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(CdsRadius.xxl),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = CodeCardBg,
+                                contentColor = CodeCardInk,
+                            ),
                         ) {
                             Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp, horizontal = 16.dp),
+                                Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                val accent = Brand.PlatformColor[state.selected] ?: Brand.Indigo
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .size(10.dp)
-                                            .background(accent, CircleShape),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        state.selected.label,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1A1B23),
-                                    )
-                                }
-                                Spacer(Modifier.height(16.dp))
-
-                                // 条码：缓存命中组合期直出，未命中后台渲染（v1.0.10 渲染管线）
-                                BarcodeImage(
-                                    content = code.content,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(10f / 3f),
-                                    contentDescription = "身份码条形码",
+                                // 顶部平台色装饰细条
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(accent.copy(alpha = 0.7f), accent, accent.copy(alpha = 0.7f)),
+                                            ),
+                                        ),
                                 )
-                                Spacer(Modifier.height(16.dp))
-                                // 码号文字单独显示（对齐 H5 原版 displayValue:false）
-                                Text(
-                                    code.content,
-                                    fontSize = 20.sp,
-                                    letterSpacing = 3.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1A1B23),
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 16.dp, bottom = 18.dp, start = 12.dp, end = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    // 倒计时徽章：局部 collect，秒跳只重组这一小块
-                                    CountdownBadge(vm)
-                                    Box(
+                                    Row(
                                         Modifier
-                                            .height(28.dp)
-                                            .background(
-                                                com.schedule.rachelding.ui.theme.cds.CdsSurface.s1,
-                                                RoundedCornerShape(50),
-                                            )
-                                            .padding(horizontal = 12.dp),
-                                        contentAlignment = Alignment.Center,
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
-                                        Text(
-                                            "单击刷新 · 双击全屏",
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            color = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            CdsStatusDot(
+                                                color = accent,
+                                                size = 8.dp,
+                                                mode = CdsDotMode.Breathing,
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "${selectedPlatform.label} · 身份凭证",
+                                                fontSize = 14.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CodeCardInk,
+                                            )
+                                        }
+                                        CodeHintPill("双击放大")
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+
+                                    // 黄金条码比例（约 3.4:1，100dp 高 × 满宽）：修长舒展、美观且扫码灵敏
+                                    BarcodeImage(
+                                        content = code.content,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(100.dp),
+                                        width = 1600,
+                                        height = 460,
+                                        contentScale = ContentScale.FillBounds,
+                                        contentDescription = "身份码条形码",
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    // 下方编码克制缩小，把视觉主角留给条码本身
+                                    Text(
+                                        code.content,
+                                        fontSize = 13.sp,
+                                        letterSpacing = 1.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Medium,
+                                        color = CodeCardInk2,
+                                        maxLines = 1,
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CountdownBadge(vm)
+                                        CodeHintPill("轻触刷新")
                                     }
                                 }
                             }
                         }
 
-                        // 未登录提示
-                        if (state.isReal[state.selected] == false) {
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                "⚠ 该平台未登录，请到「我的」页登录后查看身份码",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        // 未登录提示条
+                        if (state.isReal[selectedPlatform] == false) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(CdsRadius.lg))
+                                    .background(CdsRole.dangerSoft)
+                                    .border(0.6.dp, CdsRole.danger.copy(alpha = 0.35f), RoundedCornerShape(CdsRadius.lg))
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = CdsRole.danger,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    "当前平台未登录，请切换至「我的」页完成登录以获取真实身份码",
+                                    fontSize = 12.sp,
+                                    color = CdsRole.danger,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
                         }
 
                         Spacer(Modifier.height(16.dp))
 
                         // ===== 快捷操作行 =====
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.emilEnter(rememberEmilEnter(2, "actions")),
-                        ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             com.schedule.rachelding.ui.theme.cds.CdsButton(
                                 text = "全屏亮码",
                                 onClick = { fullscreen = true },
@@ -321,6 +380,7 @@ fun IdCodeScreen(vm: MainViewModel) {
                             )
                         }
                     }
+                }
                 }
             }
         }
@@ -459,7 +519,7 @@ fun IdCodeScreen(vm: MainViewModel) {
                                     code.content,
                                     fontSize = 13.sp,
                                     letterSpacing = 1.sp,
-                                    color = Color(0xFF1A1B23),
+                                    color = com.schedule.rachelding.ui.theme.cds.CdsText.primary,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
@@ -475,6 +535,31 @@ fun IdCodeScreen(vm: MainViewModel) {
     }
 }
 
+/** 身份码白卡专用令牌（固定浅底，不随深浅色翻转） */
+private val CodeCardBg = Color.White
+private val CodeCardInk = Color(0xFF141416)
+private val CodeCardInk2 = Color(0xFF555860)
+private val CodeCardPillBg = Color(0xFF141416).copy(alpha = 0.06f)
+
+/** 白卡上的小徽章：淡灰底 + 深灰字（比深色胶囊贴在白卡上干净） */
+@Composable
+private fun CodeHintPill(text: String) {
+    Box(
+        Modifier
+            .height(28.dp)
+            .background(CodeCardPillBg, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            fontSize = 12.sp,
+            maxLines = 1,
+            color = CodeCardInk2,
+        )
+    }
+}
+
 /**
  * 倒计时徽章：独立 collect MainViewModel.countdown，每秒跳动只重组这一个徽章，
  * 身份码页其余内容（条码/卡片/分段控件）零重组 —— v1.0.10「每秒掉帧一次」的第二根因修复点。
@@ -483,20 +568,7 @@ fun IdCodeScreen(vm: MainViewModel) {
 private fun CountdownBadge(vm: MainViewModel) {
     val sec by vm.countdown.collectAsState()
     sec?.let {
-        Box(
-            Modifier
-                .height(28.dp)
-                .background(com.schedule.rachelding.ui.theme.cds.CdsSurface.s1, RoundedCornerShape(50))
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "服务端对齐刷新 ${it / 60}:${(it % 60).toString().padStart(2, '0')}",
-                fontSize = 12.sp,
-                maxLines = 1,
-                color = com.schedule.rachelding.ui.theme.cds.CdsText.secondary,
-            )
-        }
+        CodeHintPill("服务端对齐刷新 ${it / 60}:${(it % 60).toString().padStart(2, '0')}")
     }
 }
 

@@ -2,6 +2,7 @@ package com.aggapp.platform.sf
 
 import com.aggapp.core.model.Platform
 import com.aggapp.core.model.PlatformError
+import com.aggapp.platform.api.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -35,6 +36,15 @@ import java.io.IOException
 internal class SfMimpClient(private val http: OkHttpClient) {
 
     private val json = Json.Default
+
+    /**
+     * 会话 Cookie 轮换回调：响应 success=true 且带 Set-Cookie 时，合并出新 Cookie 串交给上层落盘。
+     * 之前只存登录那一刻的 Cookie，后续 Set-Cookie 全丢掉 —— 服务端一轮换，旧 Cookie 很快就失效。
+     */
+    var onCookieRefreshed: ((oldHeader: String, newHeader: String) -> Unit)? = null
+
+    /** 最近一次合并出来的 Cookie（登录流程里 mintStaticSeg 轮换时给调用方取用） */
+    @Volatile var lastMergedCookie: String? = null
 
     // ============ ① 发码（sf.md §2.5 ①） ============
 
@@ -87,6 +97,8 @@ internal class SfMimpClient(private val http: OkHttpClient) {
             // 逐条收 Set-Cookie（首段 kv），与浏览器 Cookie 形态对齐
             val cookies = linkedMapOf<String, String>()
             for (sc in r.headers("Set-Cookie")) {
+                // 过滤 Max-Age=0 / Expires=1970 的「删除型」Cookie：不过滤会把刚拿到的会话值覆盖成 deleted
+                if (isExpiredSetCookie(sc)) continue
                 val kv = sc.substringBefore(';')
                 val eq = kv.indexOf('=')
                 if (eq > 0) cookies[kv.substring(0, eq).trim()] = kv.substring(eq + 1).trim()
@@ -122,10 +134,10 @@ internal class SfMimpClient(private val http: OkHttpClient) {
             .header("Referer", MIMP_REFERER)
             .header("Cookie", cookieHeader)
             .build()
-        val env = exec(req)
+        val env = exec(req, cookieHeader)
         val code = (env["obj"] as? JsonPrimitive)?.contentOrNull
         if (env.optBool("success") == true && !code.isNullOrBlank()) code
-        else throw PlatformError.NeedRelogin(Platform.SF)
+        else throwMimpAuthOrParseError(env, "顺丰身份码获取失败")
     }
 
     // ============ ④ 待取快递列表（sf.md §5.3，2026-09-30 实测） ============
@@ -153,9 +165,9 @@ internal class SfMimpClient(private val http: OkHttpClient) {
             .header("Referer", MIMP_REFERER)
             .header("Cookie", cookieHeader)
             .build()
-        val env = exec(req)
+        val env = exec(req, cookieHeader)
         if (env.optBool("success") == true) env["obj"] as? JsonArray ?: JsonArray(emptyList())
-        else throw PlatformError.NeedRelogin(Platform.SF)
+        else throwMimpAuthOrParseError(env, "顺丰查询失败")
     }
 
     // ============ 内部工具 ============
@@ -200,17 +212,99 @@ internal class SfMimpClient(private val http: OkHttpClient) {
         }
     }
 
-    /** 统一执行：IO 异常 → NetworkError；非 2xx → NetworkError；响应须为 JSON 对象 */
-    private fun exec(request: Request): JsonObject {
+    /**
+     * 统一执行：IO 异常 → NetworkError；401 → NeedRelogin；非 2xx → NetworkError；
+     * 响应须为 JSON 对象；成功且带 Set-Cookie 时合并会话并回调 [onCookieRefreshed]。
+     */
+    private fun exec(request: Request, currentCookieHeader: String? = null): JsonObject {
         val resp = try {
             http.newCall(request).execute()
         } catch (e: IOException) {
             throw PlatformError.NetworkError(Platform.SF, e)
         }
         resp.use { r ->
+            if (r.code == 401) throw PlatformError.NeedRelogin(Platform.SF)
             if (!r.isSuccessful) throw PlatformError.NetworkError(Platform.SF, IOException("HTTP ${r.code}"))
-            return parseJson(r.body?.string().orEmpty())
+            val text = r.body?.string().orEmpty()
+            // 会话失效时 MIMP 有时回登录页 HTML 而不是 JSON
+            if (text.trimStart().startsWith("<")) throw PlatformError.NeedRelogin(Platform.SF)
+            val env = parseJson(text)
+            if (currentCookieHeader != null && env.optBool("success") == true) {
+                val setCookies = r.headers("Set-Cookie")
+                if (setCookies.isNotEmpty()) {
+                    mergeSetCookies(currentCookieHeader, setCookies)?.let { merged ->
+                        lastMergedCookie = merged
+                        onCookieRefreshed?.invoke(currentCookieHeader, merged)
+                    }
+                }
+            }
+            return env
         }
+    }
+
+    /**
+     * 失败归因：只有明确的登录/会话失效才抛 NeedRelogin；其余业务错误带真实 message 抛 ParseFailed。
+     * 之前 success=false 一律算「登录态失效」，服务端偶尔回限频/系统繁忙也会误报掉线。
+     */
+    private fun throwMimpAuthOrParseError(env: JsonObject, prefix: String): Nothing {
+        val errCode = (env.optStr("errorCode") ?: "").trim()
+        val errMsg = (env.optStr("errorMessage") ?: env.optStr("message") ?: "").trim()
+        try {
+            AppLog.w("SfMimp", "$prefix code=$errCode msg=${errMsg.take(120)}")
+        } catch (_: Throwable) { }
+        val upper = errCode.uppercase()
+        val auth = upper in AUTH_EXPIRED_CODES ||
+            AUTH_KEYWORDS.any { errMsg.contains(it, ignoreCase = true) } ||
+            (errCode.isEmpty() && errMsg.isEmpty())
+        if (auth) throw PlatformError.NeedRelogin(Platform.SF)
+        val text = errMsg.ifBlank { errCode }.ifBlank { "未知错误" }
+        throw PlatformError.ParseFailed(Platform.SF, "$prefix：$text")
+    }
+
+    private fun isExpiredSetCookie(setCookie: String): Boolean {
+        val parts = setCookie.split(';').map { it.trim() }
+        for (attr in parts.drop(1)) {
+            val low = attr.lowercase()
+            if (low.startsWith("max-age=")) {
+                val v = low.removePrefix("max-age=").trim().toLongOrNull()
+                if (v != null && v <= 0L) return true
+            }
+            if (low.startsWith("expires=") && attr.contains("1970")) return true
+        }
+        return false
+    }
+
+    /** 把响应的 Set-Cookie（跳过删除型）合并进现有 Cookie 头；没变化返回 null */
+    private fun mergeSetCookies(existingHeader: String, setCookies: List<String>): String? {
+        if (setCookies.isEmpty()) return null
+        val order = ArrayList<String>()
+        val map = LinkedHashMap<String, String>()
+        for (part in existingHeader.split(';')) {
+            val eq = part.indexOf('=')
+            if (eq <= 0) continue
+            val k = part.substring(0, eq).trim()
+            val v = part.substring(eq + 1).trim()
+            if (k.isNotEmpty() && v.isNotEmpty()) {
+                if (k !in map) order.add(k)
+                map[k] = v
+            }
+        }
+        var changed = false
+        for (sc in setCookies) {
+            if (isExpiredSetCookie(sc)) continue
+            val kv = sc.substringBefore(';')
+            val eq = kv.indexOf('=')
+            if (eq <= 0) continue
+            val k = kv.substring(0, eq).trim()
+            val v = kv.substring(eq + 1).trim()
+            if (k.isNotEmpty() && v.isNotEmpty() && map[k] != v) {
+                if (k !in map) order.add(k)
+                map[k] = v
+                changed = true
+            }
+        }
+        if (!changed) return null
+        return order.mapNotNull { k -> map[k]?.let { "$k=$it" } }.joinToString("; ")
     }
 
     private fun parseJson(text: String): JsonObject {
@@ -234,6 +328,15 @@ internal class SfMimpClient(private val http: OkHttpClient) {
         private const val MIMP_CHANNEL = "weixin"
         private const val MIMP_PLATFORM = "OTHER"
 
+        /** 明确的登录/会话失效错误码与文案关键词（其余业务错误不误判掉线） */
+        private val AUTH_EXPIRED_CODES = setOf(
+            "401", "10001", "10002", "100111", "NOT_LOGIN", "USER_NOT_LOGIN", "SESSION_EXPIRED", "S0001",
+        )
+        private val AUTH_KEYWORDS = listOf(
+            "未登录", "请登录", "请先登录", "登录失效", "登录已失效", "登录过期", "登录超时",
+            "重新登录", "会话失效", "会话已失效", "会话过期", "未认证",
+            "not login", "session expired", "session invalid", "login required",
+        )
         private const val MIMP_ORIGIN = "https://mcs-mimp-web.sf-express.com"
         private const val MIMP_REFERER =
             "https://mcs-mimp-web.sf-express.com/origin/a/mimp-member-right/campusZoneId"

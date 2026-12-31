@@ -18,6 +18,7 @@ import com.schedule.rachelding.data.model.CourseMeta
 import com.schedule.rachelding.data.model.PeriodTime
 import com.schedule.rachelding.data.model.defaultPeriodTimes
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
@@ -79,6 +80,7 @@ const val DEFAULT_UPDATE_MANIFEST =
     "https://gitee.com/A3238267611/SchedR/raw/main/update.json"
 
 data class AppSettings(
+    val courseScope: String = "",
     val account: String = "",
     val passwordEnc: String = "",
     val baseUrl: String = DEFAULT_BASE_URL,
@@ -96,10 +98,17 @@ data class AppSettings(
      */
     val studyBaseUrl: String = "",
     val rememberPassword: Boolean = true,
-    val predictiveBack: Boolean = false,
     /** 外观：system / light / dark */
     val themeMode: String = "system",
     val styleMode: String = "lively",
+    /** 主题风格（BackdropTheme.stored）；空 = 自动（浅 SwissInstrument / 深 NothingDark） */
+    val backdropTheme: String = "",
+    /** 背景纹理叠加 */
+    val textureOverlay: Boolean = true,
+    /** 字体模式：normal 瑞士仪器 / dot 点阵工业 */
+    val fontStyle: String = "normal",
+    /** 自定义背景图片（应用私有目录绝对路径，空 = 不用） */
+    val customBackdropPath: String = "",
     /**
      * 小组件外观：深浅。system / light / dark
      *
@@ -181,6 +190,12 @@ data class AppSettings(
     val alarmFirstTime: String = "07:45",
     /** 只有第二大节（第 3、4 小节）有课时的闹钟时间，HH:mm */
     val alarmSecondTime: String = "09:40",
+    /**
+     * 闹钟方式：
+     *   "notification" = 应用通知（默认，AlarmManager 到点由本 App 发闹钟通知）
+     *   "clock"        = 系统时钟（2.1.148 行为：写入系统「时钟」App，需要 root 权限）
+     */
+    val alarmMode: String = "notification",
     /** 当前已设置的闹钟描述，用于设置页回显（空串表示当前没设） */
     val alarmTodayNote: String = "",
     /**
@@ -196,6 +211,8 @@ data class AppSettings(
     val weatherLat: Double = 0.0,
     val weatherLon: Double = 0.0,
     val weatherCity: String = "",
+    /** 可选：用户自己的彩云天气 API Token（留空则使用默认公共测试 Token，受限时自动回退 Open-Meteo） */
+    val caiyunToken: String = "",
     /** 上课提醒总开关 */
     val classReminderEnabled: Boolean = true,
     /** 课前提醒（提前 N 分钟） */
@@ -222,8 +239,11 @@ data class AppSettings(
     val busyBlocks: List<BusyBlock> = emptyList(),
     /** 用户点了「不再提示这个版本」的版本号，同一个版本不再弹更新 */
     val skippedUpdateVersion: String = "",
+    /** 后台通知栏已经提醒过的版本号，同一版本只通知一次 */
+    val notifiedUpdateVersion: String = "",
     /** 上次检查更新的时间（毫秒），用于自动检查的频控 */
     val lastUpdateCheckAt: Long = 0L,
+    val lastUpdateAttemptAt: Long = 0L,
     /** 更新清单地址（空 = 未配置）。支持自定义 JSON 或 GitHub Releases API */
     val updateManifestUrl: String = DEFAULT_UPDATE_MANIFEST,
 ) {
@@ -293,11 +313,16 @@ data class AppSettings(
     /** 时段的可读描述，供界面展示。 */
     fun pollWindowText(): String = "$pollWindowStart – $pollWindowEnd"
 
-    fun periodTimes(): List<PeriodTime> {
-        val raw = if (periodTimesJson.isBlank()) defaultPeriodTimes()
+    private val resolvedPeriods by lazy(LazyThreadSafetyMode.PUBLICATION) { decodePeriods() }
+    fun periodTimes(): List<PeriodTime> = resolvedPeriods
+
+    private fun decodePeriods(): List<PeriodTime> {
+        val preset = if (com.schedule.rachelding.data.SchoolBackend.detect(baseUrl) == "wzzy")
+            com.schedule.rachelding.data.model.PeriodPreset.WZZY else com.schedule.rachelding.data.model.PeriodPreset.TGU
+        val raw = if (periodTimesJson.isBlank()) preset.times()
         else runCatching {
             json.decodeFromString(ListSerializer(PeriodTime.serializer()), periodTimesJson)
-        }.getOrDefault(defaultPeriodTimes())
+        }.getOrElse { preset.times() }
         // 内置作息最多 13 节（梧州职业学院），只截掉超出的脏数据，不按 10 节砍。
         return raw.filter { it.period in 1..com.schedule.rachelding.data.model.PeriodPreset.MAX_PERIODS }
             .sortedBy { it.period }
@@ -312,17 +337,29 @@ private val metaMapSerializer = MapSerializer(String.serializer(), CourseMeta.se
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "timetable_settings")
 
+internal const val BACKDROP_FILE = "backdrop_custom.img"
+
+internal fun backdropFileName(value: String): String =
+    if (java.io.File(value).name == BACKDROP_FILE) BACKDROP_FILE else ""
+
+internal fun backdropPath(context: Context, value: String): String =
+    if (backdropFileName(value).isEmpty()) "" else java.io.File(context.filesDir, BACKDROP_FILE).absolutePath
+
 class SettingsStore(private val context: Context) {
 
     private object Keys {
+        val legacyCourses = stringPreferencesKey("legacy_course_owner")
         val account = stringPreferencesKey("account")
         val passwordEnc = stringPreferencesKey("password_enc")
         val baseUrl = stringPreferencesKey("base_url")
         val studyBaseUrl = stringPreferencesKey("study_base_url")
         val rememberPassword = booleanPreferencesKey("remember_password")
-        val predictiveBack = booleanPreferencesKey("predictive_back")
     val themeMode = stringPreferencesKey("theme_mode")
         val styleMode = stringPreferencesKey("style_mode")
+        val backdropTheme = stringPreferencesKey("backdrop_theme")
+        val textureOverlay = booleanPreferencesKey("texture_overlay")
+        val fontStyle = stringPreferencesKey("font_style")
+        val customBackdropPath = stringPreferencesKey("custom_backdrop_path")
         val widgetDarkMode = stringPreferencesKey("widget_dark_mode")
         val welcomeInitialized = booleanPreferencesKey("welcome_initialized")
         val welcomeCompleted = booleanPreferencesKey("welcome_completed")
@@ -352,6 +389,7 @@ class SettingsStore(private val context: Context) {
         val pollWindowEnd = stringPreferencesKey("poll_window_end")
         val alarmFirstTime = stringPreferencesKey("alarm_first_time")
         val alarmSecondTime = stringPreferencesKey("alarm_second_time")
+        val alarmMode = stringPreferencesKey("alarm_mode")
         val alarmTodayNote = stringPreferencesKey("alarm_today_note")
         val alarmExactOk = booleanPreferencesKey("alarm_exact_ok")
         val nickname = stringPreferencesKey("nickname")
@@ -359,6 +397,7 @@ class SettingsStore(private val context: Context) {
         val weatherLat = stringPreferencesKey("weather_lat")
         val weatherLon = stringPreferencesKey("weather_lon")
         val weatherCity = stringPreferencesKey("weather_city")
+        val caiyunToken = stringPreferencesKey("weather_caiyun_token")
         val classReminderEnabled = booleanPreferencesKey("class_reminder_enabled")
         val classReminderBefore = booleanPreferencesKey("class_reminder_before")
         val classReminderOnStart = booleanPreferencesKey("class_reminder_on_start")
@@ -375,27 +414,80 @@ class SettingsStore(private val context: Context) {
         val customCourses = stringPreferencesKey("custom_courses_json")
         val busyBlocks = stringPreferencesKey("busy_blocks_json")
         val skippedUpdateVersion = stringPreferencesKey("skipped_update_version")
+        val notifiedUpdateVersion = stringPreferencesKey("notified_update_version")
+        val lastUpdateAttemptAt = longPreferencesKey("last_update_attempt_at")
         val lastUpdateCheckAt = longPreferencesKey("last_update_check_at")
         val updateManifestUrl = stringPreferencesKey("update_manifest_url")
     }
 
-    val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
-        AppSettings(
+    private fun owner(p: Preferences) = courseOwner(p[Keys.baseUrl].orEmpty().ifBlank { DEFAULT_BASE_URL }, p[Keys.account].orEmpty())
+
+    private fun scopeOf(p: Preferences, selected: TermSpec? = null): String {
+        val term = selected ?: if ((p[Keys.lastXnm] ?: 0) > 0 && (p[Keys.lastTerm] ?: 0) > 0)
+            TermSpec(p[Keys.lastXnm]!!, p[Keys.lastTerm]!!) else TermCalculator.autoTerm()
+        return "${owner(p)}_${term.xnm}_${term.term}"
+    }
+
+    private fun rememberOwner(p: androidx.datastore.preferences.core.MutablePreferences) {
+        if (p[Keys.legacyCourses] == null) p[Keys.legacyCourses] = scopeOf(p)
+    }
+
+    private fun switchOwner(p: androidx.datastore.preferences.core.MutablePreferences, base: String, account: String) {
+        rememberOwner(p)
+        val before = owner(p)
+        val after = courseOwner(base.ifBlank { DEFAULT_BASE_URL }, account)
+        if (before == after) return
+        for (key in listOf(Keys.lastXnm, Keys.lastTerm, Keys.termStartXnm, Keys.termStartTerm)) {
+            val old = intPreferencesKey("${key.name}_$before")
+            p[key]?.let { p[old] = it } ?: p.remove(old)
+            p.remove(key)
+            p[intPreferencesKey("${key.name}_$after")]?.let { p[key] = it }
+        }
+        for (key in listOf(Keys.lastSyncAt, Keys.termStart)) {
+            val old = longPreferencesKey("${key.name}_$before")
+            p[key]?.let { p[old] = it } ?: p.remove(old)
+            p.remove(key)
+            p[longPreferencesKey("${key.name}_$after")]?.let { p[key] = it }
+        }
+    }
+
+    private fun scoped(key: Preferences.Key<String>, scope: String) =
+        if (scope.isEmpty()) key else stringPreferencesKey("${key.name}_$scope")
+
+    private data class Snapshot(val data: Preferences, val term: TermSpec?, val fallback: TermSpec, val value: AppSettings)
+    private var snapshot: Snapshot? = null
+
+    @Synchronized private fun decode(p: Preferences, selected: TermSpec? = null): AppSettings {
+        val fallback = TermCalculator.autoTerm()
+        snapshot?.let { if (it.data === p && it.term == selected && it.fallback == fallback) return it.value }
+        return decodeSnapshot(p, selected).also { snapshot = Snapshot(p, selected, fallback, it) }
+    }
+
+    val flow: Flow<AppSettings> = context.dataStore.data.map { decode(it) }.flowOn(kotlinx.coroutines.Dispatchers.Default)
+    private fun decodeSnapshot(p: Preferences, selected: TermSpec?): AppSettings {
+        val scope = scopeOf(p, selected).takeUnless { it == (p[Keys.legacyCourses] ?: scopeOf(p)) }.orEmpty()
+        val termKey = longPreferencesKey("term_start_${scopeOf(p, selected)}")
+        val savedTerm = selected ?: if ((p[Keys.lastXnm] ?: 0) > 0) TermSpec(p[Keys.lastXnm]!!, p[Keys.lastTerm] ?: 1) else TermCalculator.autoTerm()
+        return AppSettings(
+            courseScope = scope,
             account = p[Keys.account].orEmpty(),
             passwordEnc = p[Keys.passwordEnc].orEmpty(),
             baseUrl = p[Keys.baseUrl]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL,
             studyBaseUrl = p[Keys.studyBaseUrl].orEmpty(),
             rememberPassword = p[Keys.rememberPassword] ?: true,
-            predictiveBack = p[Keys.predictiveBack] ?: false,
             themeMode = p[Keys.themeMode] ?: "system",
         styleMode = p[Keys.styleMode] ?: "lively",
+            backdropTheme = p[Keys.backdropTheme].orEmpty(),
+            textureOverlay = p[Keys.textureOverlay] ?: true,
+            fontStyle = p[Keys.fontStyle] ?: "normal",
+            customBackdropPath = backdropPath(context, p[Keys.customBackdropPath].orEmpty()),
             widgetDarkMode = p[Keys.widgetDarkMode] ?: "system",
             welcomeInitialized = p[Keys.welcomeInitialized] ?: false,
             welcomeCompleted = p[Keys.welcomeCompleted] ?: false,
             welcomeStep = (p[Keys.welcomeStep] ?: 0).coerceIn(0, WelcomeProgress.LAST_STEP),
-            termStartEpochDay = p[Keys.termStart] ?: 0L,
-            termStartXnm = p[Keys.termStartXnm] ?: 0,
-            termStartTerm = p[Keys.termStartTerm] ?: 0,
+            termStartEpochDay = p[termKey] ?: p[Keys.termStart] ?: 0L,
+            termStartXnm = if (p[termKey] != null) savedTerm.xnm else p[Keys.termStartXnm] ?: 0,
+            termStartTerm = if (p[termKey] != null) savedTerm.term else p[Keys.termStartTerm] ?: 0,
             lastXnm = p[Keys.lastXnm] ?: 0,
             lastTerm = p[Keys.lastTerm] ?: 0,
             lastSyncAt = p[Keys.lastSyncAt] ?: 0L,
@@ -417,18 +509,20 @@ class SettingsStore(private val context: Context) {
             autoAlarmEnabled = p[Keys.autoAlarmEnabled] ?: false,
             alarmFirstTime = p[Keys.alarmFirstTime] ?: "07:45",
             alarmSecondTime = p[Keys.alarmSecondTime] ?: "09:40",
+            alarmMode = if (p[Keys.alarmMode] == "clock") "clock" else "notification",
             alarmTodayNote = p[Keys.alarmTodayNote].orEmpty(),
             alarmExactPermissionOk = p[Keys.alarmExactOk] ?: true,
             nickname = p[Keys.nickname].orEmpty(),
             weatherLat = p[Keys.weatherLat]?.toDoubleOrNull() ?: 0.0,
             weatherLon = p[Keys.weatherLon]?.toDoubleOrNull() ?: 0.0,
             weatherCity = p[Keys.weatherCity].orEmpty(),
+            caiyunToken = p[Keys.caiyunToken].orEmpty(),
             classReminderEnabled = p[Keys.classReminderEnabled] ?: true,
             classReminderBefore = p[Keys.classReminderBefore] ?: true,
             classReminderOnStart = p[Keys.classReminderOnStart] ?: true,
             classReminderOnEnd = p[Keys.classReminderOnEnd] ?: false,
             classReminderAdvanceMinutes = p[Keys.classReminderAdvance] ?: 20,
-            hiddenCourses = p[Keys.hiddenCourses]
+            hiddenCourses = p[scoped(Keys.hiddenCourses, scope)]
                 ?.let { raw -> runCatching { json.decodeFromString(HIDDEN_SERIALIZER, raw) }.getOrNull() }
                 ?.toSet()
                 ?: emptySet(),
@@ -449,7 +543,7 @@ class SettingsStore(private val context: Context) {
             manualExams = p[Keys.manualExams]?.let { raw ->
                 runCatching { json.decodeFromString(ListSerializer(ManualExam.serializer()), raw) }.getOrNull()
             }.orEmpty(),
-            customCourses = p[Keys.customCourses]
+            customCourses = p[scoped(Keys.customCourses, scope)]
                 ?.let { raw ->
                     runCatching {
                         Json.decodeFromString(ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()), raw)
@@ -471,12 +565,16 @@ class SettingsStore(private val context: Context) {
                 }
                 ?: emptyList(),
             skippedUpdateVersion = p[Keys.skippedUpdateVersion].orEmpty(),
+            notifiedUpdateVersion = p[Keys.notifiedUpdateVersion].orEmpty(),
             lastUpdateCheckAt = p[Keys.lastUpdateCheckAt] ?: 0L,
+            lastUpdateAttemptAt = p[Keys.lastUpdateAttemptAt] ?: 0L,
             updateManifestUrl = p[Keys.updateManifestUrl] ?: DEFAULT_UPDATE_MANIFEST,
         )
     }
 
-    suspend fun first(): AppSettings = flow.first()
+    suspend fun first(term: TermSpec? = null): AppSettings = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        decode(context.dataStore.data.first(), term)
+    }
 
     suspend fun initializeWelcome(hasExistingProfile: Boolean) = context.dataStore.edit { p ->
         if (p[Keys.welcomeInitialized] != true) {
@@ -505,6 +603,7 @@ class SettingsStore(private val context: Context) {
 
     suspend fun saveCredentials(account: String, password: String?, baseUrl: String, remember: Boolean) {
         context.dataStore.edit { p ->
+            switchOwner(p, baseUrl, account)
             p[Keys.account] = account
             if (password != null && remember) {
                 p[Keys.passwordEnc] = runCatching { Crypto.encrypt(password) }.getOrDefault("")
@@ -516,7 +615,7 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    suspend fun setBaseUrl(value: String) = context.dataStore.edit { it[Keys.baseUrl] = value }
+    suspend fun setBaseUrl(value: String) = context.dataStore.edit { switchOwner(it, value, it[Keys.account].orEmpty()); it[Keys.baseUrl] = value }
 
     /** 学习页学校：空串 = 跟课表同一所 */
     suspend fun setStudyBaseUrl(value: String) = context.dataStore.edit {
@@ -537,25 +636,38 @@ class SettingsStore(private val context: Context) {
         remember: Boolean,
     ) {
         context.dataStore.edit { p ->
+            switchOwner(p, baseUrl, account)
             if (account.isBlank()) p.remove(Keys.account) else p[Keys.account] = account
             if (passwordEnc.isBlank()) p.remove(Keys.passwordEnc) else p[Keys.passwordEnc] = passwordEnc
             p[Keys.baseUrl] = baseUrl
             p[Keys.rememberPassword] = remember
         }
     }
-    suspend fun setPredictiveBack(value: Boolean) = context.dataStore.edit { it[Keys.predictiveBack] = value }
     suspend fun setThemeMode(value: String) = context.dataStore.edit { it[Keys.themeMode] = value }
     suspend fun setStyleMode(value: String) = context.dataStore.edit { it[Keys.styleMode] = value }
+    suspend fun setBackdropTheme(value: String) = context.dataStore.edit { it[Keys.backdropTheme] = value }
+    suspend fun setTextureOverlay(value: Boolean) = context.dataStore.edit { it[Keys.textureOverlay] = value }
+    suspend fun setFontStyle(value: String) = context.dataStore.edit { it[Keys.fontStyle] = value }
+    suspend fun setCustomBackdropPath(value: String) = context.dataStore.edit {
+        it[Keys.customBackdropPath] = backdropFileName(value)
+    }
 
     suspend fun setWidgetDarkMode(value: String) =
         context.dataStore.edit { it[Keys.widgetDarkMode] = value }
-    suspend fun setTermStartEpochDay(value: Long, term: TermSpec) = context.dataStore.edit {
+    suspend fun setTermStartEpochDay(value: Long, term: TermSpec, expected: AppSettings? = null) = context.dataStore.edit {
+        if (expected != null && owner(it) != courseOwner(expected.baseUrl, expected.account)) return@edit
+        val key = longPreferencesKey("term_start_${scopeOf(it, term)}")
+        if (expected != null && it[key] != null) return@edit
+        it[key] = value
+        if (scopeOf(it, term) != scopeOf(it)) return@edit
         it[Keys.termStart] = value
         it[Keys.termStartXnm] = term.xnm
         it[Keys.termStartTerm] = term.term
     }
 
-    suspend fun setLastSync(xnm: Int, term: Int, at: Long) = context.dataStore.edit {
+    suspend fun setLastSync(xnm: Int, term: Int, at: Long, expected: AppSettings? = null) = context.dataStore.edit {
+        if (expected != null && owner(it) != courseOwner(expected.baseUrl, expected.account)) return@edit
+        rememberOwner(it)
         val previousRank = (it[Keys.lastXnm] ?: 0) * 3 + (it[Keys.lastTerm] ?: 0)
         val incomingRank = xnm * 3 + term
         if (incomingRank > previousRank || (incomingRank == previousRank && at >= (it[Keys.lastSyncAt] ?: 0L))) {
@@ -661,6 +773,10 @@ class SettingsStore(private val context: Context) {
         it[Keys.alarmSecondTime] = value
     }
 
+    suspend fun setAlarmMode(value: String) = context.dataStore.edit {
+        it[Keys.alarmMode] = if (value == "clock") "clock" else "notification"
+    }
+
     suspend fun setAlarmTodayNote(value: String) = context.dataStore.edit {
         it[Keys.alarmTodayNote] = value
     }
@@ -686,6 +802,11 @@ class SettingsStore(private val context: Context) {
         it.remove(Keys.weatherCity)
     }
 
+    suspend fun setCaiyunToken(value: String) = context.dataStore.edit {
+        val cleaned = value.trim().take(64)
+        if (cleaned.isEmpty()) it.remove(Keys.caiyunToken) else it[Keys.caiyunToken] = cleaned
+    }
+
     suspend fun setClassReminderEnabled(value: Boolean) = context.dataStore.edit {
         it[Keys.classReminderEnabled] = value
     }
@@ -706,9 +827,9 @@ class SettingsStore(private val context: Context) {
         it[Keys.classReminderAdvance] = minutes.coerceIn(0, 120)
     }
 
-    suspend fun setHiddenCourses(hidden: Set<String>) = context.dataStore.edit {
-        if (hidden.isEmpty()) it.remove(Keys.hiddenCourses)
-        else it[Keys.hiddenCourses] = json.encodeToString(HIDDEN_SERIALIZER, hidden.toList())
+    suspend fun setHiddenCourses(hidden: Set<String>, scope: String) = context.dataStore.edit {
+        if (hidden.isEmpty()) it.remove(scoped(Keys.hiddenCourses, scope))
+        else it[scoped(Keys.hiddenCourses, scope)] = json.encodeToString(HIDDEN_SERIALIZER, hidden.toList())
     }
 
     /** 设置课程标签（类型/学分/硬核） */
@@ -726,29 +847,15 @@ class SettingsStore(private val context: Context) {
      * 课表会把自定义课**追加**到教务课表后面，结果是同名课程出现两次。
      * 这里先把旧记录摘掉再写入，编辑才是「改」而不是「复制一份」。
      */
-    suspend fun upsertCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) =
+    suspend fun upsertCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse, scope: String) =
         context.dataStore.edit { p ->
             val ser = ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer())
-            val cur = runCatching {
-                Json.decodeFromString(ser, p[Keys.customCourses] ?: "[]")
-            }.getOrNull() ?: emptyList()
+            val cur = json.decodeFromString(ser, p[scoped(Keys.customCourses, scope)] ?: "[]")
 
-            // 同一个「时段位」上只留一条：改完地点/教师后不应新旧并存。
-            //
-            // ★ 周次不参与这里的判定。编辑课程时改的正是起止周，
-            //   如果把 startWeek/endWeek 算进 key，「把结束周 16 改成 15」
-            //   这一改反而匹配不到旧记录 —— 旧覆盖版留着、新的一条也写进去，
-            //   两条都顶掉教务课，周视图里照样按旧周次出现。
-            //   名称参与判定：同一格上不同名的手动课（体育单周/选修双周之类）
-            //   仍然各留一条，不会被吞掉。
-            val next = cur.filterNot {
-                it.name == c.name &&
-                    it.dayOfWeek == c.dayOfWeek &&
-                    it.startPeriod == c.startPeriod &&
-                    it.endPeriod == c.endPeriod
-            } + c
+            val id = c.originalKey.ifBlank { c.toCourseBlock().stableKey }
+        val next = cur.filterNot { it.toCourseBlock().stableKey == id } + c
 
-            p[Keys.customCourses] = json.encodeToString(ser, next)
+        p[scoped(Keys.customCourses, scope)] = json.encodeToString(ser, next)
         }
 
     /** 只更新当前课表账号的考试。查询失败不调用，明确空结果只清教务部分。 */
@@ -774,23 +881,21 @@ class SettingsStore(private val context: Context) {
     }
 
     /** 添加/删除用户手动课程 */
-    suspend fun addCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = context.dataStore.edit { p ->
-        val cur = runCatching {
-            Json.decodeFromString(ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()), p[Keys.customCourses] ?: "[]")
-        }.getOrNull() ?: emptyList()
-        p[Keys.customCourses] = json.encodeToString(
-            ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()),
-            cur + c,
-        )
+    suspend fun addCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse, scope: String) = addCustomCourses(listOf(c), scope)
+
+    suspend fun addCustomCourses(courses: List<com.schedule.rachelding.data.model.CustomCourse>, scope: String,
+        expected: List<com.schedule.rachelding.data.model.CustomCourse>? = null) = context.dataStore.edit { p ->
+        val serializer = ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer())
+        val current = Json.decodeFromString(serializer, p[scoped(Keys.customCourses, scope)] ?: "[]")
+        check(expected == null || current == expected) { "课表已变化，请重新排课" }
+        p[scoped(Keys.customCourses, scope)] = json.encodeToString(serializer, current + courses)
     }
 
-    suspend fun removeCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = context.dataStore.edit { p ->
-        val cur = runCatching {
-            Json.decodeFromString(ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()), p[Keys.customCourses] ?: "[]")
-        }.getOrNull() ?: emptyList()
+    suspend fun removeCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse, scope: String) = context.dataStore.edit { p ->
+        val cur = json.decodeFromString(ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()), p[scoped(Keys.customCourses, scope)] ?: "[]")
         val next = cur.filterNot { it == c }
-        if (next.isEmpty()) p.remove(Keys.customCourses)
-        else p[Keys.customCourses] = json.encodeToString(
+        if (next.isEmpty()) p.remove(scoped(Keys.customCourses, scope))
+        else p[scoped(Keys.customCourses, scope)] = json.encodeToString(
             ListSerializer(com.schedule.rachelding.data.model.CustomCourse.serializer()),
             next,
         )
@@ -827,9 +932,14 @@ class SettingsStore(private val context: Context) {
         it[Keys.skippedUpdateVersion] = version
     }
 
+    suspend fun recordNotifiedUpdateVersion(version: String) = context.dataStore.edit {
+        it[Keys.notifiedUpdateVersion] = version
+    }
+
     /** 记录一次检查更新的时间（自动检查的频控用） */
-    suspend fun setLastUpdateCheckAt(at: Long) = context.dataStore.edit {
-        it[Keys.lastUpdateCheckAt] = at
+    suspend fun recordUpdateCheck(at: Long, success: Boolean) = context.dataStore.edit {
+        it[Keys.lastUpdateAttemptAt] = at
+        if (success) it[Keys.lastUpdateCheckAt] = at
     }
 
     /**
@@ -843,6 +953,7 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun logout() = context.dataStore.edit {
+        switchOwner(it, it[Keys.baseUrl].orEmpty(), "")
         it.remove(Keys.account)
         it.remove(Keys.passwordEnc)
         it.remove(Keys.lastXnm)

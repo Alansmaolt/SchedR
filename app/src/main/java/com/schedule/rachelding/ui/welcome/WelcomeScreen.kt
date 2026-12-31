@@ -22,6 +22,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -46,7 +48,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,14 +55,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.schedule.rachelding.SyncScheduler
-import com.schedule.rachelding.R
 import kotlinx.coroutines.delay
 import com.schedule.rachelding.data.TermCalculator
 import com.schedule.rachelding.ui.MainUiState
 import com.schedule.rachelding.ui.MainViewModel
 import com.schedule.rachelding.ui.common.ServiceMessage
 import com.schedule.rachelding.ui.login.TeachingLoginForm
-import com.schedule.rachelding.ui.navigation.LocalPredictiveBack
 import com.schedule.rachelding.ui.navigation.PageStack
 import com.schedule.rachelding.ui.navigation.PageMotion
 import com.schedule.rachelding.ui.profile.*
@@ -73,7 +72,7 @@ import com.schedule.rachelding.ui.xuexitong.XuexitongViewModel
 private enum class WelcomeStep(val label: String, val title: String, val subtitle: String) {
     INTRO("欢迎", "欢迎使用 SchedR", "课程、日程与提醒，一站搞定"),
     TEACHING("教务", "连接教务账户", "使用学校教务系统的学号和密码，导入本学期课表。"),
-    SERVICES("服务", "连接校园服务", "连接 U净 与学习通账户，按需登录；不登录也能先用课表。"),
+    SERVICES("服务", "连接校园服务", "连接 U净、学习通与哈啰账户，按需登录；不登录也能先用课表。"),
     PREFERENCES("偏好", "按你的习惯看课表", "调整常用设置，之后也能在“我的”里修改。"),
     READY("完成", "设置好了", "你的校园日常，准备就绪。"),
 }
@@ -95,6 +94,14 @@ fun WelcomeScreen(mainModel: MainViewModel) {
     val currentIcon by mainModel.iconStyle.collectAsStateWithLifecycle()
     // U净 与主界面共用同一个 Activity 级 ViewModel（同 key），登录态与「U净」页实时互通。
     val context = LocalContext.current
+    // 哈啰账户（本机加密存储）：欢迎页服务步可直接登录 / 查看登录态
+    val hbStore = remember(context) { com.schedule.rachelding.hellobike.HbStore(context.applicationContext) }
+    var hbPhone by remember { mutableStateOf("") }
+    var showHellobike by rememberSaveable { mutableStateOf(false) }
+    fun refreshHbAccount() {
+        hbPhone = runCatching { hbStore.account()?.phone.orEmpty() }.getOrDefault("")
+    }
+    LaunchedEffect(Unit) { refreshHbAccount() }
     val ujingFactory = remember(context) {
         com.schedule.rachelding.ui.ujing.UJingViewModel.Factory(
             com.schedule.rachelding.data.ujing.UJingStore(context.applicationContext),
@@ -131,7 +138,6 @@ fun WelcomeScreen(mainModel: MainViewModel) {
 
     val pages = WelcomeStep.entries.take(step + 1).map { it.name } + listOfNotNull(service)
     WelcomeTheme {
-        CompositionLocalProvider(LocalPredictiveBack provides main.settings.predictiveBack) {
             val isService = service != null
             val current = WelcomeStep.entries[step]
             val canContinue = !busy && (current != WelcomeStep.TEACHING ||
@@ -186,7 +192,7 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                     ServiceMessage(xuexitong.message, xuexitong.error)
                                 }
                                 else -> when (current) {
-                                    WelcomeStep.INTRO -> WelcomeIntro()
+                                    WelcomeStep.INTRO -> WelcomeIntro(currentIcon)
                                     WelcomeStep.TEACHING -> TeachingSetup(main, mainModel)
                                     WelcomeStep.SERVICES -> {
                                         SettingsSection {
@@ -196,24 +202,33 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                             SetupAccountItem("学习通账户", CdsIcons.Notifications,
                                                 if (xuexitong.loggedIn) maskAccount(xuexitong.phone).ifBlank { "网页登录" } else "自动汇总作业、签到与课程公告",
                                                 xuexitong.loggedIn && !xuexitong.sessionExpired, xuexitong.busy) { service = "xuexitong" }
+                                            SetupAccountItem("哈啰账户", CdsIcons.DirectionsBike,
+                                                if (hbPhone.isNotBlank()) maskAccount(hbPhone) else "手机号 + 验证码登录，扫码骑行与骑行卡",
+                                                hbPhone.isNotBlank(), false) { showHellobike = true }
                                         }
+                                        SettingsHint("外卖柜（微信授权）、快递平台（拼多多 / 淘宝）也能登录，之后在「服务」页右上角「我的」里随时添加。")
                                     }
                                     WelcomeStep.PREFERENCES -> {
                                         SettingsSection("外观") {
                                             Column(Modifier.fillMaxWidth().padding(CdsSpace.lg),
                                                 verticalArrangement = Arrangement.spacedBy(CdsSpace.md)) {
-                                                Text("深浅模式", color = InkMid, fontSize = CdsType.bodySm)
-                                                CdsSegmented(
-                                                    items = listOf("跟随系统", "浅色", "深色"),
-                                                    selectedIndex = ThemeMode.entries.indexOf(ThemeMode.of(main.settings.themeMode)),
-                                                    onSelect = { i -> mainModel.setThemeMode(ThemeMode.entries[i]) },
-                                                )
-                                                Text("界面风格", color = InkMid, fontSize = CdsType.bodySm)
-                                                CdsSegmented(
-                                                    items = listOf("经典", "极简", "质感", "活泼"),
-                                                    selectedIndex = StyleMode.entries.indexOf(StyleMode.of(main.settings.styleMode)),
-                                                    onSelect = { i -> mainModel.setStyleMode(StyleMode.entries[i]) },
-                                                )
+                                                Text("主题风格", color = InkMid, fontSize = CdsType.bodySm)
+                                                // 与个性化页同一套：自动（浅色瑞士仪器 / 深色纯黑工业）+ 10 套主题风格
+                                                val autoTheme = com.schedule.rachelding.ui.theme.ThemePreference.useSystemDefaultTheme
+                                                val curTheme = com.schedule.rachelding.ui.theme.ThemePreference.manualBackdropTheme
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(CdsSpace.xs),
+                                                ) {
+                                                    ThemeChip("自动", autoTheme) { mainModel.setBackdropTheme("") }
+                                                    com.schedule.rachelding.ui.theme.BackdropTheme.entries.forEach { t ->
+                                                        ThemeChip(t.zhTitle, !autoTheme && curTheme == t) {
+                                                            mainModel.setBackdropTheme(t.stored)
+                                                        }
+                                                    }
+                                                }
                                                 Text("桌面图标", color = InkMid, fontSize = CdsType.bodySm)
                                                 com.schedule.rachelding.ui.profile.IconStylePicker(
                                                     current = currentIcon,
@@ -243,16 +258,20 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                                             SettingsHint("教务登录需要验证码，课表在登录时导入一次即可。")
                                     }
                                     WelcomeStep.READY -> {
-                                        ReadyMark()
+                                        ReadyMark(currentIcon)
                                         SettingsSection("账户连接") {
                                             SetupStatus("教务账户", if (main.loggedIn) "已保存" else "稍后登录", main.loggedIn)
                                             SetupStatus("U净账户", if (ujing.loggedIn) "已登录" else "稍后登录", ujing.loggedIn)
                                             SetupStatus("学习通账户", if (xuexitong.loggedIn) "已登录" else "稍后登录", xuexitong.loggedIn && !xuexitong.sessionExpired)
+                                            SetupStatus("哈啰账户", if (hbPhone.isNotBlank()) "已登录" else "稍后登录", hbPhone.isNotBlank())
                                         }
                                         SettingsSection("课表偏好") {
                                             SettingsValue("显示周末", if (main.settings.showWeekend) "开启" else "关闭", InkMid)
-                                            SettingsValue("外观", ThemeMode.of(main.settings.themeMode).label + " · " +
-                                                StyleMode.of(main.settings.styleMode).label, InkMid)
+                                            SettingsValue("外观", run {
+                                                val auto = com.schedule.rachelding.ui.theme.ThemePreference.useSystemDefaultTheme
+                                                if (auto) "跟随系统"
+                                                else com.schedule.rachelding.ui.theme.ThemePreference.manualBackdropTheme.zhTitle
+                                            }, InkMid)
                                             SettingsValue("课表来源", "URP 教务系统", InkMid)
                                             SettingsValue("学期周数", "${main.settings.termWeeks} 周", InkMid)
                                         }
@@ -264,10 +283,17 @@ fun WelcomeScreen(mainModel: MainViewModel) {
                     }
                 }
             }
-        }
 
         if (ujing.loginDialog) {
             com.schedule.rachelding.ui.ujing.UJingLoginDialog(ujing, ujingModel)
+        }
+
+        // 哈啰账户登录页：整页盖在欢迎流程上，返回 / 关闭后回到服务步并刷新登录态
+        if (showHellobike) {
+            com.schedule.rachelding.hellobike.HellobikeScreen(onClose = {
+                showHellobike = false
+                refreshHbAccount()
+            })
         }
 
         ProfileEditors(editor, main.settings,
@@ -338,13 +364,13 @@ private fun WelcomeLayout(
                 targetValue = if (nextEnabled) BrandGreen else BrandGreen.copy(alpha = .36f),
                 animationSpec = tween(CdsMotion.durFast), label = "welcome-button-bg",
             )
-            val buttonFg = Color.White.copy(alpha = if (nextEnabled) 1f else .72f)
+            val buttonFg = com.schedule.rachelding.ui.theme.AccentOnColor.copy(alpha = if (nextEnabled) 1f else .72f)
             Box(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(CdsRadius.xxl)).background(buttonBg)
                     .liquidPress(enabled = nextEnabled, pressedScale = .975f, onClick = onNext),
                 contentAlignment = Alignment.Center,
             ) {
-                if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                if (saving) CircularProgressIndicator(Modifier.size(20.dp), color = com.schedule.rachelding.ui.theme.AccentOnColor, strokeWidth = 2.dp)
                 else {
                     AnimatedContent(
                         targetState = Triple(nextLabel, servicePage, finishIcon),
@@ -378,7 +404,7 @@ private fun WelcomeLayout(
                     val hint = when {
                         servicePage -> "连接成功后将自动返回，也可稍后再添"
                         step == WelcomeStep.INTRO -> "约 1 分钟完成 · 所有偏好随时可在「我的」修改"
-                        step == WelcomeStep.SERVICES -> "全部可选，U净与学习通页面内也能随时登录"
+                        step == WelcomeStep.SERVICES -> "全部可选，U净、学习通与哈啰页面内也能随时登录"
                         step == WelcomeStep.PREFERENCES -> "深浅与界面风格即时生效，随时可再调整"
                         step == WelcomeStep.READY -> "之后可在「我的 → 应用设置」重新打开本引导"
                         else -> null
@@ -442,24 +468,27 @@ private fun WelcomeBody(step: WelcomeStep, title: String, subtitle: String, isSe
 }
 
 @Composable
-private fun WelcomeIntro() {
+private fun WelcomeIntro(icon: com.schedule.rachelding.data.local.AppIconStyle) {
+    val variant = com.schedule.rachelding.data.local.IconStyleRules.resolve(icon, IsDark)
+    val accent = com.schedule.rachelding.ui.profile.appIconAccent(variant)
     IntroReveal(0, scale = true) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // 图标背后的柔光晕：品牌蓝径向渐变，深色下更亮一点
+            // 图标背后的柔光晕：取当前图标自身的强调色，深色下更亮一点
             Box(
                 Modifier.size(156.dp).clip(CircleShape).background(
                     Brush.radialGradient(
-                        listOf(BrandGreen.copy(alpha = if (IsDark) .24f else .14f), Color.Transparent),
+                        listOf(accent.copy(alpha = if (IsDark) .22f else .13f), Color.Transparent),
                     ),
                 ),
             )
-            Image(
-                painter = painterResource(R.drawable.ic_app_logo),
-                contentDescription = "SchedR App 图标",
-                modifier = Modifier.size(104.dp)
+            com.schedule.rachelding.ui.profile.AppIconArt(
+                variant = variant,
+                size = 104.dp,
+                modifier = Modifier
                     .shadow(16.dp, RoundedCornerShape(24.dp),
-                        ambientColor = BrandGreen.copy(alpha = .26f), spotColor = BrandGreen.copy(alpha = .26f))
+                        ambientColor = accent.copy(alpha = .26f), spotColor = accent.copy(alpha = .26f))
                     .clip(RoundedCornerShape(24.dp)),
+                contentDescription = "SchedR App 图标",
             )
         }
     }
@@ -483,8 +512,32 @@ private fun WelcomeIntro() {
             WelcomeFeature("课表与日程", "教务自动同步，课前提醒与桌面微件跟着走", CdsIcons.CalendarMonth, divider = true)
             WelcomeFeature("校园生活", "U净洗衣饮水、宿舍电费、座位预约一个入口", CdsIcons.WaterDrop, divider = true)
             WelcomeFeature("学习与通知", "学习通作业公告、空教室与成绩查询", CdsIcons.School, divider = true)
-            WelcomeFeature("个性外观", "深浅外观、四种界面风格与桌面微件随心配", CdsIcons.Palette)
+            WelcomeFeature("个性外观", "10 套主题风格、背景纹理与桌面微件随心配", CdsIcons.Palette)
         }
+    }
+}
+
+/** 主题风格小胶囊（选中实心强调色，未选描边） */
+@Composable
+private fun ThemeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(CdsRadius.pill))
+            .background(if (selected) BrandGreen else CardWhite)
+            .border(
+                0.5.dp,
+                if (selected) BrandGreen else com.schedule.rachelding.ui.theme.Hairline,
+                RoundedCornerShape(CdsRadius.pill),
+            )
+            .clickable { onClick() }
+            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+    ) {
+        Text(
+            label,
+            fontSize = CdsType.bodySm,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) AccentOnColor else InkMid,
+        )
     }
 }
 
@@ -579,10 +632,14 @@ private fun SetupAccountItem(title: String, icon: ImageVector, subtitle: String,
 }
 
 @Composable
-private fun ReadyMark() {
+private fun ReadyMark(icon: com.schedule.rachelding.data.local.AppIconStyle) {
     Box(Modifier.fillMaxWidth().padding(vertical = CdsSpace.sm), contentAlignment = Alignment.Center) {
         Box(Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-            Image(painterResource(R.drawable.ic_app_logo), null, modifier = Modifier.size(64.dp))
+            com.schedule.rachelding.ui.profile.CurrentAppIcon(
+                style = icon,
+                size = 64.dp,
+                contentDescription = "SchedR App 图标",
+            )
             Icon(CdsIcons.CheckCircle, "设置完成", tint = BrandGreen,
                 modifier = Modifier.align(Alignment.BottomEnd).size(24.dp).clip(CircleShape).background(CardWhite).cdsTopHighlight())
         }

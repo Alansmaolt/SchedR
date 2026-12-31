@@ -41,7 +41,6 @@ import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.appBackground
-import com.schedule.rachelding.ui.navigation.LocalPredictiveBack
 
 /**
  * U净 订单页。
@@ -52,19 +51,8 @@ import com.schedule.rachelding.ui.navigation.LocalPredictiveBack
  */
 @Composable
 internal fun UJingOrdersScreen(s: UJingUiState, model: UJingViewModel) {
-    // 订单页是 U净 内部的一层，不是独立 Activity。
-    // 不拦返回键的话，侧滑会被系统当成退出 Activity 直接回桌面；
-    // 这里拦下来退回业务页（订单页从哪个业务打开就回哪个业务）。
-    val predictive = LocalPredictiveBack.current
-    androidx.activity.compose.BackHandler(enabled = !predictive) { model.closeOrders() }
-    androidx.activity.compose.PredictiveBackHandler(enabled = predictive) { events ->
-        try {
-            events.collect { /* 跟随手势进度，无需额外渲染 */ }
-            model.closeOrders()
-        } catch (_: kotlinx.coroutines.CancellationException) {
-            // 手势取消，什么都不做
-        }
-    }
+    // 订单页是 U净 内部的一层，不是独立 Activity：拦下返回键退回业务页。
+    androidx.activity.compose.BackHandler(enabled = true) { model.closeOrders() }
 
     Column(
         Modifier
@@ -146,13 +134,8 @@ private fun emptyText(tab: UJingTab): String = when (tab) {
 
 @Composable
 private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
-    val view = androidx.compose.ui.platform.LocalView.current
-    val haptic = {
-        view.performHapticFeedback(
-            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
-            android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-        )
-    }
+    val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
+    val haptic: () -> Unit = { haptics.tap() }
     Row(
         Modifier
             .fillMaxWidth()
@@ -187,7 +170,7 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                         UJingTab.Washer -> CdsIcons.LocalLaundryService
                     },
                     null,
-                    tint = if (on) Color.White else InkMid,
+                    tint = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(CdsSpace.xs))
@@ -195,7 +178,7 @@ private fun UJingOrderTabs(current: UJingTab, onSelect: (UJingTab) -> Unit) {
                     tab.label,
                     fontSize = CdsType.bodySm,
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) Color.White else InkDark,
+                    color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkDark,
                     maxLines = 1,
                 )
             }

@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.graphics.Color
@@ -23,6 +25,7 @@ import com.schedule.rachelding.data.model.ManualExam
 import com.schedule.rachelding.ui.common.GlassDialog
 import com.schedule.rachelding.ui.common.GlassDialogButton
 import com.schedule.rachelding.ui.theme.cds.*
+import com.schedule.rachelding.ui.theme.paletteFor
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -37,14 +40,29 @@ private val fullDate = DateTimeFormatter.ofPattern("yyyy年M月d日 E", Locale.C
 @Composable
 private fun ExamSummary(exam: ManualExam, onEdit: () -> Unit) {
     val tag = exam.date.format(if (exam.date.year == LocalDate.now().year) dateLabel else fullDate)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.lg)).background(CdsBrand.soft).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("$tag  ·  ${exam.time}", color = CdsBrand.onSoft, fontSize = CdsType.caption)
-            Text(exam.course, color = CdsText.primary, fontWeight = FontWeight.SemiBold)
-            if (exam.location.isNotEmpty()) Text(exam.location, color = CdsText.secondary, fontSize = CdsType.bodySm)
+    // 课程色（与课表 / 今日页同一套）：深色下是暗彩色底 + 亮彩色字，不再是灰底一片
+    val pal = paletteFor(exam.course)
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.lg)).background(pal.container)) {
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(pal.title),
+            )
         }
-        TextButton(onClick = onEdit) { Text("编辑", color = CdsBrand.onSoft) }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("$tag  ·  ${exam.time}", color = pal.title, fontSize = CdsType.caption, fontWeight = FontWeight.Medium)
+                Text(exam.course, color = CdsText.primary, fontWeight = FontWeight.SemiBold)
+                if (exam.location.isNotEmpty()) Text(exam.location, color = CdsText.secondary, fontSize = CdsType.bodySm)
+            }
+            TextButton(onClick = onEdit) { Text("编辑", color = pal.title, fontWeight = FontWeight.SemiBold) }
+        }
     }
 }
 
@@ -180,7 +198,7 @@ private fun PickerTile(label: String, chosen: Boolean, modifier: Modifier, onCli
     Box(modifier.clip(RoundedCornerShape(CdsRadius.lg))
         .background(if (chosen) CdsBrand.fill else Color.Transparent)
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(label, color = if (chosen) Color.White else CdsText.primary, fontSize = CdsType.body,
+        Text(label, color = if (chosen) AccentOnColor else CdsText.primary, fontSize = CdsType.body,
             fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

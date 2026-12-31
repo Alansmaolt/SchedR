@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.power
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.activity.compose.BackHandler
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -68,8 +70,13 @@ import com.schedule.rachelding.data.local.Crypto
 import com.schedule.rachelding.data.local.PowerHistoryStore
 import com.schedule.rachelding.data.local.PowerPoint
 import com.schedule.rachelding.data.local.PowerStore
+import com.schedule.rachelding.ui.common.CdsRollingText
+import com.schedule.rachelding.ui.common.cdsAmbientBreathing
+import com.schedule.rachelding.ui.common.cdsCardSheen
+import com.schedule.rachelding.ui.common.cdsTopSpecular
 import com.schedule.rachelding.ui.glass.liquidPress
 import com.schedule.rachelding.ui.theme.BrandGreen
+import com.schedule.rachelding.ui.theme.CardGlassTint
 import com.schedule.rachelding.ui.theme.CardWhite
 import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.InkDark
@@ -78,7 +85,10 @@ import com.schedule.rachelding.ui.theme.InkMid
 import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,7 +97,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class Step {
-    Login, Building, Floor, Room, Detail,
+    Login, Campus, Building, Floor, Room, Detail,
     /** 空调绑定的三级：校区 → 楼栋 → 房间 */
     AirCampus, AirBuilding, AirRoom,
 }
@@ -103,7 +113,14 @@ fun PowerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var config by remember { mutableStateOf(PowerStore.load(context)) }
+    val initial by androidx.compose.runtime.produceState<PowerStore.Config?>(null, context) {
+        value = withContext(Dispatchers.IO) { PowerStore.load(context) }
+    }
+    val loadedConfig = initial ?: run {
+        Text("正在读取电费设置…", modifier = Modifier.statusBarsPadding().padding(20.dp))
+        return
+    }
+    var config by remember(context) { mutableStateOf(loadedConfig) }
     var step by remember { mutableStateOf(if (config.bound) Step.Detail else Step.Login) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -111,7 +128,10 @@ fun PowerScreen(onBack: () -> Unit) {
     var askRebind by remember { mutableStateOf(false) }
     var airCampus by remember { mutableStateOf("") }
     var airBuilding by remember { mutableStateOf("") }
-    var airItems by remember { mutableStateOf<List<PowerApi.Node>>(emptyList()) }
+    var airBuildings by remember { mutableStateOf<List<PowerApi.Node>>(emptyList()) }
+    var airRooms by remember { mutableStateOf<List<PowerApi.Node>>(emptyList()) }
+    var selectionJob by remember { mutableStateOf<Job?>(null) }
+    var saving by remember { mutableStateOf(false) }
 
     var account by remember { mutableStateOf(config.account) }
     var password by remember { mutableStateOf("") }
@@ -131,22 +151,11 @@ fun PowerScreen(onBack: () -> Unit) {
         val session = PowerApi.login(cfg.account, pwd)
         val next = cfg.copy(token = session.token, tokenAt = System.currentTimeMillis())
         PowerStore.save(context, next)
-        config = next
         return session.token
     }
 
-    /** 掉登录态时清 token，回登录页。 */
-    fun relaunchOnAuthFailure(message: String?) {
-        if (message != null && message.contains("登录")) {
-            val cfg = PowerStore.load(context).copy(token = "")
-            PowerStore.save(context, cfg)
-            config = cfg
-            step = Step.Login
-        }
-    }
-
     fun loadMeter() {
-        if (loading) return
+        if (loading || step != Step.Detail) return
         loading = true
         error = null
         scope.launch {
@@ -171,28 +180,41 @@ fun PowerScreen(onBack: () -> Unit) {
                                 cfg.copy(token = fresh.token, tokenAt = System.currentTimeMillis()),
                             )
                             return query(fresh.token)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             // 新开普那侧会间歇性吐「参数错误」——同一组 id 换个时刻就能过。
                             // 隔 700ms 再试一次，多数情况第二次就回来了。
-                            if (e is PowerApi.AuthExpired) throw e
                             kotlinx.coroutines.delay(700)
                             return query(cfg.token.ifBlank { token() })
                         }
                     }
 
                     val m = attempt(true)
+                    val sampledAt = System.currentTimeMillis()
+                    val lightValue = m.battery.replace(",", "").trim().toDoubleOrNull()
+                        ?.takeIf { it.isFinite() } ?: kotlin.error("照明读数无效，已保留上次结果")
                     val base = PowerStore.load(context)
+                    check(base.historyId(PowerHistoryStore.LIGHT) == cfg.historyId(PowerHistoryStore.LIGHT)) { "房间已切换，请重新查询" }
                     // 空调是另一套系统，查不到不该把照明这次刷新也带崩
                     val air = if (base.airBound) {
                         runCatching { PowerApi.airBalance(base.airUser, base.airId) }.getOrNull()
+                            ?.takeIf { it.replace(",", "").trim().toDoubleOrNull()?.isFinite() == true }
                     } else null
                     val next = base.copy(
                         battery = m.battery,
                         deviceName = m.deviceName,
                         deviceCode = m.deviceCode,
                         airMoney = air ?: base.airMoney,
-                        meterAt = System.currentTimeMillis(),
+                        meterAt = sampledAt,
+                        airAt = if (air != null) System.currentTimeMillis() else base.airAt,
                     )
+                    coroutineContext.ensureActive()
+                    check(PowerStore.load(context) == base) { "电费配置已更改，请重新查询" }
+                    runCatching { PowerHistoryStore(context, PowerHistoryStore.LIGHT, next).record(lightValue, next.meterAt) }
+                    air?.replace(",", "")?.trim()?.toDoubleOrNull()?.let {
+                        runCatching { PowerHistoryStore(context, PowerHistoryStore.AIR, next).record(it, next.airAt) }
+                    }
                     PowerStore.save(context, next)
                     next to m
                 }
@@ -209,175 +231,151 @@ fun PowerScreen(onBack: () -> Unit) {
         }
     }
 
-    // ── 空调绑定：校区 → 楼栋 → 房间，最后一步服务端返回 dormitory_id ──
-    fun pickAirCampus(campus: String) {
-        airCampus = campus
+    // 选择过程只改内存草稿。选好房间再一次写入，返回、空列表或网络失败都保留原绑定。
+    fun <T> loadSelection(read: () -> T, success: (T) -> Unit) {
+        if (loading) return
+        loading = true
+        error = null
+        selectionJob = scope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { read() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loading = false
+                error = e.message ?: "读取失败，请重试"
+                return@launch
+            }
+            loading = false
+            success(result)
+        }
+    }
+
+    fun saveBinding(next: PowerStore.Config) {
+        if (loading) return
+        saving = true
         loading = true
         error = null
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { PowerApi.airBuildings(campus) } }
-            r.onSuccess { list ->
-                airItems = list.map { PowerApi.Node(it, it) }
-                step = Step.AirBuilding
-            }.onFailure { error = it.message ?: it.javaClass.simpleName }
-            loading = false
+            try {
+                withContext(Dispatchers.IO) { PowerStore.save(context, next) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = "无法保存电费绑定，请重试"
+                return@launch
+            } finally {
+                saving = false
+                loading = false
+            }
+            config = next
+            meter = null
+            step = Step.Detail
+            loadMeter()
+        }
+    }
+
+    fun choices(nodes: List<PowerApi.Node>, label: String): List<PowerApi.Node> {
+        val valid = nodes.filter {
+            it.name.isNotBlank() && it.name != "null" && it.value.isNotBlank() && it.value != "null"
+        }
+            .distinctBy { it.value }
+        check(valid.isNotEmpty()) { "没有可选的$label，请重试或重新登录" }
+        return valid
+    }
+
+    fun pickAirCampus(campus: String) {
+        loadSelection({
+            choices(PowerApi.airBuildings(campus).map { PowerApi.Node(it, it) }, "宿舍楼")
+        }) { list ->
+            airCampus = campus
+            airBuildings = list
+            step = Step.AirBuilding
         }
     }
 
     fun pickAirBuilding(building: String) {
-        airBuilding = building
-        loading = true
-        error = null
-        scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching { PowerApi.airRooms(airCampus, building) }
-            }
-            r.onSuccess { list ->
-                airItems = list.map { PowerApi.Node(it, it) }
-                step = Step.AirRoom
-            }.onFailure { error = it.message ?: it.javaClass.simpleName }
-            loading = false
+        val campus = airCampus
+        loadSelection({
+            choices(PowerApi.airRooms(campus, building).map { PowerApi.Node(it, it) }, "房间")
+        }) { list ->
+            airBuilding = building
+            airRooms = list
+            step = Step.AirRoom
         }
     }
 
     fun pickAirRoom(number: String) {
-        loading = true
-        error = null
-        scope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching { PowerApi.airBind(airCampus, airBuilding, number) }
-            }
-            r.onSuccess { (user, id) ->
-                val cfg = PowerStore.load(context).copy(airUser = user, airId = id)
-                PowerStore.save(context, cfg)
-                config = cfg
-                step = Step.Detail
-                loadMeter()
-            }.onFailure { error = it.message ?: it.javaClass.simpleName }
-            loading = false
+        val campus = airCampus
+        val building = airBuilding
+        loadSelection({ PowerApi.airBind(campus, building, number) }) { (user, id) ->
+            saveBinding(config.copy(airUser = user, airId = id, airMoney = "", airAt = 0L))
         }
     }
 
     fun pickCampus(node: PowerApi.Node) {
-        loading = true
-        error = null
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                runCatching {
-                    val t = token()
-                    t to PowerApi.buildings(t, node.value)
-                }
-            }
-            outcome.onSuccess { (_, list) ->
-                buildings = list
-                val cfg = PowerStore.load(context).copy(
-                    campusId = node.value, campusName = node.name,
-                )
-                PowerStore.save(context, cfg)
-                config = cfg
-                step = Step.Building
-            }.onFailure { e ->
-                error = e.message ?: e.javaClass.simpleName
-            }
-            loading = false
+        val draft = config
+        loadSelection({ choices(PowerApi.buildings(draft.token, node.value), "楼栋") }) { list ->
+            config = draft.copy(
+                campusId = node.value, campusName = node.name,
+                buildingId = "", buildingName = "", floorId = "", floorName = "", roomId = "", roomName = "",
+                battery = "", meterAt = 0L, deviceCode = "", deviceName = "",
+            )
+            buildings = list
+            step = Step.Building
         }
     }
 
     fun pickBuilding(node: PowerApi.Node) {
-        loading = true
-        error = null
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                runCatching {
-                    val cfg = PowerStore.load(context)
-                    PowerApi.floors(token(), cfg.campusId, node.value)
-                }
-            }
-            outcome.onSuccess { list ->
-                floors = list
-                val cfg = PowerStore.load(context).copy(
-                    buildingId = node.value, buildingName = node.name,
-                    floorId = "", floorName = "", roomId = "", roomName = "",
-                )
-                PowerStore.save(context, cfg)
-                config = cfg
-                step = Step.Floor
-            }.onFailure { e ->
-                error = e.message ?: e.javaClass.simpleName
-            }
-            loading = false
+        val draft = config
+        loadSelection({ choices(PowerApi.floors(draft.token, draft.campusId, node.value), "楼层") }) { list ->
+            config = draft.copy(
+                buildingId = node.value, buildingName = node.name,
+                floorId = "", floorName = "", roomId = "", roomName = "",
+            )
+            floors = list
+            step = Step.Floor
         }
     }
 
     fun pickFloor(node: PowerApi.Node) {
-        loading = true
-        error = null
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                runCatching {
-                    val cfg = PowerStore.load(context)
-                    PowerApi.rooms(token(), cfg.campusId, cfg.buildingId, node.value)
-                }
-            }
-            outcome.onSuccess { list ->
-                rooms = list
-                val cfg = PowerStore.load(context).copy(
-                    floorId = node.value, floorName = node.name,
-                    roomId = "", roomName = "",
-                )
-                PowerStore.save(context, cfg)
-                config = cfg
-                step = Step.Room
-            }.onFailure { e ->
-                error = e.message ?: e.javaClass.simpleName
-            }
-            loading = false
+        val draft = config
+        loadSelection({
+            choices(PowerApi.rooms(draft.token, draft.campusId, draft.buildingId, node.value), "房间")
+        }) { list ->
+            config = draft.copy(floorId = node.value, floorName = node.name, roomId = "", roomName = "")
+            rooms = list
+            step = Step.Room
         }
     }
 
     fun pickRoom(node: PowerApi.Node) {
-        val cfg = PowerStore.load(context).copy(
-            roomId = node.value, roomName = node.name,
-        )
-        PowerStore.save(context, cfg)
-        config = cfg
-        loadMeter()
+        saveBinding(config.copy(roomId = node.value, roomName = node.name))
     }
 
     fun doLogin() {
-        if (account.isBlank() || password.isBlank()) {
+        val submittedAccount = account
+        val submittedPassword = password
+        if (submittedAccount.isBlank() || submittedPassword.isBlank()) {
             error = "学号和密码都要填"
             return
         }
-        loading = true
-        error = null
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                runCatching {
-                    val session = PowerApi.login(account, password)
-                    val list = PowerApi.campuses(session.token)
-                    session to list
-                }
-            }
-            outcome.onSuccess { (session, list) ->
-                campuses = list
-                val cfg = PowerStore.load(context).copy(
-                    account = account,
-                    passwordEnc = Crypto.encrypt(password),
-                    token = session.token,
-                    tokenAt = System.currentTimeMillis(),
-                )
-                PowerStore.save(context, cfg)
-                config = cfg
-                if (list.size == 1) {
-                    pickCampus(list.first())
-                } else {
-                    step = Step.Building
-                }
-            }.onFailure { e ->
-                error = e.message ?: e.javaClass.simpleName
-            }
-            loading = false
+        loadSelection({
+            val session = PowerApi.login(submittedAccount, submittedPassword)
+            val list = choices(PowerApi.campuses(session.token), "校区")
+            val previous = PowerStore.load(context).takeIf { it.account == submittedAccount } ?: PowerStore.Config()
+            previous.copy(
+                account = submittedAccount,
+                passwordEnc = Crypto.encrypt(submittedPassword),
+                token = session.token,
+                tokenAt = System.currentTimeMillis(),
+            ) to list
+        }) { (draft, list) ->
+            password = ""
+            config = draft
+            campuses = list
+            step = Step.Campus
+            list.singleOrNull()?.let { pickCampus(it) }
         }
     }
 
@@ -391,7 +389,12 @@ fun PowerScreen(onBack: () -> Unit) {
         }
     }
 
-    BackHandler {
+    fun goBack() {
+        if (saving) return
+        selectionJob?.cancel()
+        selectionJob = null
+        error = null
+        if (step != Step.Detail) loading = false
         when (step) {
             Step.AirRoom -> step = Step.AirBuilding
             Step.AirBuilding -> step = Step.AirCampus
@@ -399,9 +402,11 @@ fun PowerScreen(onBack: () -> Unit) {
             Step.Detail, Step.Login -> onBack()
             Step.Room -> step = Step.Floor
             Step.Floor -> step = Step.Building
-            Step.Building -> step = Step.Login
+            Step.Building -> step = if (campuses.size > 1) Step.Campus else Step.Login
+            Step.Campus -> step = Step.Login
         }
     }
+    BackHandler { goBack() }
 
     Column(
         Modifier
@@ -426,17 +431,7 @@ fun PowerScreen(onBack: () -> Unit) {
                 Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(CdsRadius.xl))
-                    .liquidPress(pressedScale = 0.985f) {
-                        when (step) {
-                            Step.Detail, Step.Login -> onBack()
-                            Step.Room -> step = Step.Floor
-                            Step.Floor -> step = Step.Building
-                            Step.Building -> step = Step.Login
-                            Step.AirRoom -> step = Step.AirBuilding
-                            Step.AirBuilding -> step = Step.AirCampus
-                            Step.AirCampus -> step = Step.Detail
-                        }
-                    },
+                    .liquidPress(pressedScale = 0.985f) { goBack() },
                 contentAlignment = Alignment.Center,
             ) { Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(21.dp)) }
 
@@ -485,7 +480,15 @@ fun PowerScreen(onBack: () -> Unit) {
                     error = error,
                     onAccount = { account = it.trim() },
                     onPassword = { password = it },
-                    onSubmit = { doLogin() },
+                    onSubmit = { if (step == current) doLogin() },
+                )
+                Step.Campus -> PickerPane(
+                    title = "选校区",
+                    breadcrumb = "照明电费 · 绑定",
+                    items = campuses,
+                    loading = loading,
+                    error = error,
+                    onPick = { if (step == current) pickCampus(it) },
                 )
                 Step.Building -> PickerPane(
                     title = "选楼栋",
@@ -493,8 +496,7 @@ fun PowerScreen(onBack: () -> Unit) {
                     items = buildings,
                     loading = loading,
                     error = error,
-                    onPick = { pickBuilding(it) },
-                    onRetry = { campuses.firstOrNull()?.let { pickCampus(it) } },
+                    onPick = { if (step == current) pickBuilding(it) },
                 )
                 Step.Floor -> PickerPane(
                     title = "选楼层",
@@ -503,8 +505,7 @@ fun PowerScreen(onBack: () -> Unit) {
                     items = floors,
                     loading = loading,
                     error = error,
-                    onPick = { pickFloor(it) },
-                    onRetry = { error = null },
+                    onPick = { if (step == current) pickFloor(it) },
                 )
                 Step.Room -> PickerPane(
                     title = "选房间",
@@ -513,8 +514,7 @@ fun PowerScreen(onBack: () -> Unit) {
                     items = rooms,
                     loading = loading,
                     error = error,
-                    onPick = { pickRoom(it) },
-                    onRetry = { error = null },
+                    onPick = { if (step == current) pickRoom(it) },
                 )
                 Step.AirCampus -> PickerPane(
                     title = "选校区",
@@ -522,35 +522,37 @@ fun PowerScreen(onBack: () -> Unit) {
                     items = PowerApi.AIR_CAMPUSES.map { PowerApi.Node(it, it) },
                     loading = loading,
                     error = error,
-                    onPick = { pickAirCampus(it.value) },
-                    onRetry = { error = null },
+                    onPick = { if (step == current) pickAirCampus(it.value) },
                 )
                 Step.AirBuilding -> PickerPane(
                     title = "选宿舍楼",
                     breadcrumb = airCampus,
-                    items = airItems,
+                    items = airBuildings,
                     loading = loading,
                     error = error,
-                    onPick = { pickAirBuilding(it.value) },
-                    onRetry = { pickAirCampus(airCampus) },
+                    onPick = { if (step == current) pickAirBuilding(it.value) },
                 )
                 Step.AirRoom -> PickerPane(
                     title = "选房间",
                     breadcrumb = "$airCampus $airBuilding",
-                    items = airItems,
+                    items = airRooms,
                     loading = loading,
                     error = error,
-                    onPick = { pickAirRoom(it.value) },
-                    onRetry = { pickAirBuilding(airBuilding) },
+                    onPick = { if (step == current) pickAirRoom(it.value) },
                 )
                 Step.Detail -> DetailPane(
                     config = config,
                     meter = meter,
                     loading = loading,
                     error = error,
-                    onRebind = { askRebind = true },
+                    onRebind = { if (step == current && !loading) askRebind = true },
                     onRefresh = { if (!loading) loadMeter() },
-                    onAirBind = { error = null; step = Step.AirCampus },
+                    onAirBind = {
+                        if (step == current && !loading) {
+                            error = null
+                            step = Step.AirCampus
+                        }
+                    },
                     onAirRecharge = {
                         runCatching {
                             context.startActivity(
@@ -580,6 +582,7 @@ fun PowerScreen(onBack: () -> Unit) {
                     variant = CdsButtonVariant.Primary,
                     onClick = {
                         askRebind = false
+                        error = null
                         step = Step.Login
                     },
                 )
@@ -620,6 +623,7 @@ private fun LoginPane(
         OutlinedTextField(
             value = account,
             onValueChange = onAccount,
+            enabled = !loading,
             label = { Text("学号") },
             singleLine = true,
             shape = RoundedCornerShape(CdsRadius.xl),
@@ -630,6 +634,7 @@ private fun LoginPane(
         OutlinedTextField(
             value = password,
             onValueChange = onPassword,
+            enabled = !loading,
             label = { Text("密码") },
             singleLine = true,
             shape = RoundedCornerShape(CdsRadius.xl),
@@ -654,7 +659,6 @@ private fun PickerPane(
     loading: Boolean,
     error: String?,
     onPick: (PowerApi.Node) -> Unit,
-    onRetry: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -670,27 +674,15 @@ private fun PickerPane(
             }
         }
 
+        if (loading) {
+            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(22.dp), strokeWidth = 2.dp, color = InkMid)
+        } else if (error != null) {
+            Text(error, modifier = Modifier.padding(horizontal = CdsSpace.xl, vertical = CdsSpace.sm),
+                fontSize = CdsType.bodySm, color = CdsRole.danger)
+        }
         when {
-            loading && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = InkMid)
-            }
-            error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error, fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
-                    Spacer(Modifier.height(CdsSpace.sm))
-                    Text(
-                        "重试",
-                        fontSize = CdsType.body,
-                        color = BrandGreen,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(CdsRadius.panel))
-                            .liquidPress { onRetry() }
-                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                    )
-                }
-            }
             items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("没有数据", fontSize = CdsType.body, color = InkGray)
+                Text("没有数据，请返回重试", fontSize = CdsType.body, color = InkGray)
             }
             else -> LazyColumn(
                 Modifier
@@ -699,7 +691,7 @@ private fun PickerPane(
                 verticalArrangement = Arrangement.spacedBy(CdsSpace.hairline),
             ) {
                 itemsIndexed(items, key = { _, n -> n.value }) { index, node ->
-                    NodeRow(node = node, index = index, onClick = { onPick(node) })
+                    NodeRow(node = node, index = index, enabled = !loading, onClick = { onPick(node) })
                 }
                 item { Spacer(Modifier.height(28.dp)) }
             }
@@ -708,7 +700,7 @@ private fun PickerPane(
 }
 
 @Composable
-private fun NodeRow(node: PowerApi.Node, index: Int, onClick: () -> Unit) {
+private fun NodeRow(node: PowerApi.Node, index: Int, enabled: Boolean, onClick: () -> Unit) {
     // 错峰入场：每行晚 30ms，最多压到 300ms，长列表不会拖尾
     val appear = remember(node.value) { Animatable(if (CdsReduceMotion.enabled) 1f else 0f) }
     LaunchedEffect(node.value) {
@@ -728,7 +720,7 @@ private fun NodeRow(node: PowerApi.Node, index: Int, onClick: () -> Unit) {
                 translationY = (1f - appear.value) * 14f
             }
             .clip(RoundedCornerShape(CdsRadius.xl))
-            .liquidPress(pressedScale = 0.985f) { onClick() }
+            .liquidPress(enabled = enabled, pressedScale = 0.985f) { onClick() }
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -764,7 +756,7 @@ private fun DetailPane(
     }
 
     val batteryText = meter?.battery ?: config.battery.ifBlank { "—" }
-    val batteryValue = batteryText.toDoubleOrNull()
+    val batteryValue = batteryText.replace(",", "").trim().toDoubleOrNull()
     val low = batteryValue != null && batteryValue < 10.0
 
     // ② 采样：两套系统各写各的文件（照明=度，空调=元），一天只留最后一条。
@@ -774,30 +766,17 @@ private fun DetailPane(
     var airHistory by remember { mutableStateOf<List<PowerPoint>>(emptyList()) }
     var airLeft by remember { mutableStateOf<Double?>(null) }
 
-    LaunchedEffect(meter?.battery) {
-        val v = meter?.battery?.toDoubleOrNull()
-        val loaded = withContext(Dispatchers.IO) {
-            val store = PowerHistoryStore(historyCtx, PowerHistoryStore.LIGHT)
-            if (v != null) runCatching { store.record(v) }
-            store.load() to store.daysLeft()
+    LaunchedEffect(config.meterAt, config.airAt, config.historyId(PowerHistoryStore.LIGHT), config.historyId(PowerHistoryStore.AIR)) {
+        val (light, air) = withContext(Dispatchers.IO) {
+            fun history(series: String) = PowerHistoryStore(historyCtx, series, config).run { load().let { it to daysLeft(it) } }
+            history(PowerHistoryStore.LIGHT) to history(PowerHistoryStore.AIR)
         }
-        lightHistory = loaded.first
-        lightLeft = loaded.second
+        lightHistory = light.first
+        lightLeft = light.second
+        airHistory = air.first
+        airLeft = air.second
     }
 
-    // 空调走的是另一套接口，余额单位是元；同样一天一条
-    LaunchedEffect(config.airMoney, config.airBound) {
-        val money = config.airMoney.replace(",", "").trim().toDoubleOrNull()
-        val loaded = withContext(Dispatchers.IO) {
-            val store = PowerHistoryStore(historyCtx, PowerHistoryStore.AIR)
-            if (money != null && config.airBound) runCatching { store.record(money) }
-            store.load() to store.daysLeft()
-        }
-        airHistory = loaded.first
-        airLeft = loaded.second
-    }
-
-    // 加了曲线后一屏放不下，整页滚动；原来的「三分线居中」不再成立
     Column(
         Modifier
             .fillMaxSize()
@@ -815,7 +794,10 @@ private fun DetailPane(
                     alpha = fade.value
                 }
                 .clip(RoundedCornerShape(CdsRadius.composer))
-                .background(CardWhite).cdsTopHighlight()
+                .background(CardGlassTint)
+                .cdsAmbientBreathing(active = low, tint = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
+                .cdsCardSheen(triggerKey = config.meterAt.takeIf { it > 0L })
+                .cdsTopSpecular()
                 .padding(horizontal = CdsSpace.xl, vertical = CdsSpace.xl),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -841,9 +823,8 @@ private fun DetailPane(
             Spacer(Modifier.height(CdsSpace.lg))
 
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    batteryText,
-                    // 等宽数字，刷新时不会左右抖
+                CdsRollingText(
+                    text = batteryText,
                     style = androidx.compose.ui.text.TextStyle(
                         fontFeatureSettings = "tnum",
                         fontSize = CdsType.numXl,
@@ -941,7 +922,12 @@ private fun DetailPane(
                     .weight(1f)
                     .liquidPress(pressedScale = 0.99f) { onRefresh() },
             ) {
-                Text("空调", fontSize = CdsType.bodySm, color = InkGray)
+                val airLabel = when {
+                    !config.airBound -> "空调"
+                    config.airAt <= 0L -> "空调 · 暂无有效采样时间"
+                    else -> "空调 · 上次更新 " + SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(Date(config.airAt))
+                }
+                Text(airLabel, fontSize = CdsType.bodySm, color = InkGray)
                 Spacer(Modifier.height(CdsSpace.sm))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
@@ -1020,7 +1006,7 @@ private fun DetailPane(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .clip(RoundedCornerShape(CdsRadius.panel))
-                .liquidPress(pressedScale = 0.985f) { onRebind() }
+                .liquidPress(enabled = !loading, pressedScale = 0.985f) { onRebind() }
                 .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         )
         Spacer(Modifier.height(28.dp))
@@ -1039,9 +1025,9 @@ private fun PrimaryButton(text: String, loading: Boolean, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            CircularProgressIndicator(Modifier.size(18.dp), color = AccentOnColor, strokeWidth = 2.dp)
         } else {
-            Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(text, fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = AccentOnColor)
         }
     }
 }

@@ -17,26 +17,28 @@ import com.schedule.rachelding.ui.theme.IsDark
 
 /** 外卖柜页统一色板（浅色 / 深色各一套，均按深色模式单独设计而不是简单反色） */
 internal object LockerColors {
-    val pageBg: Color get() = if (IsDark) Color(0xFF101318) else Color(0xFFF5F7FA)
-    val card: Color get() = if (IsDark) Color(0xFF1B2028) else Color(0xFFFFFFFF)
-    val fieldBg: Color get() = if (IsDark) Color(0xFF252D38) else Color(0xFFF1F4F8)
-    val fieldBgActive: Color get() = if (IsDark) Color(0xFF1E354F) else Color(0xFFEAF2FF)
-    val keyBg: Color get() = if (IsDark) Color(0xFF222832) else Color(0xFFFFFFFF)
-    val keyAlt: Color get() = if (IsDark) Color(0xFF2C3441) else Color(0xFFE7EDF5)
-    val softBlue: Color get() = if (IsDark) Color(0xFF1E3A5C) else Color(0xFFEAF2FF)
-    val brand: Color get() = if (IsDark) Color(0xFF2F6AC0) else Color(0xFF1D5094)
-    val brandAccent: Color get() = if (IsDark) Color(0xFF82B6FF) else Color(0xFF2866B1)
-    val textPrimary: Color get() = if (IsDark) Color(0xFFF1F4F8) else Color(0xFF181C24)
-    val textSecondary: Color get() = if (IsDark) Color(0xFFADB7C6) else Color(0xFF626B7A)
-    val textTertiary: Color get() = if (IsDark) Color(0xFF7E899A) else Color(0xFF858E9D)
-    val success: Color get() = Color(0xFF28B681)
-    val error: Color get() = if (IsDark) Color(0xFFF06464) else Color(0xFFE65454)
-    val accentOrange: Color get() = Color(0xFFF5AC50)
-    val deviceGradStart: Color get() = if (IsDark) Color(0xFF1E3552) else Color(0xFFE3EFFF)
-    val deviceGradEnd: Color get() = if (IsDark) Color(0xFF192D47) else Color(0xFFF1F6FF)
-    val divider: Color get() = if (IsDark) Color(0xFF2E3744) else Color(0xFFE6EAF0)
-    val disabledBtn: Color get() = if (IsDark) Color(0xFF2A323F) else Color(0xFFE3E9F2)
-    val border: Color get() = if (IsDark) Color(0xFF303A48) else Color(0xFFE4EAF2)
+    // ★ 全部改成跟 App 主题同源（CDS 令牌），不再写死一套蓝灰配色
+    val pageBg: Color get() = com.schedule.rachelding.ui.theme.CanvasBg
+    val card: Color get() = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2
+    // ★ 不能用 CdsSurface.s1：它和 s2 都是 CardWhite，取件码格子跟卡片同色就看不见了
+    val fieldBg: Color get() = com.schedule.rachelding.ui.theme.FillSubtle
+    val fieldBgActive: Color get() = com.schedule.rachelding.ui.theme.AccentAmber.copy(alpha = 0.22f)
+    val keyBg: Color get() = com.schedule.rachelding.ui.theme.cds.CdsSurface.s2
+    val keyAlt: Color get() = com.schedule.rachelding.ui.theme.FillSubtle
+    val softBlue: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.soft
+    val brand: Color get() = com.schedule.rachelding.ui.theme.AccentAmber
+    val brandAccent: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBrand.ink
+    val textPrimary: Color get() = com.schedule.rachelding.ui.theme.cds.CdsText.primary
+    val textSecondary: Color get() = com.schedule.rachelding.ui.theme.cds.CdsText.secondary
+    val textTertiary: Color get() = com.schedule.rachelding.ui.theme.cds.CdsText.muted
+    val success: Color get() = com.schedule.rachelding.ui.theme.cds.CdsRole.success
+    val error: Color get() = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
+    val accentOrange: Color get() = com.schedule.rachelding.ui.theme.cds.CdsRole.warning
+    val deviceGradStart: Color get() = com.schedule.rachelding.ui.theme.cds.CdsSurface.s1
+    val deviceGradEnd: Color get() = com.schedule.rachelding.ui.theme.cds.CdsSurface.s0
+    val divider: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline
+    val disabledBtn: Color get() = com.schedule.rachelding.ui.theme.FillSubtle
+    val border: Color get() = com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline
 }
 
 /**
@@ -51,9 +53,9 @@ internal object LockerColors {
  */
 @Composable
 internal fun LockerIllustration(
-    openProgress: Float,
+    openProgress: () -> Float,
     loading: Boolean,
-    loadingPhase: Float,
+    loadingPhase: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     val dark = IsDark
@@ -161,7 +163,8 @@ internal fun LockerIllustration(
         val cellW = (gridW - gapX * 2) / 3f
         val cellH = (gridH - gapY * 3) / 4f
         val cellCorner = CornerRadius(cellW * 0.13f, cellW * 0.13f)
-        val openFrac = ((openProgress - 0.15f) / 0.50f).coerceIn(0f, 1f)
+        val progress = openProgress()
+        val openFrac = ((progress - 0.15f) / 0.50f).coerceIn(0f, 1f)
 
         for (row in 0 until 4) {
             for (col in 0 until 3) {
@@ -169,9 +172,9 @@ internal fun LockerIllustration(
                 val t = gridT + row * (cellH + gapY)
                 val r = Rect(l, t, l + cellW, t + cellH)
                 when {
-                    col == 1 && row == 1 -> drawScreenCell(r, cellCorner, dark, loading, loadingPhase)
+                    col == 1 && row == 1 -> drawScreenCell(r, cellCorner, dark, loading, loadingPhase())
                     col == 1 && row == 2 -> drawOpenableDoor(
-                        r, cellCorner, openFrac, openProgress, dark,
+                        r, cellCorner, openFrac, progress, dark,
                         doorLight, doorBase, doorBorder, handle,
                     )
                     else -> drawClosedDoor(r, cellCorner, dark, doorLight, doorBase, doorBorder, handle)

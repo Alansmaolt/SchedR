@@ -2,6 +2,7 @@ package com.schedule.rachelding.data.backup
 
 import android.content.ClipData
 import android.content.Context
+import com.schedule.rachelding.data.local.replaceTextAtomically
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.schedule.rachelding.BuildConfig
@@ -18,22 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
-/**
- * 本地备份与恢复。
- *
- * 只做一件事：把应用私有目录里「值得带走」的东西打成一个 zip，能原样放回去。
- *
- * 为什么不按模块拆成一堆小文件：
- *   本 App 的数据面很散 —— 课表在 files/schedule_cache.json 与 schedule_terms/，
- *   笔记/收藏/工具栏各自一个 json，而设置与账户在 files/datastore 的 preferences_pb 里。
- *   它们全都落在同一个 filesDir 下，所以「按目录整体打包」就是最不会漏的做法，
- *   再加一份 manifest 记账，恢复时按 schemaVersion 判断兼容性。
- *
- * 打包内容：filesDir 下所有常规文件，排除 backups/ 自己（不然包会越滚越大）。
- * 按流式读取，总量超限时整包取消，保留旧备份。
- *
- * 恢复后必须重启进程：DataStore 在内存里有缓存，只覆盖文件不会生效。
- */
+/** 手动与自动备份共用文件清单，恢复在下一次存储初始化之前提交。 */
 class BackupManager(private val context: Context) {
 
     companion object {
@@ -49,6 +35,7 @@ class BackupManager(private val context: Context) {
         private const val AUTO_INTERVAL_MS = 24L * 60 * 60 * 1000
 
         private val archiveLock = Mutex()
+        @Volatile private var startupProblem: String? = null
 
         fun formatTime(ms: Long): String =
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date(ms))
@@ -74,7 +61,7 @@ class BackupManager(private val context: Context) {
         val title: String get() = if (auto) "自动备份" else "手动备份"
     }
 
-    data class Result(val ok: Boolean, val message: String, val needRestart: Boolean = false)
+    data class Result(val ok: Boolean, val message: String, val needRestart: Boolean = false, val review: File? = null)
 
     private val dir: File get() = File(context.filesDir, DIR_NAME).apply { mkdirs() }
 
@@ -110,12 +97,26 @@ class BackupManager(private val context: Context) {
      * @param auto           自动备份（名称前缀 auto-，界面上单独标记）
      * @param includeAccounts 是否包含 files/datastore（设置、教务/学习通/U净的登录态）
      */
-    suspend fun create(auto: Boolean = false, includeAccounts: Boolean = true): Result =
+    suspend fun create(auto: Boolean = false, includeAccounts: Boolean? = null): Result =
         withContext(Dispatchers.IO) {
-            archiveLock.withLock { createLocked(auto, includeAccounts) }
+            archiveLock.withLock { createCurrent(auto, includeAccounts ?: readIncludeAccounts()) }
         }
 
-    private fun createLocked(auto: Boolean, includeAccounts: Boolean, rotate: Boolean = true): Result =
+    // 仅常规备份读取设置。启动前的安全副本不能提前打开 DataStore。
+    private suspend fun createCurrent(auto: Boolean, includeAccounts: Boolean): Result {
+        val backdrop = if (!includeAccounts) false else try {
+            com.schedule.rachelding.data.local.SettingsStore(context).first().customBackdropPath.isNotBlank()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return Result(false, "无法读取外观设置，已取消备份")
+        }
+        return createLocked(auto, includeAccounts, hasCustomBackdrop = backdrop)
+    }
+
+    private fun createLocked(
+        auto: Boolean, includeAccounts: Boolean, rotate: Boolean = true, hasCustomBackdrop: Boolean? = null,
+    ): Result =
         runCatching {
             var count = 0
             var total = 0L
@@ -137,6 +138,7 @@ class BackupManager(private val context: Context) {
                         .put("fileCount", count)
                         .put("includesAccounts", includeAccounts)
                         .put("auto", auto)
+                    if (hasCustomBackdrop != null) manifest.put("hasCustomBackdrop", hasCustomBackdrop)
                     zos.putNextEntry(ZipEntry(MANIFEST))
                     zos.write(manifest.toString().toByteArray(Charsets.UTF_8))
                     zos.closeEntry()
@@ -152,14 +154,12 @@ class BackupManager(private val context: Context) {
         val root = context.filesDir
         val out = ArrayList<Pair<String, File>>()
         root.walkTopDown()
-            .onEnter { it == root || it.name != DIR_NAME && !BackupPolicy.skip(it.relativeTo(root).invariantSeparatorsPath + "/") }
+            .onEnter { it == root || (it.parentFile == root && it.name in setOf("schedule_terms", "notes", "study_notes", "datastore") && !java.nio.file.Files.isSymbolicLink(it.toPath())) }
             .onFail { _, error -> throw error }
             .filter { it.isFile }
             .forEach { f ->
                 val rel = f.relativeTo(root).path.replace(File.separatorChar, '/')
-                // 不含账户时，把 DataStore 整块排除：设置与登录态都在里面
-                if (BackupPolicy.skip(rel)) return@forEach
-                if (!includeAccounts && (rel.startsWith("datastore/") || rel == "priv_card_login.json")) return@forEach
+                if (!BackupPolicy.include(rel, includeAccounts) || java.nio.file.Files.isSymbolicLink(f.toPath())) return@forEach
                 out += rel to f
             }
         // ★ SharedPreferences 在 dataDir/shared_prefs，不在 filesDir ——
@@ -168,7 +168,7 @@ class BackupManager(private val context: Context) {
         val spDir = File(context.dataDir, "shared_prefs")
         if (includeAccounts && spDir.exists()) {
             val entries = checkNotNull(spDir.listFiles()) { "无法读取偏好设置" }
-            entries.filter { it.isFile && it.name.endsWith(".xml") && !BackupPolicy.skip("sp/" + it.name) }.forEach { f ->
+            entries.filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) && BackupPolicy.include("sp/" + it.name, true) }.forEach { f ->
                 out += ("sp/" + f.name) to f
             }
         }
@@ -178,19 +178,84 @@ class BackupManager(private val context: Context) {
     // ── 恢复 ──────────────────────────────────────────────────────────────
 
     suspend fun restore(file: File): Result = withContext(Dispatchers.IO) {
-        archiveLock.withLock { restoreLocked(file) }
+        archiveLock.withLock {
+            runCatching {
+                check(!pending.exists()) { "已有待恢复备份，请先冷启动应用或取消恢复" }
+                val tmp = File.createTempFile("review-", ".part", context.noBackupFilesDir)
+                try {
+                    tmp.outputStream().use { out ->
+                        file.inputStream().use { ArchiveIO.copy(it, out, ArchiveIO.IMPORT_LIMIT) }
+                        out.fd.sync()
+                    }
+                    val checked = restoreLocked(tmp, validateOnly = true)
+                    check(checked.ok) { checked.message }
+                    checked.copy(review = tmp)
+                } catch (e: Throwable) {
+                    tmp.delete()
+                    throw e
+                }
+            }.getOrElse { Result(false, it.message ?: "无法准备恢复") }
+        }
     }
 
-    private fun restoreLocked(file: File): Result =
+    suspend fun finishReview(review: File, accept: Boolean) = withContext(Dispatchers.IO) {
+        archiveLock.withLock {
+            check(review.parentFile == context.noBackupFilesDir && review.name.startsWith("review-") && review.name.endsWith(".part"))
+            when {
+                !accept -> { review.delete(); Result(true, "已取消恢复") }
+                pending.exists() || !review.renameTo(pending) -> {
+                    review.delete()
+                    Result(false, "无法安排恢复，请检查待恢复状态")
+                }
+                else -> Result(true, "下次冷启动时恢复", needRestart = true)
+            }
+        }
+    }
+
+    private val pending get() = File(context.noBackupFilesDir, "pending-restore.zip")
+    private val active get() = File(context.noBackupFilesDir, "active-restore.zip")
+    private val outcome get() = File(context.noBackupFilesDir, "restore-result.txt")
+
+    suspend fun cancelPending() = withContext(Dispatchers.IO) { archiveLock.withLock { pending.delete() } }
+    fun pendingRestore() = pending.isFile
+    fun lastRestore() = startupProblem ?: runCatching { outcome.readText() }.getOrDefault("")
+
+    internal fun reportStartupFailure() {
+        val message = "启动时无法完成恢复，请检查可用空间和安全副本，再重新启动应用。"
+        startupProblem = message
+        runCatching { outcome.replaceTextAtomically(message) }
+    }
+
+    // Called from attachBaseContext, before providers, DataStore, workers or application repositories open.
+    internal fun applyBeforeStartup() {
+        val reverted = ArchiveIO.recover(context.noBackupFilesDir)
+        context.noBackupFilesDir.listFiles().orEmpty().filter {
+            it.isFile && it.name.startsWith("review-") && it.name.endsWith(".part")
+        }.forEach { it.delete() }
+        if (active.isFile || reverted) {
+            outcome.replaceTextAtomically(if (reverted) "上次恢复中断，已自动恢复原数据。" else "上次恢复中断，请检查恢复结果及安全副本。")
+            active.delete()
+            return
+        }
+        if (!pending.isFile) return
+        check(pending.renameTo(active)) { "无法打开待恢复备份" }
+        val result = restoreLocked(active)
+        outcome.replaceTextAtomically(result.message)
+        active.delete()
+    }
+
+    private fun restoreLocked(file: File, validateOnly: Boolean = false): Result =
         runCatching {
             var appVersion = ""
             var count = 0
+            var summary = ""
             ZipFile(file).use { zip ->
                 val me = zip.getEntry(MANIFEST)
                     ?: return@runCatching Result(false, "这不是本 App 的备份（缺 manifest）")
                 val meta = JSONObject(ArchiveIO.manifest(zip, me))
                 val schema = meta.optInt("schemaVersion", 0)
                 appVersion = meta.optString("appVersionName")
+                check(schema > 0) { "无效的备份格式" }
                 if (schema > SCHEMA_VERSION) {
                     return@runCatching Result(
                         false,
@@ -199,25 +264,30 @@ class BackupManager(private val context: Context) {
                 }
                 count = ArchiveIO.restore(
                     zip, context.filesDir, File(context.dataDir, "shared_prefs"),
-                    context.noBackupFilesDir, meta.getInt("fileCount"),
+                    context.noBackupFilesDir, meta.getInt("fileCount"), validateOnly,
+                    includeAccounts = meta.optBoolean("includesAccounts", true),
+                    hasCustomBackdrop = meta.optBoolean("hasCustomBackdrop", false),
+                    preview = { summary = it },
                 ) {
-                    val safety = createLocked(auto = true, includeAccounts = true, rotate = false)
-                    check(safety.ok) { "无法保存当前数据，恢复已取消。" + safety.message }
+                    if (collect(true).isNotEmpty()) {
+                        val safety = createLocked(auto = true, includeAccounts = true, rotate = false)
+                        check(safety.ok) { "无法保存当前数据，恢复已取消。" + safety.message }
+                    }
                 }
             }
             // 源文件读完并关闭之后才轮换。
-            prune()
+            if (validateOnly) return@runCatching Result(true, summary)
+            runCatching { prune() }
             Result(
                 true,
-                "已恢复 $count 个文件（备份版本 ${appVersion.ifBlank { "未知" }}）",
-                needRestart = true,
+                "已恢复 $count 个文件（备份版本 ${appVersion.ifBlank { "未知" }}）。$summary",
             )
         }.getOrElse { Result(false, "恢复失败：${it.message}") }
 
     // ── 删除 / 清理 / 分享 ─────────────────────────────────────────────────
 
-    suspend fun delete(file: File): Boolean = archiveLock.withLock {
-        runCatching { file.delete() }.getOrDefault(false)
+    suspend fun delete(file: File): Boolean = withContext(Dispatchers.IO) {
+        archiveLock.withLock { runCatching { file.delete() }.getOrDefault(false) }
     }
 
     private fun prune(justWritten: File? = null) {
@@ -258,12 +328,27 @@ class BackupManager(private val context: Context) {
         archiveLock.withLock { readAutoEnabled() }
     }
 
+    private fun readIncludeAccounts(): Boolean = runCatching {
+        !metaFile.exists() || JSONObject(metaFile.readText()).optBoolean("includeAccounts", true)
+    }.getOrDefault(false)
+
+    suspend fun includeAccounts() = withContext(Dispatchers.IO) { readIncludeAccounts() }
+
+    suspend fun setIncludeAccounts(value: Boolean): Boolean = withContext(Dispatchers.IO) {
+        archiveLock.withLock {
+            runCatching {
+                val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
+                metaFile.replaceTextAtomically(o.put("includeAccounts", value).toString())
+            }.isSuccess
+        }
+    }
+
     suspend fun setAutoBackupEnabled(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
         archiveLock.withLock {
             runCatching {
                 val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
                 o.put("autoEnabled", enabled)
-                metaFile.writeText(o.toString())
+                metaFile.replaceTextAtomically(o.toString())
             }.isSuccess
         }
     }
@@ -272,17 +357,18 @@ class BackupManager(private val context: Context) {
     suspend fun autoBackupIfNeeded(): Result? = withContext(Dispatchers.IO) {
         archiveLock.withLock {
             val now = System.currentTimeMillis()
+            if (startupProblem != null) return@withLock null
             if (!readAutoEnabled() || now - lastAutoAt() < AUTO_INTERVAL_MS) {
                 // 升级后即使今天已备份或关闭自动备份，也应用新的保留上限。
                 if ((dir.listFiles()?.size ?: 0) > KEEP) prune()
                 return@withLock null
             }
-            val result = createLocked(auto = true, includeAccounts = true)
+            val result = createCurrent(auto = true, includeAccounts = readIncludeAccounts())
             if (result.ok) {
                 runCatching {
                     val o = if (metaFile.exists()) JSONObject(metaFile.readText()) else JSONObject()
                     o.put("lastAutoAt", now)
-                    metaFile.writeText(o.toString())
+                    metaFile.replaceTextAtomically(o.toString())
                 }
             }
             result

@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -89,6 +91,7 @@ fun XuexitongWebLoginDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
+        com.schedule.rachelding.ui.common.DialogWindowMotion()
         BackHandler(enabled = !busy) {
             val web = webViewRef
             if (web != null && web.canGoBack()) web.goBack() else onDismiss()
@@ -244,14 +247,14 @@ fun XuexitongWebLoginDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BrandGreen,
-                        contentColor = Color.White,
+                        contentColor = AccentOnColor,
                     ),
                 ) {
                     if (busy) {
                         CircularProgressIndicator(
                             Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = Color.White,
+                            color = AccentOnColor,
                         )
                         Spacer(Modifier.size(8.dp))
                         Text("正在确认登录态…", fontWeight = FontWeight.SemiBold)

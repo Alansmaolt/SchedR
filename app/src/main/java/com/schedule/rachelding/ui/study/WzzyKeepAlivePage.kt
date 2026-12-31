@@ -1,6 +1,7 @@
 package com.schedule.rachelding.ui.study
 
-import com.schedule.rachelding.data.SchoolReports
+import com.schedule.rachelding.data.WzzyPollRules
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -62,7 +63,10 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.SwitchDefaults
+import com.schedule.rachelding.ui.theme.AccentOnColor
 
 /**
  * 梧州「后台保持登录」设置页。
@@ -91,12 +95,19 @@ fun WzzyPollPage(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val stateStore = remember { WzzyKeepAliveStore(ctx) }
     val logStore = remember { WzzyPollLog(ctx) }
-    var state by remember { mutableStateOf(stateStore.read()) }
-    var logText by remember { mutableStateOf(logStore.read()) }
-    var checking by remember { mutableStateOf(false) }
+    var state by remember(baseUrl, account) { mutableStateOf(WzzyKeepAliveState()) }
+    var logText by remember(baseUrl, account) { mutableStateOf("") }
+    var checking by remember(baseUrl, account) { mutableStateOf(false) }
     var editStart by remember { mutableStateOf(false) }
     var editEnd by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val scope = androidx.compose.runtime.key(baseUrl, account) { rememberCoroutineScope() }
+    androidx.compose.runtime.LaunchedEffect(baseUrl, account) {
+        val snapshot = withContext(Dispatchers.IO) { stateStore.read() to logStore.read() }
+        if (!checking && state.checkedAt <= snapshot.first.checkedAt) {
+            state = snapshot.first
+            logText = snapshot.second
+        }
+    }
 
     fun fmt(ms: Long): String =
         if (ms <= 0) "还没有检查过"
@@ -107,49 +118,39 @@ fun WzzyPollPage(
         if (checking || repo == null) return
         checking = true
         scope.launch {
-            // 会话不在就替用户登录一次（与后台同一套）
-            val ensured = withContext(Dispatchers.IO) {
-                repo.ensureSession(baseUrl, account, password)
-            }
-            if (ensured.isFailure) {
-                val msg = ensured.exceptionOrNull()?.message ?: "登录失败"
-                logStore.append("手动检查：登录失败 — $msg")
-                state = WzzyKeepAliveState(
-                    System.currentTimeMillis(),
-                    if (msg.contains("锁定")) "expired" else "error",
-                    msg,
-                )
-                stateStore.write(state)
-                logText = logStore.read()
+            try {
+                val snapshot = withContext(Dispatchers.IO) {
+                    WzzyPollRules.gate.withLock {
+                        val next = try {
+                            repo.ensureSession(baseUrl, account, password).getOrThrow()
+                            val (headers, rows) = repo.fetchScores(mode = "sjxz1", baseUrl = baseUrl,
+                                account = account, password = password).getOrThrow()
+                            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                            val current = WzzyPollRules.fingerprintOf(headers, rows)
+                            val store = WzzyScoreFingerprint(ctx, account)
+                            val previous = store.load()
+                            val added = current.keys.count { it !in previous }
+                            val changed = current.count { (k, v) -> k in previous && previous[k] != v }
+                            val at = System.currentTimeMillis()
+                            com.schedule.rachelding.data.local.WzzyScoreCacheStore(ctx).put(
+                                WzzyPollRules.cacheKey(baseUrl, account), headers, rows, at)
+                            if (current.isNotEmpty()) store.save(current)
+                            WzzyKeepAliveState(at, "alive", "共 ${current.size} 门 · 新增 $added、更新 $changed")
+                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                            throw cancel
+                        } catch (e: Exception) {
+                            WzzyKeepAliveState(System.currentTimeMillis(), "error", "检查失败，请检查网络或重新登录")
+                        }
+                        logStore.append("手动检查 · ${next.note}")
+                        stateStore.write(next)
+                        next to logStore.read()
+                    }
+                }
+                state = snapshot.first
+                logText = snapshot.second
+            } finally {
                 checking = false
-                return@launch
             }
-            logStore.append("手动检查：会话已就绪")
-            val result = withContext(Dispatchers.IO) {
-                repo.fetchScores(mode = "sjxz1", baseUrl = baseUrl, account = account, password = password)
-            }
-            result.onSuccess { (headers, rows) ->
-                val current = fingerprintOf(headers, rows)
-                val store = WzzyScoreFingerprint(ctx, account)
-                val previous = store.load()
-                val added = current.filterKeys { it !in previous }
-                val changed = current.filter { (k, v) -> previous[k] != null && previous[k] != v }
-                store.save(current)
-                logStore.append(
-                    "手动检查：${current.size} 门，新增 ${added.size}，更新 ${changed.size}",
-                )
-                state = WzzyKeepAliveState(
-                    System.currentTimeMillis(), "alive",
-                    "会话正常 · 共 ${current.size} 门 · 新增 ${added.size}、更新 ${changed.size}",
-                )
-            }.onFailure { e ->
-                val msg = e.message ?: e.javaClass.simpleName
-                logStore.append("手动检查失败：$msg")
-                state = WzzyKeepAliveState(System.currentTimeMillis(), "error", msg)
-            }
-            stateStore.write(state)
-            logText = logStore.read()
-            checking = false
         }
     }
 
@@ -187,6 +188,11 @@ fun WzzyPollPage(
                         checked = enabled,
                         onCheckedChange = onToggle,
                         modifier = Modifier.size(width = 44.dp, height = 26.dp),
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = BrandGreen,
+                            checkedThumbColor = AccentOnColor,
+                            checkedBorderColor = BrandGreen,
+                        ),
                     )
                 }
             }
@@ -266,8 +272,12 @@ fun WzzyPollPage(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable {
-                                    runCatching { java.io.File(ctx.filesDir, "wzzy_poll_log.txt").delete() }
-                                    logText = ""
+                                    scope.launch {
+                                        logText = withContext(Dispatchers.IO) {
+                                            java.io.File(ctx.filesDir, "wzzy_poll_log.txt").delete()
+                                            logStore.read()
+                                        }
+                                    }
                                 }
                                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
                         )
@@ -331,7 +341,7 @@ private fun TimeRow(label: String, value: String, modifier: Modifier = Modifier,
     }
 }
 
-private val Color0F = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.06f)
+private val Color0F: androidx.compose.ui.graphics.Color get() = com.schedule.rachelding.ui.theme.cds.alpha2
 
 /** 时/分两个输入框，够用且不引入新的选择器依赖 */
 @Composable
@@ -375,17 +385,4 @@ private fun TimeDialog(
         },
         dismissButton = { CdsDialogButton(text = "取消", onClick = onDismiss) },
     )
-}
-
-/** 课名 → 成绩（与后台 Worker 同一套解析） */
-private fun fingerprintOf(headers: List<String>, rows: List<List<String>>): Map<String, String> {
-    val ci = SchoolReports.courseIndex(headers)
-    val si = SchoolReports.scoreIndex(headers)
-    val out = LinkedHashMap<String, String>()
-    for (r in rows) {
-        val name = r.getOrNull(ci)?.trim().orEmpty()
-        if (name.isBlank()) continue
-        out[name] = r.getOrNull(si)?.trim().orEmpty()
-    }
-    return out
 }

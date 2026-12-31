@@ -25,7 +25,9 @@ internal class UrpClient(private val http: SchoolHttp) {
     @Synchronized fun captcha(): ByteArray {
         clear()
         val image = http.request("/img/captcha.jpg",ref="/login",follow=false).use {
-            check(it.isSuccessful && it.header("Content-Type").orEmpty().startsWith("image/")) { "验证码加载失败" }
+            check(it.isSuccessful && it.header("Content-Type").orEmpty().startsWith("image/")) {
+                "验证码加载失败（HTTP ${it.code}，${it.header("Content-Type").orEmpty().ifBlank { "无类型" }}）"
+            }
             requireNotNull(it.body?.bytes()?.takeIf { bytes -> bytes.isNotEmpty() })
         }
         val login = Jsoup.parse(http.text("/login", publicPage=true))
@@ -80,10 +82,66 @@ internal class UrpClient(private val http: SchoolHttp) {
 
     @Synchronized fun report(exam: Boolean): String {
         if (!http.signedIn()) throw LoginRequired()
-        val pages = if (exam) listOf("/student/examinationManagement/examPlan/index")
-            else listOf("allPassingScores","schemeScores","thisTermScores").map {
-                "/student/integratedQuery/scoreQuery/$it/index"
+        // 考试安排：index 页可能只是壳 + AJAX（表头对不上 R05），按「index HTML → 页内动态 URL → 固定回调口」逐个试
+        if (exam) {
+            val index = "/student/examinationManagement/examPlan/index"
+            var parsed = JSONArray()
+            var empty = false
+            var failure: Exception? = null
+            val tried = mutableSetOf<String>()
+            fun tryPath(path: String, ajax: Boolean, ref: String) {
+                if (!tried.add(path)) return
+                try {
+                    val content = http.text(path, ref = ref, ajax = ajax, report = true)
+                    val arr = SchoolReports.urp(content, true)
+                    if (arr.length() > 0) { parsed = arr; return }
+                    if (SchoolReports.confirmedEmpty(content, true)) empty = true
+                    // 兜底回调口多是 404：别让它盖掉 index 页那句更有用的失败原因
+                    else if (failure == null) failure = SchoolReports.failure(content)
+                } catch (e: LoginRequired) { throw e }
+                  catch (e: Exception) { if (failure == null) failure = e }
             }
+            // 1) 先抓 index 页（有的部署直接服务端渲染表格）
+            var indexHtml = ""
+            try {
+                indexHtml = http.text(index, report = true)
+                val arr = SchoolReports.urp(indexHtml, true)
+                if (arr.length() > 0) parsed = arr
+                else if (SchoolReports.confirmedEmpty(indexHtml, true)) empty = true
+                else failure = SchoolReports.failure(indexHtml)
+            } catch (e: LoginRequired) { throw e }
+              catch (e: Exception) { failure = e }
+            // 只有「index 页有表格但认不出表头（R05）」才去试 AJAX 回调：
+            // 明确的空结果/权限失败/格式错误就直接按原逻辑返回或抛出，避免多余请求
+            val headerMismatch = failure?.message?.contains("R05") == true
+            // 2) 页面里的动态 AJAX 地址（形如 var url = "/student/examinationManagement/.../callback";）
+            if (parsed.length() == 0 && !empty && headerMismatch) {
+                val dyn = Regex("""["'](/student/(?:examinationManagement|examPlan)[^"']*(?:callback|Callback|Data|data|query|Query)[^"']*)["']""")
+                    .findAll(indexHtml).map { it.groupValues[1] }.distinct().toList()
+                for (u in dyn) {
+                    tryPath(u, ajax = true, ref = index)
+                    if (parsed.length() > 0) break
+                }
+            }
+            // 3) 固定兜底回调口（URP / 金智常见命名；老 Python 版列过这两个）
+            if (parsed.length() == 0 && !empty && headerMismatch) {
+                for (u in listOf(
+                    "/student/examinationManagement/examPlan/callback",
+                    "/student/examinationManagement/examPlan/queryExamPlanData",
+                    "/student/examinationManagement/examPlan/examPlanData",
+                )) {
+                    tryPath(u, ajax = true, ref = index)
+                    if (parsed.length() > 0) break
+                }
+            }
+            if (parsed.length() == 0 && (!empty || failure != null))
+                throw failure ?: IllegalStateException("无法识别教务报表，已保留本地数据")
+            return jsonOf("items" to parsed, "note" to if (parsed.length() == 0) "暂无记录" else "",
+                "fetched_at" to System.currentTimeMillis()).toString()
+        }
+        val pages = listOf("allPassingScores","schemeScores","thisTermScores").map {
+            "/student/integratedQuery/scoreQuery/$it/index"
+        }
         var parsed = JSONArray()
         var empty = false
         var failure: Exception? = null
@@ -92,10 +150,10 @@ internal class UrpClient(private val http: SchoolHttp) {
                 val html = http.text(path, report = true)
                 val callback = Regex("""["'](/student/integratedQuery/scoreQuery/[^"']*?/callback[^"']*)["']""")
                     .find(html)?.groupValues?.get(1)
-                val content = if (!exam && callback != null) http.text(callback, ref = path, ajax = true, report = true) else html
-                parsed = SchoolReports.urp(content, exam)
+                val content = if (callback != null) http.text(callback, ref = path, ajax = true, report = true) else html
+                parsed = SchoolReports.urp(content, false)
                 if (parsed.length() > 0) break
-                if (SchoolReports.confirmedEmpty(content, exam)) empty = true
+                if (SchoolReports.confirmedEmpty(content, false)) empty = true
                 else failure = SchoolReports.failure(content)
             } catch (e: LoginRequired) { throw e }
               catch (e: Exception) { failure = e }

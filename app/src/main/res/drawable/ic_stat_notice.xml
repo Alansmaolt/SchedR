@@ -1,9 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 通知小图标：SchedR 新版 R 字标（01 朱砂书签同款轮廓，纯白剪影供状态栏着色） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="512"
+    android:viewportHeight="512">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5S10.5,3.17 10.5,4v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        android:pathData="M228.7 260 L303.7 260 L398.7 403 Q401.3 409 394.3 409 L341.4 393 L307.5 421 Q303.3 424 299.7 417 L227 284 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M109.4 407 L128.3 137 Q131 99 169 99 L286 99 C360 99 399 141 394.4 207 C390.1 269 344 313 271 313 L222 313 L226.6 247 L267.6 247 C297.6 247 315.6 233 317.4 207 C319.3 180 303.3 166 273.3 166 L205.3 166 L190.1 383 Q188.4 407 164.4 407 Z" />
 </vector>

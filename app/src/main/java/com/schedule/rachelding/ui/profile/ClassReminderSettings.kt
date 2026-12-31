@@ -264,7 +264,7 @@ private fun RowScope.AdvanceChip(text: String, selected: Boolean, onClick: () ->
         Text(
             text = "$text 分",
             fontSize = CdsType.bodySm,
-            color = if (selected) Color.White else InkMid,
+            color = if (selected) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }

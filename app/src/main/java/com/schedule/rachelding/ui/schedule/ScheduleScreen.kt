@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.schedule
 
+import com.schedule.rachelding.R
+import androidx.compose.ui.res.stringResource
 import com.schedule.rachelding.data.model.startClock
 import com.schedule.rachelding.data.model.endClock
 import android.widget.Toast
@@ -80,17 +82,17 @@ import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import com.schedule.rachelding.ui.homework.HomeworkActivity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,6 +115,8 @@ import com.schedule.rachelding.ui.glass.GlassElevation
 import com.schedule.rachelding.ui.glass.liquidGlassSurface
 import com.schedule.rachelding.ui.common.GlassBarState
 import com.schedule.rachelding.ui.theme.BrandGreen
+import com.schedule.rachelding.ui.theme.CardWhite
+import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.IsDark
 import com.schedule.rachelding.ui.theme.GlassControlColor
 import com.schedule.rachelding.ui.theme.GlassEdge
@@ -128,10 +132,6 @@ import com.schedule.rachelding.ui.theme.CoursePalette
 import com.schedule.rachelding.ui.theme.paletteFor
 import com.schedule.rachelding.ui.theme.paletteMapForCourses
 import com.schedule.rachelding.ui.common.ServiceMessage
-import com.schedule.rachelding.ui.xuexitong.NextClassUi
-import com.schedule.rachelding.ui.xuexitong.NoticeCenterSheet
-import com.schedule.rachelding.ui.xuexitong.SmartNoticeCard
-import com.schedule.rachelding.ui.xuexitong.XuexitongLogin
 import com.schedule.rachelding.ui.xuexitong.XuexitongViewModel
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -143,6 +143,14 @@ import kotlinx.coroutines.flow.collectLatest
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 
 private val DAY_NAMES = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+
+/**
+ * 消息中心里点「按此调课」的跨页请求：通知中心现在挂在主框架（MainScaffold），
+ * 课程页只负责消费它、进入画布排课。
+ */
+object ScheduleChangeRequest {
+    var pending by mutableStateOf<com.schedule.rachelding.data.xuexitong.ScheduleChange?>(null)
+}
 
 // 学期/周次选框 chip 配色（浅/暗自适应，保证深色下可读）
 private val ChipBg get() = com.schedule.rachelding.ui.theme.cds.alpha2
@@ -170,12 +178,11 @@ fun ScheduleScreen(
     xuexitongModel: XuexitongViewModel,
     /** 梧州（青果）仓库；只有金智后端才会用到，调课通知从这里取 */
     wzzy: com.schedule.rachelding.data.WzzyRepository? = null,
+    /** 右上角「我的」：打开个人中心（原底栏 Tab） */
+    onOpenProfile: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val xuexitong by xuexitongModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
 
     var showWeekSheet by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
@@ -187,15 +194,6 @@ fun ScheduleScreen(
     LaunchedEffect(arrange != null) { setArrangeMode(arrange != null) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { setArrangeMode(false) }
-    }
-    var showNoticeCenter by remember { mutableStateOf(false) }
-
-    // 从通知中心长按进作业后退出：把通知中心重新浮出来
-    LaunchedEffect(com.schedule.rachelding.ui.homework.NoticeCenterResume.pending) {
-        if (com.schedule.rachelding.ui.homework.NoticeCenterResume.pending) {
-            com.schedule.rachelding.ui.homework.NoticeCenterResume.pending = false
-            showNoticeCenter = true
-        }
     }
     // ── 梧州调课通知
     var lessonChanges by remember {
@@ -221,8 +219,11 @@ fun ScheduleScreen(
     androidx.compose.runtime.LaunchedEffect(isWzzy) {
         val repo = wzzy ?: return@LaunchedEffect
         if (!isWzzy) return@LaunchedEffect
-        lessonChanges = repo.cachedLessonChanges()
-        changeReadIds = repo.readChangeIds()
+        val cached = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            repo.cachedLessonChanges() to repo.readChangeIds()
+        }
+        lessonChanges = cached.first
+        changeReadIds = cached.second
         changesLoaded = true
         // 缓存是上一次的，进页面在后台再拉一次；失败就继续用缓存
         repo.fetchLessonChanges().onSuccess {
@@ -230,28 +231,15 @@ fun ScheduleScreen(
             changesLoaded = true
         }
     }
-    var showXuexitongLogin by remember { mutableStateOf(false) }
     var detailCourse by remember { mutableStateOf<CourseBlock?>(null) }
     // 长按课程弹出的二级菜单目标
     var actionCourse by remember { mutableStateOf<CourseBlock?>(null) }
     // 调课/停课弹窗操作的对象（长按弹窗里点进来）
     var adjustingCourse by remember { mutableStateOf<CourseBlock?>(null) }
+    /** 课程编辑弹窗：保存后写一条 CustomCourse 覆盖层 */
+    var editingCourse by remember(state.settings.courseScope) { mutableStateOf<CourseBlock?>(null) }
     // 拖动调课：网格正在被拖动的那门课（非空时进入拖动模式）
     var dragCourse by remember { mutableStateOf<CourseBlock?>(null) }
-    // 「改课表」预填：从课表异动卡把新时间/地点带进添加课程表单，用户确认后才落库
-    var pendingChange by remember { mutableStateOf<com.schedule.rachelding.data.xuexitong.ScheduleChange?>(null) }
-
-    LaunchedEffect(Unit) { xuexitongModel.enter() }
-    LaunchedEffect(state.openNoticesRequested) {
-        if (state.openNoticesRequested) {
-            showNoticeCenter = true
-            viewModel.consumeOpenNotices()
-        }
-    }
-    LaunchedEffect(xuexitong.loggedIn, xuexitong.sessionExpired) {
-        if (xuexitong.loggedIn && !xuexitong.sessionExpired) showXuexitongLogin = false
-    }
-
     val settings = state.settings
     val term = state.term ?: TermCalculator.autoTerm()
     val termStart = viewModel.termStartOf(settings, term)
@@ -260,6 +248,20 @@ fun ScheduleScreen(
     val displayWeeks = settings.displayWeeks(termStart)
     val courses = remember(state.schedule, settings, termStart) {
         mergedCourses(state.schedule, settings, termStart).filter { it.exam == null || it.weeks.first() in 1..displayWeeks }
+    }
+
+    // 消息中心点「按此调课」→ 直接进画布排课，新时间作为幽灵块涂在课表上
+    val applyChange = ScheduleChangeRequest.pending
+    LaunchedEffect(applyChange) {
+        val change = applyChange ?: return@LaunchedEffect
+        ScheduleChangeRequest.pending = null
+        arrange = buildArrangeState(
+            change,
+            courses,
+            settings.termWeeks,
+            termStart,
+            state.week,
+        )
     }
 
     /**
@@ -280,13 +282,27 @@ fun ScheduleScreen(
         }
     }
     val paletteMap = remember(courses) { paletteMapForCourses(courses) }
-    val today = TermCalculator.today()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val today by produceState(TermCalculator.today(), lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                val now = java.time.ZonedDateTime.now()
+                value = now.toLocalDate()
+                val nextDay = now.toLocalDate().plusDays(1).atStartOfDay(now.zone)
+                val untilMidnight = java.time.Duration.between(now, nextDay).toMillis()
+                kotlinx.coroutines.delay(untilMidnight.coerceIn(1L, 60_000L))
+            }
+        }
+    }
 
     // 桌面 Widget 深链：点击 Widget 课程 → 打开对应课程详情
-    LaunchedEffect(state.widgetCourseKey) {
+    LaunchedEffect(state.widgetCourseKey, courses) {
         val key = state.widgetCourseKey ?: return@LaunchedEffect
+        if (courses.isEmpty() && state.schedule == null) return@LaunchedEffect
+        val target = courses.firstOrNull { it.stableKey == key }
+        if (target != null) detailCourse = target
+        else Toast.makeText(context, "当前课表中找不到这门课", Toast.LENGTH_SHORT).show()
         viewModel.consumeWidgetCourseKey()
-        courses.firstOrNull { it.stableKey == key }?.let { detailCourse = it }
     }
 
     // 笔记提醒通知深链：点通知 → 打开对应课程详情，看笔记
@@ -301,79 +317,8 @@ fun ScheduleScreen(
         if (!state.courseNotesLoaded) viewModel.loadCourseNotes()
     }
 
-    // 实时天气（Open-Meteo，无 Key；取不到位置或请求失败时整行隐藏）
-    var weather by remember { mutableStateOf<WeatherRepository.WeatherNow?>(null) }
-    // 天气跟随设备定位；无权限时回落到设置里的手动城市，两者都没有则不显示
-    LaunchedEffect(state.settings.weatherLat, state.settings.weatherLon) {
-        weather = WeatherRepository.fetch(
-            context = context,
-            settings = state.settings,
-            allowLocation = true,
-        )
-    }
-
     // 卡片内容的折射源（与底栏完全同机制）
     val scheduleBackdrop = rememberLayerBackdrop()
-
-    // 问候称呼优先级：手动昵称 → 教务姓名（三字取后两字）→ “同学”
-    val customName = state.settings.nickname.trim()
-    val rawName = state.schedule?.student?.name?.trim().orEmpty()
-    val displayName = when {
-        customName.isNotEmpty() -> customName
-        rawName.length >= 3 -> rawName.takeLast(2)
-        rawName.isNotEmpty() -> rawName
-        else -> "同学"
-    }
-    val hour = remember { java.time.LocalTime.now().hour }
-    val (greetEmoji, greetingText) = when (hour) {
-        in 5..8 -> "☀️" to "早安，$displayName。"
-        in 9..11 -> "🌞" to "上午好，$displayName。"
-        in 12..13 -> "🍃" to "午安，$displayName。"
-        in 14..17 -> "🌤️" to "下午好，$displayName。"
-        in 18..19 -> "🌆" to "傍晚好，$displayName。"
-        in 20..21 -> "🌙" to "晚上好，$displayName。"
-        in 22..22 -> "🌃" to "晚安，$displayName。"
-        else -> "🌌" to "夜深了，$displayName。"
-    }
-
-    // 一级信息：正在上 / 下一节课状态（每 30 秒刷新）
-    val nowClock by produceState(initialValue = java.time.LocalTime.now()) {
-        while (true) {
-            kotlinx.coroutines.delay(30_000)
-            value = java.time.LocalTime.now()
-        }
-    }
-    // 待办倒计时也要跟着走：「还剩 3 小时」不能停在打开页面的那一刻
-    val nowMillis by produceState(initialValue = System.currentTimeMillis()) {
-        while (true) {
-            kotlinx.coroutines.delay(60_000)
-            value = System.currentTimeMillis()
-        }
-    }
-    val courseStatus = remember(nowClock, courses, settings, state.courseAdjustments) {
-        computeCourseStatus(
-            courses = courses,
-            hidden = settings.hiddenCourses,
-            today = TermCalculator.today(),
-            now = nowClock,
-            termStart = termStart,
-            termWeeks = displayWeeks,
-            pts = settings.periodTimes(),
-            adjustments = state.courseAdjustments,
-        )
-    }
-    val nextClassUi = courseStatus?.let {
-        NextClassUi(
-            statusTitle = it.title,
-            courseName = it.name,
-            timeText = it.timeText,
-            place = it.place,
-            startTime = it.timeText.substringBefore("–").substringBefore("-").trim(),
-            teacher = it.teacher,
-            dayPeriod = it.dayPeriod,
-            autoFocus = it.autoFocus,
-        )
-    }
 
     Column(
         Modifier
@@ -382,100 +327,79 @@ fun ScheduleScreen(
             .statusBarsPadding()
     ) {
         if (arrange == null) {
-        Spacer(Modifier.height(CdsSpace.hairline))
-
-        // ---- 头部：大 emoji（完全由天气决定）+ 问候 / 天气详情 ----
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg),
-            verticalAlignment = Alignment.CenterVertically,
+        // ---- 头部：与今日 / 服务 / 学习共用 64dp 顶栏槽位（课表 / 第 N 周 ⌄ + 加号 + 我的）
+        com.schedule.rachelding.ui.common.PageTopBarSlot(
+            backdrop = scheduleBackdrop,
+            onOpenProfile = { onOpenProfile() },
+            trailing = {
+                com.schedule.rachelding.ui.common.GlassIconButton(
+                    icon = CdsIcons.Add,
+                    contentDescription = "添加课程",
+                    onClick = { showPlusSheet = true },
+                    backdrop = scheduleBackdrop,
+                )
+            },
         ) {
-            Text(
-                greetEmoji,
-                fontSize = 32.sp,
-                // ColorOS 等把 emoji 渲染成方形单色字形：强制用系统彩色 emoji 字体
-                fontFamily = FontFamily(android.graphics.Typeface.create("sans-serif-emoji", android.graphics.Typeface.NORMAL)),
-            )
-            Spacer(Modifier.width(CdsSpace.sm))
-            Column(Modifier.weight(1f)) {
+            Column {
                 Text(
-                    greetingText,
-                    fontSize = CdsType.display,
+                    "课表",
+                    fontSize = 31.sp,
+                    lineHeight = 36.sp,
+                    letterSpacing = (-0.6).sp,
                     fontWeight = FontWeight.Bold,
-                    color = InkDark,
+                    color = com.schedule.rachelding.ui.theme.SkyInkPrimary,
                 )
-                Spacer(Modifier.height(CdsSpace.hairline))
-                Text(
-                    weather?.let { w ->
-                        if (w.placeName.isNotBlank()) "${w.line} · ${w.placeName}" else w.line
-                    } ?: "",
-                    fontSize = CdsType.bodySm,
-                    color = InkGray,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            GlassCircleButton(CdsIcons.Add, "添加", scheduleBackdrop) { showPlusSheet = true }
-        }
-
-        // ---- 智能双模卡片：学习通通知 / 临近上课 ----
-        Spacer(Modifier.height(CdsSpace.sm))
-        Box(Modifier.fillMaxWidth().padding(horizontal = CdsSpace.lg)) {
-            SmartNoticeCard(
-                notices = xuexitong.notices,
-                locallyReadIds = xuexitong.locallyReadIds,
-                unreadCount = xuexitong.unreadCount,
-                loggedIn = xuexitong.loggedIn,
-                sessionExpired = xuexitong.sessionExpired,
-                lastFetchAt = xuexitong.lastFetchAt,
-                courses = courses,
-                nextClass = nextClassUi,
-                tasks = xuexitong.tasks,
-                now = nowMillis,
-                changesCount = xuexitong.changes.size,
-                // 与底栏同一套 backdrop：卡片边缘的折射反射课表内容
-                backdrop = scheduleBackdrop,
-                onOpenCenter = { showNoticeCenter = true },
-                onConnect = { showXuexitongLogin = true },
-                // 长按整卡进作业页：点击仍是通知中心，长按是另一条路
-                onOpenHomework = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    com.schedule.rachelding.ui.homework.HomeworkRequest.open()
-                },
-            )
-        }
-
-        // ---- 周次上下文（二级信息） ----
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "第 ${state.week} 周",
-                fontSize = CdsType.body,
-                fontWeight = FontWeight.SemiBold,
-                color = InkDark,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(CdsRadius.lg))
-                    .clickable { showWeekSheet = true }
-                    .padding(horizontal = CdsSpace.xs, vertical = CdsSpace.hairline),
-            )
-            Spacer(Modifier.width(CdsSpace.sm))
-            Text(term.label, fontSize = CdsType.caption, color = InkGray)
-            if (isWzzy && visibleChanges.isNotEmpty()) {
-                Spacer(Modifier.weight(1f))
-                WzzyChangeChip(
-                    count = visibleChanges.count {
-                        it.week >= state.week && it.key !in changeReadIds
-                    },
-                    loading = !changesLoaded,
-                    onClick = { showLessonChanges = true },
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(CdsRadius.lg))
+                            .clickable { showWeekSheet = true }
+                            .padding(vertical = CdsSpace.hairline),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "第 ",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = com.schedule.rachelding.ui.theme.SkyInkSecondary,
+                        )
+                        com.schedule.rachelding.ui.common.CdsRollingText(
+                            text = "${state.week}",
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = com.schedule.rachelding.ui.theme.SkyInkSecondary,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                        Text(
+                            " 周",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = com.schedule.rachelding.ui.theme.SkyInkSecondary,
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        androidx.compose.material3.Icon(
+                            CdsIcons.ExpandMore,
+                            contentDescription = "切换周次",
+                            tint = InkMid,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    if (isWzzy && visibleChanges.isNotEmpty()) {
+                        Spacer(Modifier.width(CdsSpace.sm))
+                        WzzyChangeChip(
+                            count = visibleChanges.count {
+                                it.week >= state.week && it.key !in changeReadIds
+                            },
+                            loading = !changesLoaded,
+                            onClick = { showLessonChanges = true },
+                        )
+                    }
+                }
             }
         }
+
         } else {
             // 排课模式下顶替问候与智能卡的窄条：把可视高度全部让给课表
             ArrangeTopBar(onExit = { arrange = null })
@@ -508,9 +432,6 @@ fun ScheduleScreen(
                 Modifier
                     .fillMaxSize()
                     .layerBackdrop(scheduleBackdrop)
-                    .background(GlassSurfaceColor, CardTopShape)
-                    .border(1.dp, GlassEdge, CardTopShape)
-                    .clip(CardTopShape) // 子元素背景（表头/网格）不越过顶部圆角
                     // 排课时不能再左右拖周次：横向手势要让给"拖着色块换天"
                     .then(
                         if (arrange == null && dragCourse == null) Modifier.pointerDragWeekSwitch { delta -> viewModel.changeWeek(delta) }
@@ -593,106 +514,24 @@ fun ScheduleScreen(
         }
 
         // 底部精简表单：只填"课程信息"，时间已经在上面拖好了
-        arrange?.let { a ->
+        var savingSchedule by remember { mutableStateOf(false) }
+    arrange?.let { a ->
             ArrangePanel(
                 state = a,
                 periodTimes = settings.periodTimes(),
                 onCancel = { arrange = null },
                 onSave = {
-                    a.build().forEach { viewModel.addCustomCourse(it) }
-                    arrange = null
-                    val label = a.name.trim()
-                    Toast.makeText(context, "已排入课表：$label", Toast.LENGTH_SHORT).show()
-                },
-            )
-        }
-    }
-
-    // ---- 学习通通知中心抽屉 ----
-    if (showNoticeCenter) {
-        NoticeCenterSheet(
-            notices = xuexitong.notices,
-            locallyReadIds = xuexitong.locallyReadIds,
-            archivedIds = xuexitong.archivedIds,
-            doneTaskKeys = xuexitong.doneTaskKeys,
-            unreadCount = xuexitong.unreadCount,
-            lastFetchAt = xuexitong.lastFetchAt,
-            loggedIn = xuexitong.loggedIn,
-            sessionExpired = xuexitong.sessionExpired,
-            busy = xuexitong.busy,
-            courses = courses,
-            onDismiss = { showNoticeCenter = false },
-            onRefresh = { xuexitongModel.refresh() },
-            onMarkAllRead = { xuexitongModel.markAllRead() },
-            onMarkRead = xuexitongModel::markRead,
-            onArchive = xuexitongModel::archive,
-            onUnarchive = xuexitongModel::unarchive,
-            onArchiveRead = { xuexitongModel.archiveRead() },
-            onTaskDone = { key, done -> xuexitongModel.setTaskDone(key, done) },
-            onConnect = {
-                showNoticeCenter = false
-                showXuexitongLogin = true
-            },
-            // 长按通知中心的作业卡：进作业页并直接开这份的作答页。
-            // workId 从通知附件 URL 里抠；抠不到就让作业页停在列表，用户自己点。
-            onOpenWork = { task ->
-                val url = task.latest.attachmentUrl
-                val workId = Regex("[?&](?:workId|taskrefId)=([^&]+)")
-                    .find(url)?.groupValues?.get(1).orEmpty()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                // 先收起通知中心，作业覆盖层才能显示；退出时由 NoticeCenterResume 再浮出来
-                showNoticeCenter = false
-                com.schedule.rachelding.ui.homework.HomeworkRequest.open(
-                    focusKey = workId.ifBlank { null },
-                    autoOpen = true,
-                    fromNoticeCenter = true,
-                )
-            },
-            now = nowMillis,
-            onApplyChange = { change ->
-                pendingChange = change
-                showNoticeCenter = false
-                // 直接进画布排课：调课通知的新时间会作为幽灵块涂在课表上
-                arrange = buildArrangeState(change, courses, settings.termWeeks, termStart, state.week)
-                pendingChange = null
-            },
-        )
-    }
-
-    // ---- 梧州调课通知 ----
-    if (showLessonChanges) {
-        WzzyChangeSheet(
-            changes = visibleChanges,
-            currentWeek = state.week,
-            readIds = changeReadIds,
-            onRead = { key -> if (wzzy != null) changeReadIds = wzzy.markChangeRead(key) },
-            onDismiss = { showLessonChanges = false },
-            onRefresh = {
-                val repo = wzzy
-                if (repo != null) {
-                    scope.launch { repo.fetchLessonChanges().onSuccess { lessonChanges = it } }
+                    if (!savingSchedule) {
+                    savingSchedule = true
+                    viewModel.addCustomCourses(a.build().toList()) { ok ->
+                        savingSchedule = false
+                        if (ok && arrange === a) arrange = null
+                        val msg = if (ok) "已排入课表：${a.name.trim()}" else "排课保存失败，请重试"
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
-        )
-    }
-
-    // ---- 学习通登录 ----
-    if (showXuexitongLogin) {
-        ModalBottomSheet(
-            onDismissRequest = { showXuexitongLogin = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = SheetColor,
-        ) {
-            SyncSystemBarIcons()
-            Column(Modifier.padding(horizontal = CdsSpace.lg).padding(bottom = 28.dp)) {
-                XuexitongLogin(
-                    state = xuexitong,
-                    model = xuexitongModel,
-                    showHeading = true,
-                    submitLabel = if (xuexitong.sessionExpired) "重新登录学习通" else "登录学习通",
-                )
-                ServiceMessage(xuexitong.message, xuexitong.error)
-            }
+            )
         }
     }
 
@@ -712,7 +551,7 @@ fun ScheduleScreen(
                     arrange = buildArrangeState(null, courses, settings.termWeeks, termStart, state.week)
                 }
                 PlusAction(CdsIcons.Search, "搜索课程") { showPlusSheet = false; showSearch = true }
-                PlusAction(CdsIcons.CalendarMonth, "切换学期 / 周次") { showPlusSheet = false; showWeekSheet = true }
+                PlusAction(CdsIcons.CalendarMonth, stringResource(R.string.choose_semester)) { showPlusSheet = false; showWeekSheet = true }
                 PlusAction(CdsIcons.Refresh, "立即刷新") { showPlusSheet = false; viewModel.refresh() }
                 PlusAction(CdsIcons.Today, "回到本周") { showPlusSheet = false; viewModel.jumpToday() }
                 HorizontalDivider(color = com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline)
@@ -752,7 +591,7 @@ fun ScheduleScreen(
                                 labelColor = ChipText,
                                 selectedLabelColor = ChipSelText,
                             ),
-                            label = { Text("${t.xnm}-${(t.xnm + 1) % 100} 第${t.term}学期") },
+                            label = { Text(stringResource(R.string.semester_name, t.xnm, (t.xnm + 1) % 100, t.term)) },
                         )
                     }
                 }
@@ -821,14 +660,7 @@ fun ScheduleScreen(
     // ---- 长按二级菜单 ----
     actionCourse?.let { course ->
         // 只有本地手动添加的课才允许删：教务同步的课删了下次同步还会回来。
-        // CustomCourse 转 CourseBlock 时没带来源标记，这里按「同名 + 同星期 + 同节次」
-        // 反查是否属于 customCourses。
-        val custom = state.settings.customCourses.firstOrNull { c ->
-            c.name == course.name &&
-                c.dayOfWeek == course.dayOfWeek &&
-                c.startPeriod == course.startPeriod &&
-                c.endPeriod == course.endPeriod
-        }
+        val custom = state.settings.customCourses.singleOrNull { it.toCourseBlock().stableKey == course.stableKey }
         CourseActionSheet(
             course = course,
             deletable = custom != null,
@@ -849,13 +681,14 @@ fun ScheduleScreen(
                 actionCourse = null
                 dragCourse = course
             },
+            onEdit = {
+                actionCourse = null
+                editingCourse = course
+            },
         )
     }
 
     // ---- 课程详情 ----
-    // 课程编辑弹窗：保存后写一条 CustomCourse 覆盖层，再关掉详情页让列表刷新
-    var editingCourse by remember { mutableStateOf<CourseBlock?>(null) }
-
     detailCourse?.let { course ->
         course.exam?.let { exam ->
             com.schedule.rachelding.ui.common.GlassDialog(
@@ -909,8 +742,7 @@ fun ScheduleScreen(
                     noteEditorOpen = true
                 },
                 onDelete = {
-                    viewModel.deleteCourseNote(live.id)
-                    noteView = null
+                    viewModel.deleteCourseNote(live.id) { if (it) noteView = null }
                 },
             )
         }
@@ -919,15 +751,17 @@ fun ScheduleScreen(
                 courseName = course.name,
                 existing = noteEditor,
                 onDismiss = { noteEditorOpen = false },
-                onSave = {
-                    viewModel.saveCourseNote(it)
-                    noteEditorOpen = false
-                    Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()
+                onDiscard = { viewModel.discardNoteImages(it) },
+                onSave = { note, completed ->
+                    viewModel.saveCourseNote(note) { saved ->
+                        completed(saved)
+                        if (saved) {
+                            noteEditorOpen = false
+                            Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 },
-                onDelete = {
-                    viewModel.deleteCourseNote(it)
-                    noteEditorOpen = false
-                },
+                onDelete = { id -> viewModel.deleteCourseNote(id) { if (it) noteEditorOpen = false } },
                 onImportImage = { bytes -> viewModel.importNoteImage(bytes) },
             )
         }
@@ -976,12 +810,13 @@ fun ScheduleScreen(
             course = editing,
             onDismiss = { editingCourse = null },
             onSave = { custom ->
-                viewModel.saveCustomCourse(custom)
-                editingCourse = null
-                // 关掉详情页：字段已经变了，留在旧详情上看不到修改结果，
-                // 反而会让人以为没保存成功。
-                detailCourse = null
-                Toast.makeText(context, "已更新课程信息", Toast.LENGTH_SHORT).show()
+                viewModel.saveCustomCourse(custom) { ok ->
+                    if (ok && editingCourse == editing) {
+                        editingCourse = null
+                        detailCourse = null
+                        Toast.makeText(context, "已更新课程信息", Toast.LENGTH_SHORT).show()
+                    }
+                }
             },
         )
     }
@@ -1020,7 +855,7 @@ private fun WeekAnimatedGrid(
         // ★ 占位必须留在列表里。停课之后如果直接把这门课从 wc 里去掉，
         //   那一格就是空白 —— 用户分不清是自己停的、还是数据丢了，
         //   而且课上没有卡片就点不开弹窗，想撤销也没入口。
-        val wcBase = courses.filter { it.coversWeek(week) && it.stableKey !in settings.hiddenCourses }
+        val wcBase = courses.filter { (week <= settings.termWeeks || it.exam != null) && it.coversWeek(week) && it.stableKey !in settings.hiddenCourses }
         val weekAdjustments = state.courseAdjustments.filter { it.week == week }
         val suspendedKeys = weekAdjustments.filter { it.isSuspend }.map { it.courseKey }.toSet()
         val movedMap = weekAdjustments.filter { it.isMove && it.courseKey !in suspendedKeys }
@@ -1072,30 +907,44 @@ private fun WeekAnimatedGrid(
             val target = ((draftTop - 2) * rowPx).toInt().coerceAtLeast(0)
             listScroll.animateScrollTo(target)
         }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(listScroll)
-        ) {
-            ScheduleGrid(
-                weekCourses = wc,
-                placeholderNotes = placeholderNotes,
+        val showWeekendNow = settings.showWeekend || wc.any { it.exam != null && it.dayOfWeek >= 6 }
+        Column(Modifier.fillMaxSize()) {
+            // ── 日期表头固定在滚动区外：上下滚课表时「星期 + 日期」这一行不动
+            com.schedule.rachelding.ui.schedule.ScheduleGridHeader(
                 weekStart = ws,
                 today = dow,
-                periodTimes = settings.periodTimes(),
-                paletteMap = paletteMap,
-                showWeekend = settings.showWeekend || wc.any { it.exam != null && it.dayOfWeek >= 6 },
+                showWeekend = showWeekendNow,
                 holidayMark = settings.holidayMark,
                 holidayRestMark = settings.holidayRestMark,
                 hiddenHolidays = settings.holidayHidden.toSet(),
-                draft = draft,
-                onCourseClick = onCourseClick,
-                onCourseLongClick = onCourseLongClick,
-                dragCourse = dragCourse,
-                onDragDrop = onDragDrop,
-                onCancelDrag = onCancelDrag,
             )
-            Spacer(Modifier.height(116.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(listScroll)
+            ) {
+                ScheduleGrid(
+                    weekCourses = wc,
+                    placeholderNotes = placeholderNotes,
+                    weekStart = ws,
+                    today = dow,
+                    periodTimes = settings.periodTimes(),
+                    paletteMap = paletteMap,
+                    showWeekend = showWeekendNow,
+                    holidayMark = settings.holidayMark,
+                    holidayRestMark = settings.holidayRestMark,
+                    hiddenHolidays = settings.holidayHidden.toSet(),
+                    draft = draft,
+                    onCourseClick = onCourseClick,
+                    onCourseLongClick = onCourseLongClick,
+                    dragCourse = dragCourse,
+                    onDragDrop = onDragDrop,
+                    onCancelDrag = onCancelDrag,
+                    showHeader = false,
+                )
+                Spacer(Modifier.height(116.dp))
+            }
         }
     }
 }
@@ -1110,6 +959,8 @@ private fun GlassCircleButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // 右上角圆钮（加号 / 我的）点下去先震一下，和底栏、服务页菜单栏同一套触感
+    val haptic = com.schedule.rachelding.ui.common.rememberGlassHaptic()
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
@@ -1124,7 +975,10 @@ private fun GlassCircleButton(
                 scaleY = scale
             }
             .liquidGlassSurface(backdrop = backdrop, elevation = GlassElevation.Control)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null) {
+                haptic()
+                onClick()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, Modifier.size(20.dp), tint = InkDark)
@@ -1201,66 +1055,82 @@ private fun CourseDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = SheetColor,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         SyncSystemBarIcons()
         Column(
             Modifier
-                .padding(horizontal = CdsLayout.gutter)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // 用课程自己的配色和首字做图标：与课表网格里的色块对得上，
-                // 比所有课共用一个蓝色书本更能让人确认「点对了哪门课」
-                CourseMonogram(course.name, size = 58.dp, corner = 17.dp, fontSize = CdsType.display)
-                Spacer(Modifier.width(CdsSpace.md))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        course.name,
-                        fontSize = CdsType.titleLg,
-                        lineHeight = 25.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = InkDark,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+            // ── youwu 版式：没有课程图标，只有 22sp 粗体课程名 + 14sp「教师  教室」副标题
+            Text(
+                course.name,
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = InkDark,
+            )
+            val sub = listOf(course.teacher, course.place)
+                .filter { it.isNotBlank() }
+                .joinToString("  ")
+            if (sub.isNotBlank()) {
+                Text(
+                    sub,
+                    fontSize = 14.sp,
+                    color = InkMid,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // ── 信息卡：圆角 24、白底、0.85dp 纵向渐变描边（youwu 同款）
+            val cardShape = RoundedCornerShape(24.dp)
+            // 与 youwu 的 NativeGlassPanel 同款材质：0.94 实度卡底 + 0.85dp 纵向渐变描边（顶部高光 → 底部细边）+ 7dp 漫射阴影
+            val borderBrush = Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (IsDark) 0.16f else 0.94f),
+                    Color(0xFF111317).copy(alpha = 0.10f),
+                )
+            )
+            // 行序与取值照 youwu：时间 / 节次 / 周次 / 地点 / 教师 / 校区 / 教学班；值为「—」的行不渲染
+            val rows = listOf(
+                "时间" to "${DAY_NAMES[course.dayOfWeek - 1]} ${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)}",
+                "节次" to periodSpanText(course.startPeriod, course.endPeriod),
+                "周次" to course.weeksText.ifBlank { course.weeks.joinToString("、") },
+                "地点" to course.place.ifBlank { "待定" },
+                "教师" to course.teacher.ifBlank { "待定" },
+                "校区" to course.campus.ifBlank { "—" },
+                "教学班" to course.className.ifBlank { "—" },
+            ).filter { it.second != "—" }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        if (IsDark) 0.dp else 7.dp,
+                        cardShape,
+                        ambientColor = Color(0x16111317),
+                        spotColor = Color(0x1E111317),
                     )
-                    Spacer(Modifier.height(CdsSpace.hairline))
-                    Text(
-                        "${course.teacher.ifBlank { "教师待定" }} · ${course.place.ifBlank { "教室待定" }}",
-                        fontSize = CdsType.body,
-                        lineHeight = 18.sp,
-                        color = InkMid,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                // 编辑入口放在标题右侧：改的就是上面这几项信息，
-                // 放在「课程笔记」旁边会让人以为只能改笔记。
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        CdsIcons.Edit,
-                        "编辑课程信息",
-                        tint = InkMid,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    .clip(cardShape)
+                    .background(CardWhite.copy(alpha = 0.94f))
+                    .border(0.85.dp, borderBrush, cardShape),
+            ) {
+                rows.forEachIndexed { index, (label, value) ->
+                    DetailInfoRow(label, value)
+                    if (index != rows.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 16.dp),
+                            thickness = 0.5.dp,
+                            color = Hairline.copy(alpha = 0.42f),
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(CdsSpace.lg))
-            DetailInfoRow(
-                CdsIcons.Schedule, "时间",
-                "${DAY_NAMES[course.dayOfWeek - 1]} ${periodRangeText(periodTimes, course.startPeriod, course.endPeriod)}（${periodSpanText(course.startPeriod, course.endPeriod)}）",
-            )
-            DetailInfoRow(
-                CdsIcons.Notes, "周次",
-                course.weeksText.ifBlank { course.weeks.joinToString("、") }
-                    + if (course.isOneOff) "（单周 · 调课/补课）" else "",
-            )
-            DetailInfoRow(CdsIcons.LocationOn, "地点", course.place.ifBlank { "—" })
-            DetailInfoRow(CdsIcons.Person, "教师", course.teacher.ifBlank { "—" })
-            DetailInfoRow(CdsIcons.LocationCity, "校区", course.campus.ifBlank { "—" })
-            DetailInfoRow(CdsIcons.School, "教学班", course.className.ifBlank { "—" })
 
-            Spacer(Modifier.height(CdsSpace.lg))
+            Spacer(Modifier.height(18.dp))
             CourseNotesSection(
                 notes = notes,
                 onAdd = onAddNote,
@@ -1271,22 +1141,27 @@ private fun CourseDetailSheet(
     }
 }
 
+/** youwu 同款信息行：标签在左、值右对齐（SpaceBetween + End + tnum），行内不带图标。 */
 @Composable
-private fun DetailInfoRow(icon: ImageVector, label: String, value: String) {
+private fun DetailInfoRow(label: String, value: String) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = CdsSpace.xs),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = InkGray)
-        Spacer(Modifier.width(CdsSpace.sm))
-        Text(label, fontSize = CdsType.body, color = InkGray, modifier = Modifier.width(44.dp))
+        Text(label, fontSize = 14.sp, color = InkMid)
+        Spacer(Modifier.width(12.dp))
         Text(
             value,
-            fontSize = CdsType.body,
+            fontSize = 14.sp,
             color = InkDark,
             fontWeight = FontWeight.Medium,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
     }

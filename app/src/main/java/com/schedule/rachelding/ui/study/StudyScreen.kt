@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +81,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.schedule.rachelding.ui.common.CdsSectionTransition
+import com.schedule.rachelding.ui.common.SyncGlassBarScrim
 import com.schedule.rachelding.ui.common.SyncSystemBarIcons
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.glass.liquidPress
@@ -90,6 +92,7 @@ import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
 import com.schedule.rachelding.ui.theme.BrandGreenSoft
 import com.schedule.rachelding.ui.theme.cds.CdsMotion
 import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
+import com.schedule.rachelding.ui.common.MainDockInset
 
 /**
  * 学习页：校内学业相关内容的聚合入口。
@@ -123,6 +126,8 @@ fun StudyScreen(
     onPollEndChange: (String) -> Unit = {},
     /** 「回家」日历：默认隐藏，开发者模式里打开后才有这一栏 */
     showHome: Boolean = false,
+    /** 右上角「我的」：打开教务登录 */
+    onOpenProfile: () -> Unit = {},
     pickStore: PickOverrideStore? = null,
     kaoyanRepo: com.schedule.rachelding.data.kaoyan.KaoyanRepository? = null,
     kaoyanPlan: com.schedule.rachelding.data.kaoyan.KaoyanPlanStore? = null,
@@ -135,7 +140,7 @@ fun StudyScreen(
     /** 点了校名里的学校：切换教务地址，与登录页同一个动作 */
     onPickSchool: (String) -> Unit = {},
     /**
-     * 首页常用应用跳过来时指定的栏位（0 成绩 / 1 考试 / 2 六级 / 3 考研 / 4 回家）。
+     * 首页常用应用跳过来时指定的栏位（0 成绩 / 1 考试 / 2 空闲教室 / 3 座位预约 / 4 回家）。
      * null 表示不是跳转进来的，保持用户上次停留的栏。
      */
     focusSection: Int? = null,
@@ -172,11 +177,9 @@ fun StudyScreen(
     // 否则用户下次自己滑到别的栏、切回来又会被拽回去。
     LaunchedEffect(focusSection) {
         val target = focusSection ?: return@LaunchedEffect
-        selected = target.coerceIn(0, 4)
+        selected = target.coerceIn(0, 3)
         onFocusConsumed()
     }
-    val view = LocalView.current
-
     val ctx = LocalContext.current
 
     // ── 校徽：默认内置图，长按可从相册换一张（存 filesDir，覆盖默认）──────
@@ -231,25 +234,16 @@ fun StudyScreen(
         )
     }
 
-    // 震动统一走 View.performHapticFeedback + KEYBOARD_TAP。
-    // 不用 Compose 的 HapticFeedbackType.TextHandleMove：那档在荣耀/华为 ROM 上
-    // 被归类成「文本光标移动」，会被系统静默忽略（项目里踩过一次，见 MainScaffold）。
-    // FLAG_IGNORE_GLOBAL_SETTING 保证系统触感总开关关闭时也能响。
-    val haptic: () -> Unit = {
-        view.performHapticFeedback(
-            android.view.HapticFeedbackConstants.KEYBOARD_TAP,
-            android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
-        )
-    }
+    val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
+    val haptic: () -> Unit = { haptics.tap() }
 
     val menus = buildList {
-        add(StudyMenu("成绩", CdsIcons.EmojiEvents))
-        add(StudyMenu("考试", CdsIcons.School))
-        // 六级用自定义 CET 图标（试卷 + 折角），比通用「翻译」更贴题
-        add(StudyMenu("六级", null, customIcon = R.drawable.ic_cet))
-        add(StudyMenu("考研", CdsIcons.TrendingUp))
-        // 回家：家长接送日历。默认隐藏，开发者模式里打开才追加到最后
-        if (showHome) add(StudyMenu("回家", CdsIcons.Home))
+        add(StudyMenu("成绩", CdsIcons.EmojiEvents, glyph = com.schedule.rachelding.ui.common.MenuGlyph.Trophy))
+        add(StudyMenu("考试", CdsIcons.School, glyph = com.schedule.rachelding.ui.common.MenuGlyph.Exam))
+        // 标签压到两个字：四个字带图标会把菜单栏挤满、字被截断（2.1.101 实测）
+        add(StudyMenu("空教室", CdsIcons.Apartment, glyph = com.schedule.rachelding.ui.common.MenuGlyph.Classroom))
+        add(StudyMenu("图书馆", CdsIcons.EventSeat, glyph = com.schedule.rachelding.ui.common.MenuGlyph.Library))
+        // 「回家」日历已移到首页「常用应用」，学习页不再占一栏
     }
 
     // 结构：固定头部（校徽 + 菜单栏）+ 可滚动内容。
@@ -263,35 +257,46 @@ fun StudyScreen(
             .background(appBackground())
             .statusBarsPadding(),
     ) {
-        Spacer(Modifier.height(CdsSpace.md))
 
-        SchoolHeader(
-            school = school,
-            badge = badgeBitmap,
-            defaultBadge = defaultBadgeRes,
-            onPickBadge = {
-                badgePicker.launch(
-                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                )
-            },
-            onResetBadge = {
-                // 长按复原：删掉自定义图，回落到当前学校的内置校徽
-                runCatching { badgeFile.delete() }
-                badgeTick++
-            },
-            onPickSchool = { showSchoolPicker = true },
-        )
+        // 右上角「我的」圆钮的玻璃折射源（页内自绘背景，和菜单栏同一套）
+        val pageBackdrop = com.kyant.backdrop.backdrops.rememberCanvasBackdrop {
+            drawRect(brush = appBackground())
+        }
+        com.schedule.rachelding.ui.common.PageTopBarSlot(
+            backdrop = pageBackdrop,
+            onOpenProfile = onOpenProfile,
+        ) {
+            SchoolHeader(
+                school = school,
+                badge = badgeBitmap,
+                defaultBadge = defaultBadgeRes,
+                onPickBadge = {
+                    badgePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onResetBadge = {
+                    // 长按复原：删掉自定义图，回落到当前学校的内置校徽
+                    runCatching { badgeFile.delete() }
+                    badgeTick++
+                },
+                onPickSchool = { showSchoolPicker = true },
+            )
+        }
 
-        Spacer(Modifier.height(CdsSpace.lg))
+        // 与服务页菜单栏（U净 / 外卖 / 快递 / 哈啰）纵向对齐：服务页头部下留 CdsSpace.sm(8dp) 就接分隔栏。
+        // 头部 PageTopBarSlot 两边都是 64dp，这里同样 8dp，切 tab 时菜单栏不跳动。
+        Spacer(Modifier.height(CdsSpace.sm))
 
         StudyMenuBar(
             menus = menus,
             selected = selected,
-            onSelect = { selected = it },
+            onSelect = { idx -> selected = idx },
             haptic = haptic,
         )
 
-        Spacer(Modifier.height(CdsSpace.lg))
+        // 空教室 / 图书馆：胶囊菜单正下方紧接页面工具条（中间只留一小段）
+        Spacer(Modifier.height(if (selected == 2 || selected == 3) CdsSpace.sm else CdsSpace.lg))
 
         // 脏状态提示：设置里的教务地址和课表来源不是同一所。
         // 这时候同步会按设置去抓，抓回来的课表会把现有课程覆盖掉 —— 必须说清楚。
@@ -321,7 +326,7 @@ fun StudyScreen(
                         "改回 ${hostOf(scheduleSourceBaseUrl)}",
                         fontSize = CdsType.caption,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        color = com.schedule.rachelding.ui.theme.AccentOnColor,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(CdsRole.danger)
@@ -333,13 +338,38 @@ fun StudyScreen(
             Spacer(Modifier.height(CdsSpace.sm))
         }
 
+        CdsSectionTransition(
+            targetIndex = selected,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            label = "study-section",
+        ) { tabIdx ->
+        if (tabIdx == 2 || tabIdx == 3) {
+            // 空闲教室 / 座位预约：页内嵌（和 U净 一样），不再整页盖上来。
+            // 它们自带 LazyColumn，不能再套外层 verticalScroll（无限高会直接崩）。
+            Box(Modifier.fillMaxSize()) {
+                when (tabIdx) {
+                    2 -> com.schedule.rachelding.ui.freeclassroom.FreeClassroomScreen(
+                        urp = urp,
+                        settings = settings,
+                        onBack = {},
+                        embedded = true,
+                    )
+                    else -> com.schedule.rachelding.ui.seat.SeatScreen(onBack = {}, embedded = true)
+                }
+            }
+        } else {
+        val studyScroll = rememberScrollState()
+        SyncGlassBarScrim(studyScroll)
         Column(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .fillMaxSize()
+                // 视口一直铺到最底（内容可以延伸到玻璃底栏后面），只靠末尾的 Spacer 留出滚动余量；
+                // 上次把视口截断在底栏上方反而让内容在中间断开 —— 要的是「能被底栏盖住」而不是剪掉。
+                .verticalScroll(studyScroll),
         ) {
-            if (selected == 1) {
+            if (tabIdx == 1) {
                 androidx.compose.runtime.key(effectiveStudyBase) {
                     ManualExamSection(settings.manualExams.forSchool(effectiveStudyBase), settings.periodTimes(),
                         studyDiffersFromSchedule) { exam, remove ->
@@ -350,7 +380,7 @@ fun StudyScreen(
             }
             val urpSchool = school?.short == "URP"
             val jzSchool = school?.short == "金智"
-            when (selected) {
+            when (tabIdx) {
                 0 -> when {
                     urpSchool -> ScoreSection(
                         urp = urp,
@@ -413,19 +443,15 @@ fun StudyScreen(
                     }
                     else -> UnsupportedSection("考试安排", school?.name ?: "当前学校")
                 }
-                2 -> StickyNotePage(StudySection.SIX, notes = notes, haptic = haptic)
-                3 -> KaoyanPage(
-                    repo = kaoyanRepo,
-                    scoreRepo = kaoyanScore,
-                    profileStore = kaoyanProfile,
-                    planStore = kaoyanPlan,
-                    notes = notes,
-                    haptic = haptic,
-                )
-                else -> if (showHome) HomeCalendarScreen(store = pickStore, haptic = haptic)
+                // 2 / 3（空教室、图书馆）在上面的整块分支里渲染，不走外层滚动
+                // （「回家」日历已改到首页常用应用 → 全屏页 HomeCalendarPage，这里不再有第 5 栏）
+                else -> Unit
             }
 
-            Spacer(Modifier.height(120.dp))
+            // 底栏 + 导航栏 + 呼吸空间：滚到底时最后一张卡完全露出玻璃栏上沿
+            Spacer(Modifier.height(MainDockInset + CdsSpace.lg))
+        }
+        }
         }
     }
 
@@ -478,7 +504,7 @@ private fun NeedStudyAccountCard(schoolName: String, onSetup: () -> Unit) {
         Text(
             "填写账号",
             fontSize = CdsType.body,
-            color = Color.White,
+            color = com.schedule.rachelding.ui.theme.AccentOnColor,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .clip(RoundedCornerShape(CdsRadius.xl))
@@ -588,6 +614,7 @@ private data class StudyMenu(
     val label: String,
     val icon: ImageVector?,
     val customIcon: Int? = null,
+    val glyph: com.schedule.rachelding.ui.common.MenuGlyph? = null,
 )
 
 /**
@@ -607,9 +634,7 @@ private fun SchoolHeader(
     onPickSchool: () -> Unit,
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 校徽：点一下换图（相册），长按复原成当前学校的内置校徽
@@ -676,76 +701,29 @@ private fun StudyMenuBar(
     menus: List<StudyMenu>,
     selected: Int,
     onSelect: (Int) -> Unit,
-    haptic: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") haptic: () -> Unit,
 ) {
-    // 横向可滑动：菜单加到第 5 项（回家）后，若继续用 weight 均分，
-    // 每项宽度会被压到 ~70dp，图标+文字挤成两行。
-    // 改成固定宽度横滑，每项大小与原来一致，左滑即可看到「回家」。
-    // ≤4 项时四等分铺满，不再出现「最后一项被屏幕切掉」的观感；
-    // 加到第 5 项（回家）才退回固定宽度横滑。
-    val scrollable = menus.size > 4
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-    ) {
-        menus.forEachIndexed { i, menu ->
-            val on = i == selected
-            val scale by animateFloatAsState(
-                targetValue = if (on) 1f else 0.97f,
-                animationSpec = tween(com.schedule.rachelding.ui.theme.cds.CdsMotion.durSnap),
-                label = "menuScale",
+    // 与底栏、服务页菜单栏同一套 youwu 液态玻璃分段栏（换项时自带轻震）。
+    // 四档全是两字标签，图标一直带着；「回家」搬去常用应用后不再有五档。
+    com.schedule.rachelding.ui.common.GlassSegmentedDock(
+        items = menus.map { m ->
+            com.schedule.rachelding.ui.common.GlassDockItem(
+                label = m.label,
+                icon = m.icon ?: CdsIcons.School,
+                // 四档全是 3 字标签，每档宽约 96dp（17 图标 + 5 间距 + 3 字 ≈ 60dp），图标一律带上
+                showIcon = true,
+                glyph = m.glyph,
             )
-            Row(
-                Modifier
-                    .then(if (scrollable) Modifier.width(88.dp) else Modifier.weight(1f))
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    // ★ 深色模式修正：原来选中态 InkDark（深色下是近白）+ 白字，
-                    //   等于白底白字读不出来。改用品牌色，明暗都成立。
-                    .background(if (on) BrandGreen else CardWhite)
-                    .then(
-                        if (on) Modifier
-                        else Modifier.border(
-                            0.5.dp,
-                            com.schedule.rachelding.ui.theme.cds.CdsBorder.hairline,
-                            RoundedCornerShape(CdsRadius.xl),
-                        )
-                    )
-                    .clickable {
-                        haptic()
-                        onSelect(i)
-                    }
-                    .padding(vertical = CdsSpace.sm),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (menu.customIcon != null) {
-                    Icon(
-                        painter = androidx.compose.ui.res.painterResource(menu.customIcon),
-                        contentDescription = null,
-                        tint = if (on) Color.White else InkMid,
-                        modifier = Modifier.size(15.dp),
-                    )
-                } else if (menu.icon != null) {
-                    Icon(
-                        menu.icon,
-                        contentDescription = null,
-                        tint = if (on) Color.White else InkMid,
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
-                Spacer(Modifier.width(CdsSpace.xs))
-                Text(
-                    menu.label,
-                    fontSize = CdsType.body,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (on) Color.White else InkMid,
-                )
-            }
-        }
-    }
+        },
+        selected = selected,
+        onSelected = onSelect,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CdsSpace.lg),
+        barHeight = 48.dp,
+        fontSize = 13.sp,
+        iconSize = 17.dp,
+    )
 }
 
 /** 通用白卡外壳：所有内容区都用它，保证圆角与内边距一致 */

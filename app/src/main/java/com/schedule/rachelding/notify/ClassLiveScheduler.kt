@@ -68,8 +68,8 @@ object ClassLiveScheduler {
             return
         }
         val pts = settings.periodTimes()
-        val courses = runCatching { EffectiveCourses.forWeek(app, settings) }.getOrDefault(emptyList())
-        if (courses.isEmpty() || pts.isEmpty()) {
+        val courses = runCatching { EffectiveCourses.range(app, settings) }.getOrDefault(emptyList())
+        if (pts.isEmpty()) {
             cancelAll(app)
             return
         }
@@ -81,7 +81,9 @@ object ClassLiveScheduler {
         val store = ClassLiveStateStore(app)
         val dismissed = store.dismissedKeys()
         val nowMs = System.currentTimeMillis()
-        val state = ClassNotice.compute(LocalDateTime.now(), courses, pts, settings, dismissed)
+        // 节假日：放假当天不参与「下一节 / 正在上课」的判定（课表不认节假日）
+        val holidays = ClassAlarm.holidayOffDates(app, LocalDate.now(), days = 8)
+        val state = ClassNotice.compute(LocalDateTime.now(), courses, pts, settings, dismissed, holidays)
         val quietAfterDismiss = store.consumeJustDismissed()
 
         if (state == null) {
@@ -144,7 +146,7 @@ object ClassLiveScheduler {
             ClassLiveUpdates.cancel(app, NOTIFICATION_ID)
         }
 
-        val next = nextEventMs(state, nowMs, courses, pts, settings, dismissed) ?: nextDayCheckMs(nowMs)
+        val next = nextEventMs(state, nowMs, courses, pts, settings, dismissed, holidays) ?: nextDayCheckMs(nowMs)
         ClassLiveAlarms.schedule(app, syncIntent(app), next, wake = true)
     }
 
@@ -177,6 +179,7 @@ object ClassLiveScheduler {
         pts: List<PeriodTime>,
         settings: AppSettings,
         dismissed: Set<String>,
+        holidays: Set<LocalDate>,
     ): Long? {
         val zone = ZoneId.systemDefault()
         val minuteTick = ((nowMs / 60_000L) + 1L) * 60_000L + 1_000L
@@ -200,7 +203,7 @@ object ClassLiveScheduler {
         var best: Long? = null
         for (offset in 0L..7L) {
             val date = today.plusDays(offset)
-            val list = ClassNotice.coursesOn(courses, settings, date)
+            val list = ClassNotice.coursesOn(courses, settings, date, holidays)
             for (c in list) {
                 val st = c.startClock(pts) ?: continue
                 val startMs = date.atTime(st).atZone(zone).toInstant().toEpochMilli()

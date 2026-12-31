@@ -292,7 +292,10 @@ class PddAdapter (
                     delay(PAGE_DELAY_MS) // 54001 查询频率太快：翻页间隔 2s
                 }
             }
-        }.onFailure { AppLog.w(TAG, "快递助手列表失败（继续驿站源）", it) }
+        }.onFailure {
+            if (it is PlatformError.NeedRelogin) throw it
+            AppLog.w(TAG, "快递助手列表失败（继续驿站源）", it)
+        }
         delay(SOURCE_DELAY_MS) // 两源之间也留间隔，降低单平台请求频率
         // ② 多多驿站（门店在架实况）：重复单字段互补，新单追加
         runCatching {
@@ -337,7 +340,10 @@ class PddAdapter (
                     )
                 }
             }
-        }.onFailure { AppLog.w(TAG, "多多驿站列表失败（保留快递助手数据）", it) }
+        }.onFailure {
+            if (it is PlatformError.NeedRelogin) throw it
+            AppLog.w(TAG, "多多驿站列表失败（保留快递助手数据）", it)
+        }
         return out
     }
 

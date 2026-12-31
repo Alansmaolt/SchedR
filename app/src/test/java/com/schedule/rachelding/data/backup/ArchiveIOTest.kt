@@ -36,6 +36,23 @@ class ArchiveIOTest {
         assertEquals("settings", File(prefs, "settings.xml").readText())
     }
 
+    @Test fun reviewReportsMissingBackdropWithoutChangingFiles() {
+        val zip = temp.newFile("review.zip")
+        ZipOutputStream(zip.outputStream()).use {
+            it.putNextEntry(ZipEntry("sp/appearance_mirror.xml"))
+            it.write("<map/>".toByteArray())
+        }
+        val files = temp.newFolder("files")
+        val prefs = temp.newFolder("prefs")
+        var summary = ""
+        ZipFile(zip).use {
+            ArchiveIO.restore(it, files, prefs, temp.root, 1, validateOnly = true,
+                hasCustomBackdrop = true, preview = { summary = it }) { fail("preview cannot commit") }
+        }
+        assertTrue(summary.contains("缺少自定义背景"))
+        assertFalse(File(prefs, "appearance_mirror.xml").exists())
+    }
+
     @Test fun sizeLimitCancelsPublication() {
         val previous = temp.newFile("prior.zip")
         assertTrue(runCatching {
@@ -47,10 +64,10 @@ class ArchiveIOTest {
     }
 
     @Test fun incompleteOrUnbackedRestoreLeavesOriginalUntouched() {
-        val file = temp.newFile("data").apply { writeText("old") }
+        val file = temp.newFile("friends.json").apply { writeText("old") }
         val zip = temp.newFile("test.zip")
         ZipOutputStream(zip.outputStream()).use {
-            it.putNextEntry(ZipEntry("data"))
+            it.putNextEntry(ZipEntry("friends.json"))
             it.write("updated".toByteArray())
         }
         for (count in 1..2) {
@@ -66,6 +83,24 @@ class ArchiveIOTest {
             assertEquals(count == 1, attempted)
             assertEquals("old", file.readText())
         }
+    }
+
+    @Test fun interruptedRollbackCanBeResumedBeforeOpeningStorage() {
+        val folder = temp.newFolder("restore-123")
+        val changed = temp.newFile("changed").apply { writeText("new") }
+        val created = temp.newFile("added")
+        File(folder, "old-0").writeText("old")
+        java.io.DataOutputStream(File(folder, "rollback.bin").outputStream()).use {
+            it.writeInt(2)
+            it.writeUTF(changed.absolutePath)
+            it.writeBoolean(true)
+            it.writeUTF(created.absolutePath)
+            it.writeBoolean(false)
+        }
+        assertTrue(ArchiveIO.recover(temp.root))
+        assertEquals("old", changed.readText())
+        assertFalse(created.exists())
+        assertFalse(ArchiveIO.recover(temp.root))
     }
 
     @Test fun failedCommitRestoresExistingAndRemovesNewFile() {

@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.schedule.rachelding.ui.common.GlassDialog
 import com.schedule.rachelding.ui.common.GlassDialogButton
+import com.schedule.rachelding.ui.theme.cds.CdsBorder
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -175,6 +177,153 @@ internal fun CaptchaDialog(
                         .background(CdsRole.dangerSoft).padding(CdsSpace.md),
                 )
             }
+        }
+    }
+}
+
+/**
+ * 页面内嵌版教务验证码（替代弹窗）：直接铺在页面里，列表区让位。
+ *
+ * 与 [CaptchaDialog] 同一套内容与回调，只是容器从 Dialog 换成页面里的一张卡片，
+ * 这样从学习页点进空教室时不再突然盖一层弹窗。
+ */
+@Composable
+internal fun CaptchaInline(
+    image: ByteArray?,
+    busy: Boolean,
+    error: String?,
+    onRefresh: () -> Unit,
+    onCancel: () -> Unit,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var code by remember(image) { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { focus.requestFocus() }
+    }
+
+    val bitmap = remember(image) {
+        image?.let { bytes ->
+            runCatching {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+
+    val shape = RoundedCornerShape(CdsRadius.xxl)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(CdsSurface.s2)
+            .border(0.5.dp, CdsBorder.hairline, shape)
+            .padding(CdsSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(CdsSpace.md),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.xs)) {
+            Text(
+                "教务系统需要验证",
+                fontSize = CdsType.titleLg,
+                fontWeight = FontWeight.SemiBold,
+                color = CdsText.primary,
+            )
+            Text(
+                "登录状态已保存，只是这次会话过期了。输入图中 4 位字符即可继续读取。",
+                fontSize = CdsType.bodySm,
+                lineHeight = 18.sp,
+                color = CdsText.secondary,
+            )
+        }
+
+        Text("验证码图片", fontSize = CdsType.label, color = CdsText.secondary)
+        Row(
+            Modifier.fillMaxWidth().clip(CdsRadius.shapeXl).background(CdsSurface.s1).padding(CdsSpace.sm),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.weight(1f).height(64.dp)
+                    .clip(CdsRadius.shapeXl)
+                    .background(if (bitmap == null) CdsBrand.soft else Color.Transparent)
+                    .clickable(enabled = !busy) { onRefresh() },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "验证码，点击换一张",
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                } else if (busy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = CdsBrand.ink)
+                } else {
+                    Text("点击获取", fontSize = CdsType.bodySm, color = CdsBrand.ink)
+                }
+            }
+            GlassDialogButton("换一张", onClick = { onRefresh() }, enabled = !busy)
+        }
+
+        Text("验证码", fontSize = CdsType.label, color = CdsText.secondary)
+        BasicTextField(
+            value = code,
+            onValueChange = { code = it.filter(Char::isLetterOrDigit).take(6) },
+            enabled = !busy,
+            singleLine = true,
+            textStyle = TextStyle(
+                fontSize = CdsType.titleLg,
+                fontWeight = FontWeight.Medium,
+                color = CdsText.primary,
+                letterSpacing = 6.sp,
+            ),
+            cursorBrush = SolidColor(CdsBrand.ink),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            decorationBox = { innerTextField ->
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(CdsRadius.shapeXl)
+                        .background(CdsSurface.s1).padding(horizontal = CdsSpace.lg, vertical = CdsSpace.md),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (code.isEmpty()) {
+                        Text("输入图中字符", fontSize = CdsType.title, color = CdsText.secondary)
+                    }
+                    innerTextField()
+                }
+            },
+        )
+
+        if (error != null) {
+            Text(
+                error,
+                fontSize = CdsType.bodySm,
+                lineHeight = 18.sp,
+                color = CdsRole.danger,
+                modifier = Modifier.fillMaxWidth().clip(CdsRadius.shapeXl)
+                    .background(CdsRole.dangerSoft).padding(CdsSpace.md),
+            )
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+        ) {
+            GlassDialogButton(
+                "取消",
+                onClick = { if (!busy) onCancel() },
+                modifier = Modifier.weight(1f),
+                enabled = !busy,
+            )
+            val canSubmit = !busy && bitmap != null && code.trim().length >= 4
+            GlassDialogButton(
+                "确定",
+                onClick = { onSubmit(code.trim()) },
+                modifier = Modifier.weight(1f),
+                primary = true,
+                enabled = canSubmit,
+                loading = busy,
+            )
         }
     }
 }

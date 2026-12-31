@@ -65,33 +65,22 @@ class FriendsStore(context: Context) {
         encodeDefaults = true
     }
 
-    @Synchronized
-    fun list(): List<Friend> = runCatching {
-        if (!file.exists()) emptyList()
-        else json.decodeFromString<List<Friend>>(file.readText())
-    }.getOrDefault(emptyList())
+    private companion object { val lock = Any() }
+    private fun readStrict(): List<Friend> = if (file.exists())
+        json.decodeFromString<List<Friend>>(file.readText()) else emptyList()
 
-    @Synchronized
-    fun save(list: List<Friend>) {
-        runCatching { file.writeText(json.encodeToString(list)) }
+    fun list(): List<Friend> = synchronized(lock) { runCatching { readStrict() }.getOrDefault(emptyList()) }
+
+    private fun update(change: (List<Friend>) -> List<Friend>) = synchronized(lock) {
+        runCatching { file.replaceTextAtomically(json.encodeToString(change(readStrict()))) }.isSuccess
     }
 
-    @Synchronized
-    fun upsert(friend: Friend) {
-        val cur = list().toMutableList()
-        val idx = cur.indexOfFirst { it.id == friend.id }
-        if (idx >= 0) cur[idx] = friend else cur += friend
-        save(cur)
+    fun upsert(friend: Friend) = update { old ->
+        if (old.any { it.id == friend.id }) old.map { if (it.id == friend.id) friend else it } else old + friend
     }
-
-    @Synchronized
-    fun remove(id: String) {
-        save(list().filterNot { it.id == id })
-    }
-
-    @Synchronized
-    fun rename(id: String, nickname: String) {
-        save(list().map { if (it.id == id) it.copy(nickname = nickname) else it })
+    fun remove(id: String) = update { old -> old.filterNot { it.id == id } }
+    fun rename(id: String, nickname: String) = update { old ->
+        old.map { if (it.id == id) it.copy(nickname = nickname) else it }
     }
 
     /**

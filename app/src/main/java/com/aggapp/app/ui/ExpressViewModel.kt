@@ -12,6 +12,7 @@ import com.aggapp.platform.api.AppLog
 import com.aggapp.core.model.ExpressStatus
 import com.aggapp.core.model.PickupCode
 import com.aggapp.core.model.Platform
+import com.aggapp.core.model.PlatformError
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,14 +89,38 @@ class ExpressViewModel (
     /** 跟踪单最近一次的卡片形态：部分上屏期间占位，避免已跟踪单在流式刷新中闪烁消失 */
     private val trackedCache = mutableMapOf<String, ExpressItem>()
 
+    /** 各平台最后一次成功拉到的列表：某平台本次失败时回退展示，避免运输中/待取件凭空消失 */
+    private val lastGood = mutableMapOf<Platform, List<ExpressItem>>()
+
     /** 刷新进行中标记：流式上屏会提前解除 loading，此标记防并发重入 */
     private var inFlight = false
+    private var refreshJob: kotlinx.coroutines.Job? = null
+    private var refreshId = 0L
+    private var partial = false
+
+    private fun publishCount(at: Long = System.currentTimeMillis()) {
+        val state = _ui.value
+        if (state.loggedInPlatforms.isEmpty()) return
+        val previews = (
+            state.stations.flatMap { st ->
+                st.items.mapNotNull { item ->
+                    item.pickupCode?.trim()?.takeIf { it.isNotEmpty() }?.let { code ->
+                        "${st.stationName.take(10)}|$code"
+                    }
+                }
+            } + state.smsPickups
+                .filterNot { it.id in state.smsPickedIds }
+                .mapNotNull { p ->
+                    p.code.trim().takeIf { it.isNotEmpty() }?.let { code ->
+                        "${p.station.ifBlank { "短信" }.take(10)}|$code"
+                    }
+                }
+            ).distinct().take(3)
+        PickupCounts.publish(_context, state.pendingCount(), at, partial, fromPage = true, previewCodes = previews)
+    }
 
     // 注意：可变字段必须全部声明在 init 之前——init 里的 refresh 走 Main.immediate
     // 同步执行到首个挂起点，后置声明字段此时仍为 null（v1.0.10 启动闪退根因）
-    init {
-        refresh(force = true)
-    }
 
     /** 清除查询结果展示（点空白处/刷新时调用；结果单号已加入跟踪列表，不受影响） */
     fun clearSearchResult() {
@@ -119,44 +144,70 @@ class ExpressViewModel (
         lastRefreshAt = now
         val silent = !force && _ui.value.stations.isNotEmpty()
         val creds = sessionRepo.credentials.value
-        val loggedIn = creds.keys.filter {
-            it == Platform.SF || it == Platform.TAOBAO || it == Platform.PDD || it == Platform.RYLL
-        }.toSet()
+        val loggedIn = EXPRESS_PLATFORMS.filter { !creds[it]?.token.isNullOrBlank() }.toSet()
         if (loggedIn.isEmpty()) {
             _ui.value = ExpressUiState(error = "请先在「我的」页登录顺丰/淘宝（短信验证码）/拼多多/如意邻里")
             return
         }
         _ui.value = _ui.value.copy(loading = !silent, error = null, loggedInPlatforms = loggedIn, searchResult = null, searchDetail = null, searchNotice = null)
-        viewModelScope.launch {
+        val request = ++refreshId
+        refreshJob = viewModelScope.launch {
             inFlight = true
             try {
                 rawItems.clear()
                 val errors = mutableListOf<String>()
                 // 短信取件码与平台拉取并行（本地提取，独立容错不干扰平台流程）
-                launch { runCatching { scanSmsQuiet() } }
+                val sms = launch { runCatching { scanSmsQuiet() } }
                 // 四平台并行：独立协程独立容错；单平台完成即发布部分数据上屏
                 coroutineScope {
-                    for (platform in PLATFORM_ORDER) {
+                    for (platform in loggedIn) {
                         val cred = creds[platform] ?: continue
-                        launch {
+                        launch platformRead@{
                             try {
                                 val items = mutableListOf<ExpressItem>()
-                                for (page in 1..MAX_PAGES) {
+                                for (page in 1..EXPRESS_PAGES) {
                                     val batch = adapters.getValue(platform).fetchExpressList(cred, page)
                                     items += batch
-                                    if (batch.size < PAGE_SIZE) break
+                                    if (batch.size < EXPRESS_PAGE_SIZE) break
                                 }
+                                if (request != refreshId || sessionRepo.credentials.value != creds) return@platformRead
                                 rawItems[platform] = items
+                                if (items.isNotEmpty()) lastGood[platform] = items
                                 publishPartial()
                             } catch (e: Exception) {
-                                errors += "${platformLabel(platform)}：${e.message}"
+                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                if (e is PlatformError.NeedRelogin) sessionRepo.markNeedRelogin(platform)
+                                val reason = if (e is PlatformError.NeedRelogin && platform == Platform.SF) {
+                                    "取件列表需重新短信登录（身份码仍可用）"
+                                } else if (e is PlatformError.NeedRelogin) {
+                                    "登录已失效，请重新登录"
+                                } else {
+                                    e.message?.takeIf { it.isNotBlank() } ?: "刷新失败"
+                                }
+                                // 有上一次成功数据就回退展示，别让运输中/待取件整块消失
+                                val cached = lastGood[platform]
+                                if (cached != null && cached.isNotEmpty()) {
+                                    rawItems[platform] = cached
+                                    publishPartial()
+                                    errors += "${platformLabel(platform)}：$reason（显示上次数据）"
+                                } else {
+                                    errors += "${platformLabel(platform)}：$reason"
+                                }
                             }
                         }
                     }
                 }
+                sms.join()
+                if (sessionRepo.credentials.value != creds) return@launch
+                partial = errors.isNotEmpty()
                 finalizeRefresh(silent, creds, errors)
+                if (sessionRepo.credentials.value == creds && rawItems.isNotEmpty()) {
+                    val state = _ui.value
+                    _ui.value = state.copy(smsPickups = dedupeSmsByExisting(state.smsPickups))
+                    publishCount(now)
+                }
             } finally {
-                inFlight = false
+                if (refreshId == request) inFlight = false
             }
         }
     }
@@ -285,6 +336,7 @@ class ExpressViewModel (
                 // 单次状态查询失败：保留跟踪，下次刷新再查
             }
         }
+        if (sessionRepo.credentials.value != creds) return
         if (tracked != _tracked.value) {
             _tracked.value = tracked
             saveTracked(tracked)
@@ -301,9 +353,11 @@ class ExpressViewModel (
             stations = if (keepOld) _ui.value.stations else groups,
             inTransit = if (keepOld) _ui.value.inTransit else transitGroups,
             picked = if (keepOld) _ui.value.picked else pickedGroups,
-            error = if (silent) {
-                null // 静默刷新不弹错误（旧数据仍在展示）
-            } else if (allEmpty && errors.isNotEmpty()) errors.joinToString("\n") else null,
+            error = when {
+                errors.isEmpty() -> null
+                silent -> null // 静默刷新不打扰，旧数据仍在
+                else -> errors.joinToString("\n")
+            },
         )
     }
 
@@ -317,10 +371,10 @@ class ExpressViewModel (
         val transit = mutableListOf<ExpressItem>()
         val picked = mutableListOf<ExpressItem>()
         for (item in items) {
-            val no = item.trackingNo ?: item.id
+            val no = item.pickupKey
             when {
                 overrides.containsKey(no) -> picked += item.copy(status = ExpressStatus.PICKED)
-                item.status == ExpressStatus.WAIT_PICKUP -> wait += item
+                item.pendingPickup(overrides.keys) -> wait += item
                 item.status == ExpressStatus.PICKED || item.status == ExpressStatus.TIMEOUT -> picked += item
                 else -> transit += item // IN_TRANSIT / UNKNOWN
             }
@@ -339,29 +393,7 @@ class ExpressViewModel (
     }
 
     /** 跨平台运单号去重：同号多平台仅保留一条（保持首次出现顺序） */
-    private fun dedupeByTrackingNo(items: List<ExpressItem>): List<ExpressItem> {
-        val byNo = linkedMapOf<String, ExpressItem>()
-        for (item in items) {
-            val no = item.trackingNo ?: continue
-            val exist = byNo[no]
-            byNo[no] = if (exist == null) item else mergeDuplicate(exist, item)
-        }
-        return byNo.values.toList()
-    }
 
-    /** 同单合并：有取件码者优先为主体；站点/地址/码/描述互补，入仓时间取更早者 */
-    private fun mergeDuplicate(a: ExpressItem, b: ExpressItem): ExpressItem {
-        val main = if (a.pickupCode != null) a else b
-        val other = if (main === a) b else a
-        return main.copy(
-            station = main.station.ifBlank { other.station },
-            stationAddress = main.stationAddress ?: other.stationAddress,
-            pickupCode = main.pickupCode ?: other.pickupCode,
-            pickupCodeSource = main.pickupCodeSource ?: other.pickupCodeSource,
-            summary = main.summary ?: other.summary,
-            arrivedAt = listOfNotNull(main.arrivedAt, other.arrivedAt).minOrNull(),
-        )
-    }
 
     /**
      * 无码待取件互补查询（app 聚合核心逻辑）：
@@ -466,6 +498,7 @@ class ExpressViewModel (
     fun markSmsPicked(id: String) {
         com.aggapp.app.sms.SmsCodeExtractor.markPicked(_context, id)
         _ui.value = _ui.value.copy(smsPickedIds = _ui.value.smsPickedIds + id)
+        publishCount()
     }
 
     fun deleteSmsPickup(id: String) {
@@ -473,6 +506,7 @@ class ExpressViewModel (
         _ui.value = _ui.value.copy(
             smsPickups = _ui.value.smsPickups.filterNot { it.id == id },
         )
+        publishCount()
     }
 
     /**
@@ -480,7 +514,7 @@ class ExpressViewModel (
      * 平台侧后续仍报待取时也以标记为准（segmentsOf 强制落入已签收分区）。
      */
     fun markPicked(item: ExpressItem) {
-        val no = item.trackingNo ?: item.id
+        val no = item.pickupKey
         val overrides = loadOverrides()
         if (!overrides.containsKey(no)) {
             saveOverrides(overrides + (no to System.currentTimeMillis()))
@@ -491,12 +525,15 @@ class ExpressViewModel (
             inTransit = removeFromGroups(_ui.value.inTransit, no),
             picked = addToGroups(_ui.value.picked, marked),
         )
+        publishCount()
     }
 
     /** 详情弹窗懒加载：点击卡片触发对应平台 fetchDetail；不支持/失败降级提示（卡片字段仍可见） */
     fun loadDetail(item: ExpressItem) {
+        val request = ++detailRequest
+        detailJob?.cancel()
         _ui.value = _ui.value.copy(detailFor = item, detail = null, detailLoading = true, detailError = null)
-        viewModelScope.launch {
+        detailJob = viewModelScope.launch {
             val cred = sessionRepo.credentials.value[item.platform]
             if (cred == null) {
                 _ui.value = _ui.value.copy(detailLoading = false, detailError = "${platformLabel(item.platform)}未登录，无法查询详情")
@@ -504,27 +541,32 @@ class ExpressViewModel (
             }
             // 详情缓存：同单短时间复用，减少平台侧查询频率（防限频 54001）
             val now = System.currentTimeMillis()
-            val cached = detailCache[item.id]
+            val key = DetailKey(item.platform, item.id, item.trackingNo, cred)
+            val cached = detailCache[key]
             if (cached != null) {
                 val ttl = if (item.status == ExpressStatus.PICKED || item.status == ExpressStatus.TIMEOUT) {
                     DETAIL_CACHE_TTL_TERMINAL
                 } else {
                     DETAIL_CACHE_TTL_TRANSIT
                 }
-                if (now - cached.first < ttl) {
+                if (now - cached.first in 0L until ttl) {
                     _ui.value = _ui.value.copy(detailLoading = false, detail = cached.second)
                     return@launch
                 }
             }
             try {
                 val d = adapters.getValue(item.platform).fetchDetail(cred, item)
-                if (d != null) detailCache[item.id] = now to d
+                if (request != detailRequest) return@launch
+                if (sessionRepo.credentials.value[item.platform] != cred) { dismissDetail(); return@launch }
+                if (d != null) detailCache[key] = now to d
                 _ui.value = _ui.value.copy(
                     detailLoading = false,
                     detail = d,
                     detailError = if (d == null) "该包裹暂不支持物流详情" else null,
                 )
             } catch (e: Exception) {
+                if (request != detailRequest || e is kotlinx.coroutines.CancellationException) return@launch
+                if (sessionRepo.credentials.value[item.platform] != cred) { dismissDetail(); return@launch }
                 AppLog.e("Express", "detail ${item.trackingNo} 失败", e)
                 _ui.value = _ui.value.copy(detailLoading = false, detailError = "查询失败：${e.message}")
             }
@@ -533,16 +575,45 @@ class ExpressViewModel (
 
     /** 关闭详情弹窗（清空懒加载状态） */
     fun dismissDetail() {
+        detailRequest++
+        detailJob?.cancel()
         _ui.value = _ui.value.copy(detailFor = null, detail = null, detailLoading = false, detailError = null)
     }
 
     /** 详情缓存：单号 → (时间戳, detail)。已签收单轨迹不再变化，缓存更久 */
-    private val detailCache = mutableMapOf<String, Pair<Long, ExpressDetail>>()
+    private var detailRequest = 0L
+    private var detailJob: kotlinx.coroutines.Job? = null
+    private data class DetailKey(val platform: Platform, val id: String, val no: String?, val account: Credential)
+    private val detailCache = object : LinkedHashMap<DetailKey, Pair<Long, ExpressDetail>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<DetailKey, Pair<Long, ExpressDetail>>?) = size > 64
+    }
+
+    init {
+        viewModelScope.launch {
+            var previous = sessionRepo.credentials.value
+            sessionRepo.credentials.collect { current ->
+                if (previous != current) {
+                    previous = current
+                    refreshId++
+                    refreshJob?.cancel()
+                    inFlight = false
+                    dismissDetail()
+                    detailCache.clear()
+                    rawItems.clear()
+                    trackedCache.clear()
+                    _ui.value = ExpressUiState()
+                    _context.getSharedPreferences("agg_express_notify", Context.MODE_PRIVATE).edit()
+                        .remove("pending_count").remove("pending_at").remove("source_at").apply()
+                }
+                refresh(force = true)
+            }
+        }
+    }
 
     /** 从分组中移除指定单号；组空则删除组 */
     private fun removeFromGroups(groups: List<StationGroup>, no: String): List<StationGroup> =
         groups.mapNotNull { g ->
-            g.items.filterNot { (it.trackingNo ?: it.id) == no }
+            g.items.filterNot { it.pickupKey == no }
                 .takeIf { it.isNotEmpty() }?.let { StationGroup(g.stationName, it) }
         }
 
@@ -822,8 +893,6 @@ class ExpressViewModel (
     }
 
     private companion object {
-        const val MAX_PAGES = 3
-        const val PAGE_SIZE = 10
         const val PREFS_NAME = "express_tracked"
         const val KEY_TRACKED = "tracked_nos"
         const val KEY_PICKUP_CHANNELS = "pickup_channels"
@@ -835,9 +904,6 @@ class ExpressViewModel (
 
         /** 手动标记「已取出」最多保留条数（LRU） */
         const val OVERRIDES_MAX = 200
-
-        /** 并行拉取的平台集合（顺序仅决定展示合并次序，不决定耗时） */
-        val PLATFORM_ORDER = listOf(Platform.SF, Platform.TAOBAO, Platform.PDD, Platform.RYLL)
 
         /** 无码待取件互补查询顺序：淘宝优先（multiOneSearch 轻量）、PDD 较重（54001 限频）靠后 */
         val FALLBACK_ORDER = listOf(Platform.TAOBAO, Platform.PDD, Platform.RYLL, Platform.SF)

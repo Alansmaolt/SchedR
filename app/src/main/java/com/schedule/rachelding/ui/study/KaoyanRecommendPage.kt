@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
@@ -136,7 +138,7 @@ internal fun KaoyanRecommendPage(
                         }
                         .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
                 ) {
-                    Text("修改", fontSize = CdsType.bodySm, color = Color.White)
+                    Text("修改", fontSize = CdsType.bodySm, color = AccentOnColor)
                 }
             }
             Spacer(Modifier.height(CdsSpace.sm))
@@ -171,7 +173,7 @@ internal fun KaoyanRecommendPage(
                     if (loading) "正在匹配…" else "生成推荐",
                     fontSize = CdsType.body,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White,
+                    color = AccentOnColor,
                 )
             }
         }
@@ -230,7 +232,7 @@ internal fun KaoyanRecommendPage(
                                 t.label,
                                 fontSize = CdsType.body,
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (on) Color.White else InkMid,
+                                color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
                             )
                             Spacer(Modifier.width(CdsSpace.xs))
                             Text(
@@ -483,7 +485,7 @@ private fun ProfileDialog(
                             Text(
                                 a.label,
                                 fontSize = CdsType.body,
-                                color = if (ambition == a) Color.White else InkMid,
+                                color = if (ambition == a) com.schedule.rachelding.ui.theme.CanvasBg else InkMid,
                                 fontWeight = if (ambition == a) FontWeight.Medium else FontWeight.Normal,
                             )
                         }

@@ -36,6 +36,15 @@ fun CdsStatusDot(
     size: Dp = 8.dp,
     mode: CdsDotMode = CdsDotMode.Breathing,
 ) {
+    val off = !CdsReduceMotion.enabled || mode == CdsDotMode.Static
+    if (off) {
+        Box(
+            modifier
+                .size(size)
+                .background(color, CircleShape),
+        )
+        return
+    }
     val transition = rememberInfiniteTransition(label = "cds-dot")
     val v by transition.animateFloat(
         initialValue = 1f,
@@ -46,12 +55,11 @@ fun CdsStatusDot(
         ),
         label = "cds-dot-v",
     )
-    val off = !CdsReduceMotion.enabled || mode == CdsDotMode.Static
     Box(
         modifier
             .size(size)
-            .scale(if (!off && mode == CdsDotMode.Pulse) v else 1f)
-            .alpha(if (!off && mode == CdsDotMode.Breathing) v else 1f)
+            .scale(if (mode == CdsDotMode.Pulse) v else 1f)
+            .alpha(if (mode == CdsDotMode.Breathing) v else 1f)
             .background(color, CircleShape),
     )
 }

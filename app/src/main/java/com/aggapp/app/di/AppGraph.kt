@@ -53,7 +53,8 @@ object AppGraph {
         val pdd = PddAdapter(anti)
         val taobao = TaobaoAdapter()
         val jd = JdAdapter()
-        val sf = SfAdapter()
+        // 顺丰 MIMP 会话 Cookie 轮换时回写新 Cookie，否则旧 Cookie 失效后只能重新短信登录
+        val sf = SfAdapter(onCredentialRefreshed = { cred -> sessionRepo.refreshCredential(cred) })
 
         registry = PlatformRegistry(
             mapOf(

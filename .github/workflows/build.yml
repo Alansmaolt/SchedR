@@ -37,7 +37,7 @@ jobs:
           jq -e --arg v "$version" --arg apk "$apk" '.version == $v and (.url | endswith("/v" + $v + "/" + $apk)) and (.notes | length > 0)' update.json
           jq -r .notes update.json > "$RUNNER_TEMP/notes.md"
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
-          echo "APK=app/build/outputs/apk/release/$apk" >> "$GITHUB_ENV"
+          echo "APK=app/build/outputs/apk/public/release/$apk" >> "$GITHUB_ENV"
 
       - name: 同步重试时复用已发布的正式包
         id: existing
@@ -76,7 +76,7 @@ jobs:
           printf '%s\n' "$KEYSTORE_PROPS" > keystore.properties
           unset KEYSTORE_B64 KEYSTORE_PROPS
           chmod +x gradlew
-          ./gradlew -I tools/school.gradle :app:testReleaseUnitTest :app:assembleRelease --no-daemon --build-cache --max-workers=4 -x lintVitalRelease
+          ./gradlew -I tools/school.gradle :app:testPublicReleaseUnitTest :app:assemblePublicRelease --no-daemon --build-cache --max-workers=4 -x lintVitalRelease
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cert.txt"
           if [[ "$GITHUB_REPOSITORY" == Alansmaolt/SchedR ]]; then

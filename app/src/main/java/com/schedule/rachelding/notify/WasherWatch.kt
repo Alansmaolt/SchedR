@@ -75,7 +75,7 @@ object WasherWatch {
     // ── 启停 ────────────────────────────────────────────────────────────
 
     fun startOrderWatch(ctx: Context) {
-        save(ctx, "order")
+        save(ctx, "order", until = System.currentTimeMillis() + 4 * 60 * 60 * 1000L)
         ctx.startService(Intent(ctx, WasherWatchService::class.java).setAction(ACTION_START_ORDER))
     }
 
@@ -90,6 +90,8 @@ object WasherWatch {
                 .putExtra(EXTRA_DEVICE_TYPE, deviceTypeId),
         )
     }
+
+    internal fun clearMode(ctx: Context) = save(ctx, "")
 
     fun stop(ctx: Context) {
         save(ctx, "")

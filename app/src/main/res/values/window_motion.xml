@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      弹层窗口动画（DialogWindowMotion 在运行时挂到每个弹层窗口上）。
+      只作用于弹层自己的 Window：不放进 Theme.Timetable 的 windowAnimationStyle，
+      免得连带改掉 Activity 之间的系统转场。
+    -->
+    <style name="TimetableDialogWindowAnimation" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/cds_window_enter</item>
+        <item name="android:windowExitAnimation">@anim/cds_window_exit</item>
+    </style>
+</resources>

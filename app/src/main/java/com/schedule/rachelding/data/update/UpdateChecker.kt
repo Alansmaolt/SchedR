@@ -1,6 +1,11 @@
 package com.schedule.rachelding.data.update
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,13 +50,25 @@ data class UpdateInfo(
 class UpdateChecker(
     private val currentVersion: String,
     private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build(),
 ) {
 
     companion object {
+        /** 进程内轻量 ETag 缓存：命中 HTTP 304 直接复用上次结果，近乎零流量与零解析开销 */
+        private val etagCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, UpdateInfo>>()
+
+        /** 默认公开版更新检查源（Gitee 优先、GitHub 次之、静态清单与自定义源兜底） */
+        fun defaultSources(primary: String): List<String> = listOf(
+            "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/latest",
+            "https://api.github.com/repos/Alansmaolt/SchedR/releases/latest",
+            "https://gitee.com/A3238267611/SchedR/raw/main/update.json",
+            primary.trim(),
+        ).filter { it.isNotBlank() }.distinct()
+
         /** GitHub 资源在国内经常拉不动，这两个前缀是常用的反代 */
         private val MIRRORS = listOf("https://gh-proxy.com/", "https://ghproxy.net/")
 
@@ -74,28 +91,60 @@ class UpdateChecker(
         }
     }
 
+    /** 到达统一期限后保留先完成的结果，取消仍在下载的请求。 */
+    suspend fun best(sources: List<String>, deadlineMs: Long = 10_000L): Result<UpdateInfo> {
+        val results = java.util.concurrent.ConcurrentHashMap<String, Result<UpdateInfo>>()
+        withTimeoutOrNull(deadlineMs) {
+            sources.distinct().forEach { source -> launch { results[source] = check(source) } }
+        }
+        val bySource = sources.mapNotNull { results[it] }
+        val winner = bySource.mapNotNull { it.getOrNull() }.maxWithOrNull { a, b -> compare(a.version, b.version) }
+        return if (winner != null) Result.success(winner)
+        else Result.failure(bySource.firstNotNullOfOrNull { it.exceptionOrNull() } ?: IOException("检查更新超时"))
+    }
+
     suspend fun check(manifestUrl: String): Result<UpdateInfo> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             if (manifestUrl.isBlank()) throw IOException("还没有配置更新源")
-            val request = Request.Builder()
-                .url(manifestUrl)
+            val cached = etagCache[manifestUrl]
+            val reqBuilder = Request.Builder().url(manifestUrl)
                 .header("Accept", "application/json")
                 .header("User-Agent", "SchedR-android/$currentVersion")
-                .build()
-            val body = http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException(
-                        when (response.code) {
-                            404 -> "更新源不存在（404）"
-                            401, 403 -> "更新源不可匿名读取（${response.code}）"
-                            else -> "更新源返回 HTTP ${response.code}"
-                        },
-                    )
-                }
-                response.body?.string().orEmpty()
+            if (cached != null) {
+                reqBuilder.header("If-None-Match", cached.first)
             }
-            parse(body, manifestUrl)
-        }
+            val request = reqBuilder.build()
+            suspendCancellableCoroutine<Result<UpdateInfo>> { continuation ->
+                val call = http.newCall(request)
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, e: IOException) {
+                        continuation.resume(Result.failure(e))
+                    }
+                    override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                        continuation.resume(runCatching {
+                            response.use {
+                                if (it.code == 304 && cached != null) {
+                                    return@use cached.second.copy(
+                                        newer = compare(cached.second.version, currentVersion) > 0,
+                                    )
+                                }
+                                if (!it.isSuccessful) throw IOException("更新源返回 HTTP ${it.code}")
+                                val source = it.body?.source() ?: throw IOException("更新源为空")
+                                if (source.request(1024L * 1024 + 1)) throw IOException("更新清单过大")
+                                parse(source.readUtf8(), manifestUrl).also { info ->
+                                    require(info.version.matches(Regex("[0-9]+(?:[.][0-9]+)*(?:[-+][A-Za-z0-9.-]+)?"))) { "更新源版本号无效" }
+                                    val etag = it.header("ETag")?.trim()
+                                    if (!etag.isNullOrBlank()) {
+                                        etagCache[manifestUrl] = etag to info
+                                    }
+                                }
+                            }
+                        })
+                    }
+                })
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
     }
 
     private fun parse(body: String, manifestUrl: String): UpdateInfo {
@@ -139,4 +188,10 @@ class UpdateChecker(
             newer = compare(version, currentVersion) > 0,
         )
     }
+}
+
+internal fun updateDue(now: Long, success: Long, attempted: Long): Boolean {
+    // 方案 1：成功节流由 12h 缩至 1h（配合 ETag 304 轻量缓存），热切回前台无需冷启动也能及时收到新版本
+    if (success > 0 && now - success in 0L until 1 * 60 * 60 * 1000L) return false
+    return attempted <= 0 || now - attempted !in 0L until 15 * 60 * 1000L
 }

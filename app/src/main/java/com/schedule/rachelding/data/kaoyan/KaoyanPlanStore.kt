@@ -1,6 +1,7 @@
 package com.schedule.rachelding.data.kaoyan
 
 import android.content.Context
+import com.schedule.rachelding.data.local.replaceTextAtomically
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
@@ -144,49 +145,41 @@ class KaoyanPlanStore(context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val ser = KaoyanPlanState.serializer()
 
-    fun load(): KaoyanPlanState {
-        val state = runCatching {
-            if (!file.exists()) return@runCatching KaoyanPlanState()
-            json.decodeFromString(ser, file.readText())
-        }.getOrDefault(KaoyanPlanState())
+    private companion object { val lock = Any() }
 
-        // 空则播种默认任务
-        if (state.tasks.isEmpty()) {
-            val seeded = KaoyanPlanState(
-                tasks = KaoyanPlan.stages.flatMap { st ->
-                    st.defaultTasks.map { t -> PlanTask(stage = st.index, title = t) }
-                },
-                target = state.target,
-            )
-            save(seeded)
-            return seeded
+    fun load(): KaoyanPlanState = synchronized(lock) {
+        if (!java.nio.file.Files.notExists(file.toPath())) {
+            return@synchronized json.decodeFromString(ser, file.readText())
         }
-        return state
+        val seeded = KaoyanPlanState(tasks = KaoyanPlan.stages.flatMap { stage ->
+            stage.defaultTasks.map { PlanTask(stage = stage.index, title = it) }
+        })
+        file.replaceTextAtomically(json.encodeToString(ser, seeded))
+        seeded
     }
 
-    fun save(state: KaoyanPlanState) {
-        runCatching { file.writeText(json.encodeToString(ser, state)) }
+    fun save(state: KaoyanPlanState) = synchronized(lock) {
+        if (!java.nio.file.Files.notExists(file.toPath())) json.decodeFromString(ser, file.readText())
+        file.replaceTextAtomically(json.encodeToString(ser, state))
     }
 
-    fun setDone(id: String, done: Boolean) {
-        val s = load()
-        save(s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(done = done) else it }))
+    private fun edit(transform: (KaoyanPlanState) -> KaoyanPlanState): KaoyanPlanState = synchronized(lock) {
+        val updated = transform(load())
+        file.replaceTextAtomically(json.encodeToString(ser, updated))
+        updated
     }
 
-    fun addTask(stage: Int, title: String) {
-        val s = load()
-        save(s.copy(tasks = s.tasks + PlanTask(stage = stage, title = title)))
+    fun setDone(id: String, done: Boolean) = edit { state ->
+        state.copy(tasks = state.tasks.map { if (it.id == id) it.copy(done = done) else it })
     }
 
-    fun deleteTask(id: String) {
-        val s = load()
-        save(s.copy(tasks = s.tasks.filterNot { it.id == id }))
+    fun addTask(stage: Int, title: String) = edit { state ->
+        state.copy(tasks = state.tasks + PlanTask(stage = stage, title = title))
     }
 
-    fun setTarget(target: KaoyanTarget) {
-        val s = load()
-        save(s.copy(target = target))
-    }
+    fun deleteTask(id: String) = edit { state -> state.copy(tasks = state.tasks.filterNot { it.id == id }) }
+
+    fun setTarget(target: KaoyanTarget) = edit { it.copy(target = target) }
 
     /** 某阶段进度：已完成 / 总数 */
     fun stageProgress(state: KaoyanPlanState, stage: Int): Pair<Int, Int> {

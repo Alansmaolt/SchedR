@@ -2,6 +2,8 @@
 
 package com.schedule.rachelding.ui.freeclassroom
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -18,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,20 +61,18 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.UrpRepository
 import com.schedule.rachelding.data.local.AppSettings
-import com.schedule.rachelding.ui.study.CaptchaDialog
+import com.schedule.rachelding.ui.study.CaptchaInline
 import com.schedule.rachelding.ui.study.UrpLoader
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.theme.BrandGreenSoft
@@ -78,6 +80,7 @@ import com.schedule.rachelding.ui.theme.CardWhite
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.common.MainDockInset
 import com.schedule.rachelding.ui.theme.appBackground
 import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsBorder
@@ -182,7 +185,7 @@ private fun sortRooms(list: List<UrpRepository.FreeBuilding>): List<UrpRepositor
 
 /** 单栋教室缓存键：校区|楼栋|节次|日期（任一维度变了都得重新拉） */
 private fun roomCacheKey(campusNo: String, buildingNo: String, sections: String, dayplus: Int) =
-    "$campusNo|$buildingNo|$sections|$dayplus"
+    "$campusNo|$buildingNo|$sections|${java.time.LocalDate.now().plusDays(dayplus.toLong())}"
 
 /**
  * 展开到第几栋就回落「一次拉全量」。
@@ -221,10 +224,12 @@ fun FreeClassroomScreen(
     urp: UrpRepository?,
     settings: AppSettings,
     onBack: () -> Unit,
+    /** 嵌在「学习」页里：不吃状态栏、底部让出主底栏、不画返回键 */
+    embedded: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
+    val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
     val loader = remember(urp) { UrpLoader(urp, scope, context.applicationContext) }
 
     val effectiveBase = remember(settings.studyBaseUrl, settings.baseUrl) {
@@ -245,6 +250,8 @@ fun FreeClassroomScreen(
 
     var shown by remember { mutableStateOf<List<UrpRepository.FreeBuilding>>(emptyList()) }
     var loadedOnce by remember { mutableStateOf(false) }
+    /** 最近一次成功把数据铺到屏幕的时间（工具条「更新于 HH:mm」） */
+    var updatedAt by remember { mutableStateOf(0L) }
     /** 骨架屏已经等了 6s 还没结果（提示「教务响应较慢」） */
     var slowHint by remember { mutableStateOf(false) }
     /**
@@ -276,6 +283,7 @@ fun FreeClassroomScreen(
     /** 单栋教室缓存，键见 [roomCacheKey] */
     val roomCache = remember { mutableStateMapOf<String, List<UrpRepository.FreeRoom>>() }
     /** 正在拉取的楼栋编号（该栋内部显示一个小 loading，不影响其它栋） */
+    val roomErrors = remember { mutableStateMapOf<String, String>() }
     val loadingBuildings = remember { mutableStateMapOf<String, Boolean>() }
     /** 本次 (校区,节次,日期) 下展开过的楼栋；达到 [LAZY_EXPAND_LIMIT] 就用一次全量替换整个列表 */
     val expandedBuildings = remember { mutableStateMapOf<String, Boolean>() }
@@ -287,7 +295,8 @@ fun FreeClassroomScreen(
     var sheetOpen by remember { mutableStateOf(false) }
     var sheetTab by remember { mutableIntStateOf(TAB_CAMPUS) }
 
-    BackHandler(enabled = true) { onBack() }
+    // 嵌入学习页时没有「关掉整页」：返回交回主界面（回首页）
+    BackHandler(enabled = !embedded) { onBack() }
 
     fun orderFile(no: String) = File(context.filesDir, "free_classroom_order_$no.txt")
 
@@ -301,7 +310,9 @@ fun FreeClassroomScreen(
     }
 
     fun persistOrder() {
-        runCatching { orderFile(campus.no).writeText(shown.joinToString("\n") { buildingKey(it) }) }
+        val no = campus.no
+        val rows = shown.joinToString("\n") { buildingKey(it) }
+        scope.launch(Dispatchers.IO) { runCatching { orderFile(no).writeText(rows) } }
     }
 
     fun cacheFile(key: String) =
@@ -375,19 +386,21 @@ fun FreeClassroomScreen(
         }
     }
 
-    suspend fun apply(r: UrpRepository.Result<*>) {
+    fun currentFilter() = "${campus.no}|$sections|${java.time.LocalDate.now().plusDays(dayplus.toLong())}"
+    suspend fun apply(r: UrpRepository.Result<*>, request: Int, persist: Boolean): Boolean {
         @Suppress("UNCHECKED_CAST")
         val list = r.items as List<UrpRepository.FreeBuilding>
         // 教室排序 + 读取本地拖拽顺序都要读盘，挪到 IO 线程，只把结果赋值回主线程
         val no = campus.no
         val note = r.note.ifBlank { campus.name }
-        val diskKey = "$no|$sections|$dayplus"
+        val diskKey = "$no|$sections|${java.time.LocalDate.now().plusDays(dayplus.toLong())}"
         val sorted = withContext(Dispatchers.IO) {
             val s = sortBySaved(sortRooms(list), no)
             // 顺手落一份磁盘缓存：下次进页面（含 App 重启后）先秒出旧数据再刷新
-            writeDiskCache(diskKey, s, note)
+            if (persist) writeDiskCache(diskKey, s, note)
             s
         }
+        if (request != fetchSeq || diskKey != currentFilter()) return false
         shown = sorted
         totalRooms = list.sumOf { it.rooms.size }
         actualCampus = note
@@ -399,6 +412,9 @@ fun FreeClassroomScreen(
         listCampus = null
         expandedBuildings.clear()
         loadingBuildings.clear()
+        roomErrors.clear()
+        updatedAt = r.fetchedAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+        return true
     }
 
     /**
@@ -416,7 +432,7 @@ fun FreeClassroomScreen(
             loader.loading = false
             return
         }
-        val key = "${campus.no}|$sections|$dayplus"
+        val key = "${campus.no}|$sections|${java.time.LocalDate.now().plusDays(dayplus.toLong())}"
         // ★ 序号守卫：本次抓取的编号。阻塞的 网络 调用取消不掉，旧请求一定会晚到；
         //   回来时 seq != fetchSeq 就说明用户已经换了筛选，结果只写缓存、不碰界面。
         val seq = ++fetchSeq
@@ -427,7 +443,7 @@ fun FreeClassroomScreen(
                 loader.error = null
                 loader.loading = false
                 refreshing = false
-                apply(hit)
+                apply(hit, seq, false)
                 return
             }
         }
@@ -447,11 +463,13 @@ fun FreeClassroomScreen(
         // 磁盘缓存：进程重启后内存 cache 是空的，这里先秒出旧数据，再在后台静默刷新。
         // force（用户主动点刷新）不读缓存，保持「点刷新就是真的去拿新的」。
         if (!force) {
-            readDiskCache(key)?.let { cached ->
+            val disk = withContext(Dispatchers.IO) { readDiskCache(key) }
+            if (seq != fetchSeq || currentFilter() != key) return
+            disk?.let { cached ->
                 slowHint = false
                 loader.error = null
                 loader.loading = false
-                apply(cached)
+                if (!apply(cached, seq, false)) return
             }
         }
         // ★ 有旧数据（上一次的结果 / 磁盘缓存）就保留它，只在顶部提示「正在刷新…」；
@@ -481,17 +499,24 @@ fun FreeClassroomScreen(
             }
             if (state == UrpRepository.ProbeState.NEED_LOGIN) {
                 if (seq != fetchSeq) return
-                loader.loading = false
-                refreshing = false
-                sheetOpen = false
-                loader.beginLogin()
-                return
+                // 私有版：先让后台那套自动登录救一次（OCR），成功就继续往下抓；失败才弹验证码
+                if (!loader.autoLogin()) {
+                    loader.loading = false
+                    refreshing = false
+                    sheetOpen = false
+                    loader.beginLogin()
+                    return
+                }
             }
         }
+        if (seq != fetchSeq || currentFilter() != key) return
+        val queryCampus = campus
+        val querySections = sections
+        val queryDay = dayplus
         var lastErr: String? = null
         val attempt: suspend () -> UrpRepository.Result<*>? = {
             try {
-                urp.fetchFreeClassroom(campus.no, campus.name, sections, dayplus, needSwitch)
+                urp.fetchFreeClassroom(queryCampus.no, queryCampus.name, querySections, queryDay, needSwitch)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -539,6 +564,7 @@ fun FreeClassroomScreen(
             watchdog.cancel()
         }
         val res = r
+        if (seq != fetchSeq || currentFilter() != key) return
         if (timedOut) {
             // 已经给过「超时」结论。阻塞调用拦不住，结果晚到时只要还有用就补上，别再点亮骨架屏。
             if (res != null) {
@@ -547,13 +573,14 @@ fun FreeClassroomScreen(
                         loader.loading = false
                         refreshing = false
                         sheetOpen = false
+                        if (loader.autoLogin()) { loadFull(true); return }
                         loader.beginLogin()
                     }
                 } else {
                     // 缓存永远写（旧 key 的缓存同样有价值），界面状态只在仍是最新请求时改
                     cache[key] = res
                     if (seq == fetchSeq) {
-                        apply(res)
+                        if (!apply(res, seq, true)) return
                         loader.error = null
                         slowHint = false
                         refreshing = false
@@ -571,8 +598,12 @@ fun FreeClassroomScreen(
         }
         when {
             res == null -> { loader.error = lastErr ?: "读取失败，请重试"; loader.loading = false; refreshing = false }
-            res.needsLogin -> { loader.loading = false; refreshing = false; sheetOpen = false; loader.beginLogin() }
-            else -> { loader.error = null; cache[key] = res; apply(res); loader.loading = false; refreshing = false }
+            res.needsLogin -> {
+                loader.loading = false; refreshing = false; sheetOpen = false
+                if (loader.autoLogin()) { loadFull(true); return }
+                loader.beginLogin()
+            }
+            else -> { loader.error = null; cache[key] = res; if (!apply(res, seq, true)) return; loader.loading = false; refreshing = false }
         }
     }
 
@@ -585,12 +616,14 @@ fun FreeClassroomScreen(
         expanded.clear()
         expandedBuildings.clear()
         loadingBuildings.clear()
+        roomErrors.clear()
         lazyMode = true
         listCampus = campus.no
         // ★ 这一步**没有 POST**（楼栋表是纯 GET，xqh 参数直接生效），所以服务端会话
         //   还停在上一个校区 / 上一栋楼：把 lastCampusNo 清掉，保证下一次单栋查询
         //   一定重新 POST 一次 position，而不是假设会话已经切好了。
         lastCampusNo = null
+        updatedAt = System.currentTimeMillis()
     }
 
     /**
@@ -639,11 +672,14 @@ fun FreeClassroomScreen(
         }
         if (state == UrpRepository.ProbeState.NEED_LOGIN) {
             if (seq != fetchSeq) return
-            loader.loading = false
-            refreshing = false
-            sheetOpen = false
-            loader.beginLogin()
-            return
+            // 私有版：先自动登录一次，成功就继续往下抓；失败才弹验证码
+            if (!loader.autoLogin()) {
+                loader.loading = false
+                refreshing = false
+                sheetOpen = false
+                loader.beginLogin()
+                return
+            }
         }
         val refs = try {
             urp.fetchFreeClassroomBuildings(no)
@@ -663,6 +699,7 @@ fun FreeClassroomScreen(
                 no,
             )
         }
+        if (seq != fetchSeq || no != campus.no) return
         buildingCache[no] = list
         installBuildings(list, name)
         loader.loading = false
@@ -698,29 +735,37 @@ fun FreeClassroomScreen(
             return
         }
         val seq = fetchSeq          // 不自增：单栋加载不抢界面主序号，晚到也不会覆盖别人
+        if (loadingBuildings[buildingNo] == true || listCampus != campus.no) return
+        roomErrors.remove(ck)
         loadingBuildings[buildingNo] = true
         val res = try {
             urp.fetchFreeClassroom(campus.no, campus.name, sections, dayplus, true, buildingNo)
         } catch (ce: CancellationException) {
-            loadingBuildings.remove(buildingNo)
+            if (seq == fetchSeq) loadingBuildings.remove(buildingNo)
             throw ce
         } catch (e: Exception) {
-            loadingBuildings.remove(buildingNo)
+            if (seq == fetchSeq) loadingBuildings.remove(buildingNo)
             if (seq == fetchSeq) {
-                // 失败也要落一个空结果，否则这一栋会永远停在「正在读取该楼栋…」
-                roomCache[ck] = emptyList()
-                loader.error = classroomErrorText(e)
+                roomCache.remove(ck)
+                roomErrors[ck] = classroomErrorText(e)
             }
             return
         }
+        if (seq != fetchSeq || ck != roomCacheKey(campus.no, buildingNo, sections, dayplus)) return
         loadingBuildings.remove(buildingNo)
-        if (seq != fetchSeq) return
         if (res.needsLogin) {
             sheetOpen = false
+            if (loader.autoLogin()) { loadOne(buildingNo, true); return }
             loader.beginLogin()
             return
         }
-        val rooms = sortRoomRows(res.items.firstOrNull()?.rooms ?: emptyList())
+        val match = res.items.firstOrNull { it.no == buildingNo }
+        if (match == null && res.items.isNotEmpty()) {
+            roomErrors[ck] = "返回的楼栋与所选楼栋不符"
+            roomCache.remove(ck)
+            return
+        }
+        val rooms = sortRoomRows(match?.rooms.orEmpty())
         roomCache[ck] = rooms
         mergeRooms(buildingNo, rooms)
         lastCampusNo = campus.no    // 这次 POST 已经把服务端会话切到本校区
@@ -728,12 +773,18 @@ fun FreeClassroomScreen(
 
     /** 懒加载模式下切节次/日期：楼栋表不动，把已经展开的那几栋按新筛选重新拉一遍。 */
     suspend fun reloadOpened() {
+        fetchSeq++
         val open = expandedBuildings.keys.toList()
         loadingBuildings.clear()
+        roomErrors.clear()
         // 旧教室数据与新节次/日期对不上，先清空（楼栋卡片结构不变，界面不会闪）
         shown = shown.map { it.copy(rooms = emptyList()) }
         totalRooms = 0
-        for (no in open) loadOne(no, force = true)
+        val request = fetchSeq
+        for (no in open) {
+            if (request != fetchSeq || loader.captchaVisible) return
+            loadOne(no, force = true)
+        }
     }
 
     /** 右上角刷新 / 错误卡重试：按当前模式决定重拉「楼栋表 + 已展开的几栋」还是重拉全量。 */
@@ -744,18 +795,39 @@ fun FreeClassroomScreen(
         }
         val open = expandedBuildings.keys.toList()
         for (no in open) roomCache.remove(roomCacheKey(campus.no, no, sections, dayplus))
+        val request = fetchSeq + 1
         loadBuildingsNow(true)
-        for (no in open) loadOne(no, force = true)
+        if (!lazyMode || loader.captchaVisible || loader.error != null || request != fetchSeq) return
+        for (no in open) {
+            if (request != fetchSeq || loader.captchaVisible) return
+            val building = shown.firstOrNull { it.no == no } ?: continue
+            expanded[buildingKey(building)] = true
+            expandedBuildings[no] = true
+            loadOne(no, force = true)
+        }
     }
 
     LaunchedEffect(campus.no, sections, dayplus, isTgu) {
+        fetchSeq++
+        loadingBuildings.clear()
+        roomErrors.clear()
+        if (listCampus != campus.no || !lazyMode) {
+            shown = emptyList()
+            totalRooms = 0
+            actualCampus = ""
+            expanded.clear()
+            expandedBuildings.clear()
+        } else {
+            shown = shown.map { it.copy(rooms = emptyList()) }
+            totalRooms = 0
+        }
         if (urp == null || !isTgu) return@LaunchedEffect
         // ★ 筛选变化防抖 250ms：只有「这条路径没有内存缓存」时才等。期间用户再改筛选，
         //   LaunchedEffect 的 key 变化会自动 cancel 本协程，delay 被打断，于是只有最后一次
         //   会真正发出请求（连点 5 次只发 1 次）。
         // ★ 有缓存则立刻走：缓存命中路径必须保持「秒出」，不能被防抖拖慢。
         // ★ 磁盘缓存不参与这个判断：读盘要 IO，仍在 loadFull / loadOne 内部处理。
-        val key = "${campus.no}|$sections|$dayplus"
+        val key = "${campus.no}|$sections|${java.time.LocalDate.now().plusDays(dayplus.toLong())}"
         val reusingMemCache = if (lazyMode && listCampus == campus.no) {
             // 重拉已展开楼栋走的是 loadOne(force = true)，本来就没有「缓存秒出」可言
             false
@@ -781,37 +853,41 @@ fun FreeClassroomScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(appBackground()).statusBarsPadding(),
+        Modifier
+            .fillMaxSize()
+            .background(appBackground())
+            .then(
+                if (embedded) Modifier.navigationBarsPadding()
+                else Modifier.statusBarsPadding(),
+            ),
     ) {
-        // ── 顶栏（右上角刷新）
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(CdsRadius.xl)).clickable { onBack() },
-                contentAlignment = Alignment.Center,
+        // 独立打开（常用应用等入口，没有胶囊菜单）时才画大标题；嵌在「学习」页时菜单已说明在哪一页
+        if (!embedded) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(CdsIcons.AutoMirroredArrowBack, contentDescription = "返回", tint = InkDark, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(CdsSpace.xs))
-            Column(Modifier.weight(1f)) {
-                Text("空闲教室", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                Text(
-                    if (isTgu) "教务公共教学楼 · 实时空位" else "仅限天津工业大学教务",
-                    fontSize = CdsType.caption, color = InkGray,
-                )
-            }
-            if (isTgu) {
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(CdsRadius.pill))
-                        .clickable { scope.launch { refreshNow() } },
+                    Modifier.size(44.dp).clip(RoundedCornerShape(CdsRadius.xl)).clickable { onBack() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(CdsIcons.Refresh, contentDescription = "刷新", tint = InkMid, modifier = Modifier.size(20.dp))
+                    Icon(CdsIcons.AutoMirroredArrowBack, contentDescription = "返回", tint = InkDark, modifier = Modifier.size(22.dp))
                 }
+                Spacer(Modifier.width(CdsSpace.xs))
+                Text("空闲教室", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = InkDark)
             }
         }
+
+        // 工具条（与座位预约页同一结构）：左侧「实时空位 · 更新于 HH:mm」，右侧不放任何按钮
+        com.schedule.rachelding.ui.study.SyncToolbar(
+            status = if (!isTgu) "仅限天津工业大学教务" else {
+                "实时空位 · " + com.schedule.rachelding.ui.study.syncStatusText(
+                    updatedAtMs = updatedAt,
+                    loading = loader.loading || refreshing,
+                    failed = loader.error != null,
+                )
+            },
+        )
 
         // ── 一行筛选胶囊
         if (isTgu) {
@@ -830,22 +906,55 @@ fun FreeClassroomScreen(
                 }
             }
             Spacer(Modifier.height(CdsSpace.sm))
-            // ★ 切换节次/日期时保留上一次的列表，只在这里说一句「正在刷新…」，
-            //   不再整屏盖骨架；样式与下面骨架屏里的「教务响应较慢」一致。
-            if (refreshing) {
-                Box(
-                    Modifier.fillMaxWidth().padding(horizontal = CdsLayout.gutter),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("正在刷新…", fontSize = CdsType.caption, color = InkGray)
-                }
-            }
         }
 
+        if (!isTgu) {
+            // 不是天大教务：只给一张说明卡，没有下拉刷新
+            Box(Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter)) { BlockedCard(schoolName) }
+        } else if (loader.captchaVisible) {
+            // 验证码直接内嵌在页面里（不再弹窗）：列表区让位给这张卡
+            val fetch: suspend () -> UrpRepository.Result<*> = {
+                if (lazyMode && listCampus == campus.no) {
+                    reloadOpened()
+                } else {
+                    loadBuildingsNow(true)
+                }
+                UrpRepository.Result(
+                    emptyList<UrpRepository.FreeBuilding>(),
+                    note = campus.name,
+                    needsLogin = false,
+                )
+            }
+            val applyCb: (List<*>) -> Unit = { _ ->
+                loader.loading = false
+                slowHint = false
+            }
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CdsLayout.gutter)
+                    .padding(top = CdsSpace.sm, bottom = if (embedded) MainDockInset + CdsSpace.xxl else CdsSpace.xxl),
+            ) {
+                CaptchaInline(
+                    image = loader.captchaImage,
+                    busy = loader.loginBusy,
+                    error = loader.error,
+                    onRefresh = { loader.refreshCaptcha() },
+                    onCancel = { loader.cancelLogin() },
+                    onSubmit = { code -> loader.submitCaptcha(code, fetch, applyCb) },
+                )
+            }
+        } else {
+        // 整页下拉刷新：只重查本页数据（当前筛选不变）；列表容器占满工具条以下的全部高度，
+        // 空状态 / 失败态也用 LazyColumn 兜住，保证同样能下拉
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = { if (!loader.loading) scope.launch { refreshNow() } },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         // ── 列表区（切筛选时骨架屏，避免「等待→突然改变」）
         when {
-            !isTgu -> Box(Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter)) { BlockedCard(schoolName) }
-
             loader.loading -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) { SkeletonList() }
                 // 6s 还没结果就明说「还在等」，而不是让灰块无声脉动
@@ -859,15 +968,17 @@ fun FreeClassroomScreen(
                 }
             }
 
-            loader.error != null && shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter)) {
-                ErrorCard(
+            loader.error != null && shown.isEmpty() -> PullableCenter {
+                ClassroomErrorState(
                     message = loader.error!!,
-                    onRetry = { scope.launch { refreshNow() } },
+                    onReload = { scope.launch { refreshNow() } },
                     onRelogin = { sheetOpen = false; loader.beginLogin() },
                 )
             }
 
-            shown.isEmpty() -> EmptyHint(if (loadedOnce) "该校区这一节次没有空闲教室" else "正在读取教务系统…")
+            shown.isEmpty() -> PullableCenter {
+                EmptyHint(if (loadedOnce) "该校区这一节次没有空闲教室" else "正在读取教务系统…")
+            }
 
             else -> {
                 Column(Modifier.fillMaxSize()) {
@@ -881,14 +992,9 @@ fun FreeClassroomScreen(
                         }
                         Spacer(Modifier.height(CdsSpace.sm))
                     }
+                    // 汇总行只留楼栋数 / 已加载间数：校区、节次上面胶囊已经写了，「点楼栋展开」右侧箭头也表达了
                     Text(
-                        if (lazyMode) {
-                            // 懒加载：教室是点开一栋查一栋的，别报一个看着像「全都 0 间」的总数
-                            "${actualCampus.ifBlank { campus.name }} · ${rangeLabel(gStart, gEnd)} · " +
-                                "${shown.size} 栋 · 点楼栋展开（已加载 $totalRooms 间）"
-                        } else {
-                            "${actualCampus.ifBlank { campus.name }} · ${rangeLabel(gStart, gEnd)} · 共 $totalRooms 间 · 长按楼栋可拖动排序"
-                        },
+                        "共 ${shown.size} 栋 · 已加载 $totalRooms 间",
                         fontSize = CdsType.caption, color = InkGray,
                         modifier = Modifier.padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.xs),
                     )
@@ -897,7 +1003,7 @@ fun FreeClassroomScreen(
                         state = lazyState,
                         modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = CdsLayout.gutter),
                         verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-                        contentPadding = PaddingValues(bottom = CdsSpace.xxl),
+                        contentPadding = PaddingValues(bottom = if (embedded) MainDockInset + CdsSpace.xxl else CdsSpace.xxl),
                     ) {
                         itemsIndexed(shown, key = { _, b -> buildingKey(b) }) { index, b ->
                             val key = buildingKey(b)
@@ -915,9 +1021,12 @@ fun FreeClassroomScreen(
                                     dragging = dragging,
                                     busy = busy,
                                     loaded = loaded,
+                                    failure = roomErrors[roomCacheKey(campus.no, b.no, sections, dayplus)],
+                                    onRetry = { scope.launch { loadOne(b.no, force = true) } },
                                     onToggle = {
                                         if (isOpen) {
                                             expanded[key] = false
+                                            expandedBuildings.remove(b.no)
                                         } else {
                                             expanded[key] = true
                                             expandedBuildings[b.no] = true
@@ -947,7 +1056,7 @@ fun FreeClassroomScreen(
                                         onDragStarted = {
                                             // 拖动前先全部收起，卡片高度统一，拖动才不跳
                                             expanded.clear()
-                                            runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                                            haptics.longPress()
                                         },
                                         onDragStopped = { persistOrder() },
                                     ),
@@ -957,6 +1066,8 @@ fun FreeClassroomScreen(
                     }
                 }
             }
+        }
+        }
         }
     }
 
@@ -968,6 +1079,7 @@ fun FreeClassroomScreen(
             sheetState = sheetState,
             containerColor = CardWhite,
         ) {
+            com.schedule.rachelding.ui.common.SyncSystemBarIcons()
             FilterSheet(
                 tab = sheetTab,
                 campus = campus,
@@ -989,51 +1101,6 @@ fun FreeClassroomScreen(
         }
     }
 
-    // ── 验证码
-    if (isTgu && loader.captchaVisible) {
-        /**
-         * ★ 验证码登录成功后的「首次取数」也走懒加载。
-         *
-         * submitCaptcha 的约定是：验证码通过后调一次 [fetch]，成功后把 items 交给 onItems 铺屏。
-         * 老代码这一跳是 fetchFreeClassroom(...)（整个校区一次拉全量），于是刚做好的
-         * 「切校区只列楼栋、点开才查该栋」在登录成功的瞬间被抹掉：用户只想看楼栋表，
-         * 却等了一次全校教室的大查询，懒加载等于白做。
-         *
-         * 现在 [fetch] 不再查教室，只负责把懒加载的当前状态补齐：
-         *   · 已经是本校区的懒加载列表 → reloadOpened()，只重拉已展开的那几栋；
-         *   · 其它（首次进本校区 / 还没有楼栋表）→ loadBuildingsNow(true)，只拉楼栋表。
-         * 返回空结果是刻意的：shown 由上面两条路径自己铺，onItems 只做收尾。
-         */
-        val fetch: suspend () -> UrpRepository.Result<*> = {
-            if (lazyMode && listCampus == campus.no) {
-                reloadOpened()
-            } else {
-                loadBuildingsNow(true)
-            }
-            UrpRepository.Result(
-                emptyList<UrpRepository.FreeBuilding>(),
-                note = campus.name,
-                needsLogin = false,
-            )
-        }
-        /**
-         * 收尾回调：数据已由 reloadOpened / loadBuildingsNow 铺好，这里只复位读取态。
-         * ★ 不要在这里回写 cache / shown / lazyMode / expandedBuildings：
-         *   一写就成了「全量结果」，懒加载状态会被再次重置。
-         */
-        val applyCb: (List<*>) -> Unit = { _ ->
-            loader.loading = false
-            slowHint = false
-        }
-        CaptchaDialog(
-            image = loader.captchaImage,
-            busy = loader.loginBusy,
-            error = loader.error,
-            onRefresh = { loader.refreshCaptcha() },
-            onCancel = { loader.cancelLogin() },
-            onSubmit = { code -> loader.submitCaptcha(code, fetch, applyCb) },
-        )
-    }
 }
 
 @Composable
@@ -1111,7 +1178,7 @@ private fun FilterSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(groupShort(grp), fontSize = CdsType.body, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                                    color = if (on) Color.White else InkMid)
+                                    color = if (on) AccentOnColor else InkMid)
                             }
                         }
                         repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -1130,7 +1197,7 @@ private fun FilterSheet(
                 .clickable { onDone() },
             contentAlignment = Alignment.Center,
         ) {
-            Text("完成", fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = Color.White)
+            Text("完成", fontSize = CdsType.title, fontWeight = FontWeight.Medium, color = AccentOnColor)
         }
         Spacer(Modifier.height(CdsSpace.md))
     }
@@ -1184,7 +1251,7 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             label,
             fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = if (selected) Color.White else InkMid,
+            color = if (selected) AccentOnColor else InkMid,
         )
     }
 }
@@ -1198,6 +1265,8 @@ private fun BuildingBlock(
     dragging: Boolean,
     busy: Boolean,
     loaded: Boolean,
+    failure: String?,
+    onRetry: () -> Unit,
     onToggle: () -> Unit,
     handleModifier: Modifier,
 ) {
@@ -1206,6 +1275,7 @@ private fun BuildingBlock(
     // 右侧小字：懒加载下「还没查过」和「查过但是 0 间」是两件事，必须分开显示
     val trailing = when {
         busy -> "读取中…"
+        failure != null -> "读取失败"
         building.rooms.isNotEmpty() -> "${building.rooms.size} 间"
         loaded -> "无空闲教室"
         else -> "点击展开"
@@ -1241,6 +1311,7 @@ private fun BuildingBlock(
                 when {
                     // 单栋加载中：一行居中提示，不引入新的视觉样式
                     busy -> CenteredHint("正在读取该楼栋…")
+                    failure != null -> ErrorCard(failure, onRetry)
                     building.rooms.isEmpty() -> CenteredHint(
                         if (loaded) "该楼栋这一节次没有空闲教室" else "正在读取该楼栋…"
                     )
@@ -1292,6 +1363,58 @@ private fun RoomRow(room: UrpRepository.FreeRoom) {
     }
 }
 
+/** 占满剩余高度的居中占位：内部仍是 LazyColumn，空状态 / 失败态也能下拉刷新 */
+@Composable
+private fun PullableCenter(content: @Composable () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+/** 空列表 + 同步失败时的空状态：一句原因 + 「重新加载」文字按钮（会话失效再给「重新登录」） */
+@Composable
+private fun ClassroomErrorState(
+    message: String,
+    onReload: () -> Unit,
+    onRelogin: (() -> Unit)? = null,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = CdsLayout.gutter),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(CdsIcons.EventSeat, contentDescription = null, tint = InkGray, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.height(CdsSpace.md))
+        Text(message, fontSize = CdsType.bodySm, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(CdsSpace.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "重新加载",
+                fontSize = CdsType.body,
+                fontWeight = FontWeight.Medium,
+                color = BrandGreen,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(CdsRadius.panel))
+                    .clickable { onReload() }
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+            )
+            if (onRelogin != null) {
+                Text(
+                    "重新登录",
+                    fontSize = CdsType.body,
+                    fontWeight = FontWeight.Medium,
+                    color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(CdsRadius.panel))
+                        .clickable { onRelogin() }
+                        .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun EmptyHint(text: String) {
     Column(
@@ -1307,25 +1430,25 @@ private fun EmptyHint(text: String) {
 @Composable
 private fun ErrorCard(message: String, onRetry: () -> Unit, onRelogin: (() -> Unit)? = null) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xl)).background(Color(0xFFFDECEC)).padding(CdsSpace.md),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(CdsRadius.xl)).background(com.schedule.rachelding.ui.theme.cds.CdsRole.dangerSoft).padding(CdsSpace.md),
     ) {
-        Text(message, fontSize = CdsType.bodySm, color = Color(0xFFB3261E))
+        Text(message, fontSize = CdsType.bodySm, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
         Spacer(Modifier.height(CdsSpace.sm))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CdsSpace.sm),
         ) {
             Box(
-                Modifier.clip(RoundedCornerShape(CdsRadius.lg)).background(Color(0xFFB3261E))
+                Modifier.clip(RoundedCornerShape(CdsRadius.lg)).background(com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
                     .clickable { onRetry() }.padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-            ) { Text("重试", fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium) }
+            ) { Text("重试", fontSize = CdsType.bodySm, color = com.schedule.rachelding.ui.theme.cds.CdsOn.danger, fontWeight = FontWeight.Medium) }
             // 会话过期时「重试」只会再失败一次，这里直接给一条走验证码的路
             if (onRelogin != null) {
                 Box(
                     Modifier.clip(RoundedCornerShape(CdsRadius.lg)).background(CardWhite)
-                        .border(0.5.dp, Color(0xFFB3261E), RoundedCornerShape(CdsRadius.lg))
+                        .border(0.5.dp, com.schedule.rachelding.ui.theme.cds.CdsRole.danger, RoundedCornerShape(CdsRadius.lg))
                         .clickable { onRelogin() }.padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                ) { Text("重新登录", fontSize = CdsType.bodySm, color = Color(0xFFB3261E), fontWeight = FontWeight.Medium) }
+                ) { Text("重新登录", fontSize = CdsType.bodySm, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger, fontWeight = FontWeight.Medium) }
             }
         }
     }

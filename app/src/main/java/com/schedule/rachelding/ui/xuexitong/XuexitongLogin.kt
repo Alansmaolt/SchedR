@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.xuexitong
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import android.Manifest
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
@@ -109,10 +111,10 @@ internal fun XuexitongLogin(
             enabled = !state.busy && state.loginAccount.isNotBlank() && state.loginPassword.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(CdsRadius.xxl),
-            colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = AccentOnColor),
         ) {
             if (state.busy) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = AccentOnColor)
             } else {
                 Text(submitLabel, fontWeight = FontWeight.SemiBold)
             }

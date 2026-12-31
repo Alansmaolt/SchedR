@@ -5,6 +5,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.OffsetDateTime
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * 一条远程公告。
@@ -39,7 +43,7 @@ data class RemoteNotice(
  *   ② GitHub Pages     —— 自有域名 rachelding.dpdns.org，兜底
  *   ③ Cloudflare Worker —— 保留：将来挂上自有域名后可直接提到第一位
  *
- * 每个源单独 1.2 秒超时，失败或超时静默跳过；三个都失败就当没有公告。
+ * 三个源并行拉，单源 3 秒连接 / 2.5 秒读；谁先给出合法公告就用谁，全部失败才用上次缓存兜底。
  * 这条链跑在 IO 线程，绝不影响冷启动。
  *
  * ── 谁负责过滤 ────────────────────────────────────────────────────
@@ -51,16 +55,42 @@ object NoticeCenter {
 
     private const val PREF = "notice"
     private const val KEY_LAST = "last_seen_id"
+    /** 上次成功拿到的公告原文（全部源都超时时的兜底，仍会照常过 audience / 过期 / 已读） */
+    private const val KEY_CACHE = "cached_json"
 
-    private const val CONNECT_MS = 1200
-    private const val READ_MS = 1200
+    /**
+     * 单源超时。
+     *
+     * ★ 以前是 1.2 秒 —— 实测国内到 Gitee 一次 TLS 握手就要 1.3~2.5 秒（Gitee raw 还会
+     *   先 302 跳到 raw.giteeusercontent.com，等于连两次），1.2 秒几乎必定超时，
+     *   公开版因此长期收不到公告（私有版是发完本地直接弹，才看起来正常）。
+     */
+    private const val CONNECT_MS = 3000
+    private const val READ_MS = 2500
+    /** 三个源并行，整体最多等这么久 */
+    private const val TOTAL_WAIT_MS = 4500L
     private const val MAX_BYTES = 8 * 1024
 
     private val SOURCES = listOf(
+        // ① Gitee open API：一次请求直出内容（base64 包一层），不走 302。
+        //    ★ 实测手机网络上 raw.giteeusercontent.com 的 TLS 握手会被重置，
+        //      Gitee raw 那条 302 跳到头就是断，所以 API 这条必须排第一。
+        "https://gitee.com/api/v5/repos/A3238267611/SchedR/contents/notice.json?ref=main",
         "https://gitee.com/A3238267611/SchedR/raw/main/notice.json",
         "https://rachelding.dpdns.org/notice.json",
         "https://schedr-notice.hsf6dd2bd5.workers.dev/v1/notice",
     )
+
+    /** Gitee open API 把文件内容 base64 包了一层，这里拆回原始 notice.json 文本 */
+    private fun unwrap(text: String): String {
+        val o = runCatching { JSONObject(text) }.getOrNull() ?: return text
+        if (o.optString("encoding") != "base64") return text
+        val content = o.optString("content")
+        if (content.isBlank()) return text
+        return runCatching {
+            String(android.util.Base64.decode(content, android.util.Base64.DEFAULT), Charsets.UTF_8)
+        }.getOrDefault(text)
+    }
 
     /**
      * 拉一条该弹的公告；没有可弹的返回 null。
@@ -72,28 +102,58 @@ object NoticeCenter {
     fun fetch(context: Context, vcOverride: Int = 0): RemoteNotice? {
         val app = context.applicationContext
         val pkg = app.packageName
-        val flavor = if (pkg.endsWith(".priv")) "priv" else "public"
+        val flavor = if (com.schedule.rachelding.BuildConfig.PRIV_ONLY) "priv" else "public"
         val vc = vcOverride.takeIf { it > 0 } ?: runCatching {
             @Suppress("DEPRECATION")
             app.packageManager.getPackageInfo(pkg, 0).versionCode
         }.getOrDefault(0)
 
-        val lastSeen = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .getString(KEY_LAST, "") ?: ""
+        val prefs = app.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val lastSeen = prefs.getString(KEY_LAST, "") ?: ""
 
-        for (base in SOURCES) {
-            val ts = System.currentTimeMillis()
-            val url = if (base.contains("/v1/notice")) {
-                // 带 flavor / vc 时 Worker 会自己筛；带 t 是为了绕开 CDN 缓存
-                "$base?flavor=$flavor&vc=$vc&t=$ts"
-            } else {
-                "$base?t=$ts"
+        // 三个源并行：谁先给出合法公告就用谁，整体最多等 TOTAL_WAIT_MS。
+        // 串行时三个源各自超时会把等待叠成好几秒，而且第一个慢就把整条链拖死。
+        val pool = Executors.newFixedThreadPool(SOURCES.size) { r ->
+            Thread(r, "notice-fetch").apply { isDaemon = true }
+        }
+        val done = ExecutorCompletionService<Pair<RemoteNotice, String>>(pool)
+        try {
+            for (base in SOURCES) {
+                done.submit(Callable {
+                    val ts = System.currentTimeMillis()
+                    val url = if (base.contains("/v1/notice")) {
+                        // 带 flavor / vc 时 Worker 会自己筛；带 t 是为了绕开 CDN 缓存
+                        "$base?flavor=$flavor&vc=$vc&t=$ts"
+                    } else {
+                        val sep = if (base.contains("?")) "&" else "?"
+                        "$base${sep}t=$ts"
+                    }
+                    val text = httpGet(url) ?: return@Callable null
+                    val body = unwrap(text)
+                    val n = parse(body, flavor, vc) ?: return@Callable null
+                    n to body
+                })
             }
-            val text = httpGet(url) ?: continue
-            val n = parse(text, flavor, vc) ?: continue
-            // 同一条只弹一次：用户在弹窗上点过任何按钮都算已读
-            if (n.id == lastSeen) return null
-            return n
+            val deadline = System.currentTimeMillis() + TOTAL_WAIT_MS
+            while (System.currentTimeMillis() < deadline) {
+                val left = (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
+                val f = done.poll(left, TimeUnit.MILLISECONDS) ?: break
+                val r = runCatching { f.get() }.getOrNull() ?: continue
+                // 同一条只弹一次：用户在弹窗上点过任何按钮都算已读
+                if (r.first.id != lastSeen) {
+                    runCatching { prefs.edit().putString(KEY_CACHE, r.second).apply() }
+                    return r.first
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+
+        // 全部超时 / 失败：用上次成功的原文兜底（expireAt / audience / 已读 都照常过一遍）
+        val cached = prefs.getString(KEY_CACHE, null)
+        if (!cached.isNullOrBlank()) {
+            val n = parse(cached, flavor, vc)
+            if (n != null && n.id != lastSeen) return n
         }
         return null
     }
@@ -182,12 +242,9 @@ object NoticeCenter {
         if (id.isEmpty() || title.isEmpty()) return null
 
         val audience = o.optString("audience").trim().ifBlank { "all" }
-        if (audience != "all" && audience != flavor) return null
-
         val min = o.optInt("minVersionCode", 0)
         val max = o.optInt("maxVersionCode", 0)
-        if (min > 0 && vc > 0 && vc < min) return null
-        if (max > 0 && vc > max) return null
+        if (!noticeApplies(audience, flavor, vc, min, max)) return null
 
         val expireAt = o.optString("expireAt").trim()
         if (expireAt.isNotEmpty() && expired(expireAt)) return null
@@ -208,3 +265,7 @@ object NoticeCenter {
         OffsetDateTime.parse(iso).toInstant().toEpochMilli() < System.currentTimeMillis()
     }.getOrDefault(false)
 }
+
+internal fun noticeApplies(audience: String, flavor: String, code: Int, min: Int, max: Int) =
+    (audience == "all" || audience == flavor) && (min <= 0 || code <= 0 || code >= min) &&
+        (max <= 0 || code <= max)

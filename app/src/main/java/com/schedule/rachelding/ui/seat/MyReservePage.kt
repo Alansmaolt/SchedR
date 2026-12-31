@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.seat
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.animation.core.LinearEasing
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.schedule.rachelding.ui.common.MainDockInset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -79,14 +82,19 @@ fun MyReservePage(
     onRefresh: () -> Unit,
     onScan: (SeatRepository.MyReserve, Int) -> Unit,
     onAction: (String, SeatRepository.MyReserve) -> Unit,
+    /** 嵌在「学习」页的座位预约里：系统栏由外层管，这里只管内容 */
+    embedded: Boolean = false,
 ) {
     Column(
         Modifier
             .fillMaxSize()
             .background(appBackground())
-            // 整页铺满：状态栏、导航栏都自己管，内容不再被系统栏或悬浮底栏顶边
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            // 整页铺满：状态栏、导航栏都自己管，内容不再被系统栏或悬浮底栏顶边；
+            // 嵌在学习页里时它就是根节点，主底栏要自己让出来（2.1.101 漏了这一层，底部被压住）
+            .then(
+                if (embedded) Modifier.navigationBarsPadding()
+                else Modifier.statusBarsPadding().navigationBarsPadding(),
+            ),
     ) {
         Row(
             Modifier
@@ -160,7 +168,7 @@ fun MyReservePage(
                 // 列表吃满剩余高度；底部多留 96dp 给悬浮玻璃底栏，最后一张卡能滑到它上面
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = CdsLayout.gutter),
                 verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-                contentPadding = PaddingValues(bottom = 96.dp),
+                contentPadding = PaddingValues(bottom = if (embedded) MainDockInset + CdsSpace.xxl else 96.dp),
             ) {
                 itemsIndexed(list, key = { _, r -> r.id }) { index, r ->
                     // emil：逐张入场，相邻错峰 30ms
@@ -280,7 +288,7 @@ private fun ReserveCard(
                             label,
                             fontSize = CdsType.bodySm,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White,
+                            color = AccentOnColor,
                         )
                     }
                 }

@@ -1,10 +1,12 @@
 package com.schedule.rachelding.widget
 
 import android.content.Context
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Widget 天气：与课程信息解耦的辅助模块（icon + 23°），15 分钟缓存；
@@ -13,98 +15,127 @@ import java.util.concurrent.TimeUnit
 object WidgetWeather {
 
     data class Info(
-        /** Open-Meteo weather_code（渲染器据此选 Material Symbol 图标） */
+        /** Open-Meteo weather_code（渲染器据此选点阵图标） */
         val code: Int,
         val temp: Int,
+        val tempMin: Int? = null,
+        val tempMax: Int? = null,
+        /** 未来 2 小时每 15 分钟降水量（mm），最多 8 格 */
+        val rain15m: List<Float> = emptyList(),
     )
 
     private const val PREFS = "widget_weather_cache"
     private const val KEY_JSON = "json"
     private const val KEY_TS = "ts"
     private const val FRESH_MS = 15 * 60 * 1000L
+    private const val RETRY_COOLDOWN_MS = 2 * 60 * 1000L
 
-    private val http: OkHttpClient by lazy {
-        OkHttpClient.Builder().callTimeout(5, TimeUnit.SECONDS).build()
-    }
+    @Volatile private var memInfo: Info? = null
+    @Volatile private var memLoaded = false
+    @Volatile private var memTs = 0L
+    @Volatile private var lastFailTs = 0L
+    private val refreshLock = Mutex()
+    private val revision = java.util.concurrent.atomic.AtomicLong()
 
     fun cached(context: Context): Info? {
+        if (memLoaded) return memInfo
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val raw = sp.getString(KEY_JSON, null) ?: return null
-        return runCatching { fromJson(JSONObject(raw)) }.getOrNull()
+        memTs = sp.getLong(KEY_TS, 0L)
+        val raw = sp.getString(KEY_JSON, null)
+        memInfo = raw?.let { runCatching { fromJson(JSONObject(it)) }.getOrNull() }
+        memLoaded = true
+        return memInfo
     }
 
-    fun isFresh(context: Context): Boolean {
-        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return System.currentTimeMillis() - sp.getLong(KEY_TS, 0L) < FRESH_MS
+    fun isFresh(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val ts = if (memLoaded) memTs else {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_TS, 0L).also { memTs = it }
+        }
+        val elapsed = nowMs - ts
+        return ts > 0L && elapsed in 0L until FRESH_MS
+    }
+
+    /** 清掉缓存（改天气位置 / 换学校后调用，否则旧城市天气还会显示 15 分钟） */
+    @Synchronized fun invalidate(context: Context) {
+        revision.incrementAndGet()
+        memLoaded = false
+        memInfo = null
+        memTs = 0L
+        lastFailTs = 0L
+        runCatching {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(KEY_JSON).remove(KEY_TS).apply()
+        }
     }
 
     private fun store(context: Context, info: Info) {
+        val now = System.currentTimeMillis()
+        memInfo = info
+        memTs = now
+        memLoaded = true
         runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_JSON, toJson(info).toString())
-                .putLong(KEY_TS, System.currentTimeMillis())
+                .putLong(KEY_TS, now)
                 .apply()
         }
     }
 
-    /**
-     * 清除缓存。用户改了「天气位置」后必须调用，
-     * 否则旧城市的天气会继续显示最长 15 分钟（FRESH_MS）。
-     */
-    fun invalidate(context: Context) {
-        runCatching {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().clear().apply()
-        }
-    }
-
-    /** 后台线程拉取最新天气，回调带回新值（失败回调 null，不影响现有显示） */
-    fun refreshAsync(context: Context, onDone: (Info?) -> Unit) {
-        val app = context.applicationContext
-        Thread {
-            val fresh = fetch(app)
-            if (fresh != null) store(app, fresh)
-            runCatching { onDone(fresh) }
-        }.start()
-    }
-
-    private fun toJson(i: Info) = JSONObject().put("c", i.code).put("t", i.temp)
-
-    private fun fromJson(o: JSONObject) =
-        Info(o.optInt("c", 3), o.optInt("t", 0))
-
-    /**
-     * 解析查询用的坐标：设备定位优先，其次设置里手填的城市，都没有则放弃。
-     *
-     * ★ 原实现把坐标写死成 23.873 / 111.266（原项目所在学校），
-     *   导致小组件永远显示那个城市的天气，与用户在「我的 → 天气位置」
-     *   里设置的内容完全无关。这里改为与首页天气行同一套解析顺序。
-     */
-    private fun resolveCoords(context: Context): Triple<Double, Double, String>? {
-        val settings = runCatching {
-            kotlinx.coroutines.runBlocking {
-                com.schedule.rachelding.notify.SettingsStoreHolder.load(context)
+    /** 协程版后台拉取（带并发去重与失败冷却），供 Compose 与 WidgetUpdater 共用 */
+    suspend fun refresh(context: Context, force: Boolean = false): Info? = withContext(Dispatchers.IO) {
+        val started = System.currentTimeMillis()
+        refreshLock.withLock {
+            val now = System.currentTimeMillis()
+            if ((!force || memTs >= started) && isFresh(context, now)) return@withLock cached(context)
+            if (!force && lastFailTs > 0L && now - lastFailTs in 0L until RETRY_COOLDOWN_MS) return@withLock null
+            val generation = revision.get()
+            val fresh = try { fetch(context.applicationContext, force) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+            synchronized(this@WidgetWeather) {
+                if (revision.get() != generation) return@synchronized null
+                if (fresh != null) {
+                    store(context.applicationContext, fresh)
+                    lastFailTs = 0L
+                } else lastFailTs = System.currentTimeMillis()
+                fresh
             }
-        }.getOrNull()
-        return com.schedule.rachelding.data.WeatherRepository.resolvePlaceForWidget(context, settings)
+        }
     }
 
-    private fun fetch(context: Context): Info? = runCatching {
-        val coords = resolveCoords(context) ?: return null
-        val (lat, lon, _) = coords
-        val url = "https://api.open-meteo.com/v1/forecast" +
-            "?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code" +
-            "&minutely_15=precipitation&forecast_minutely_15=8" +
-            "&timezone=auto"
-        http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
-            val body = resp.body?.string() ?: return null
-            val root = JSONObject(body)
-            val cur = root.optJSONObject("current") ?: return null
-            val temp = cur.optDouble("temperature_2m", Double.NaN)
-            if (temp.isNaN()) return null
-            Info(cur.optInt("weather_code", 3), kotlin.math.round(temp).toInt())
+    private fun toJson(i: Info) = JSONObject()
+        .put("c", i.code)
+        .put("t", i.temp)
+        .apply {
+            if (i.tempMin != null) put("tmin", i.tempMin)
+            if (i.tempMax != null) put("tmax", i.tempMax)
+            if (i.rain15m.isNotEmpty()) {
+                put("r15", org.json.JSONArray(i.rain15m.map { it.toDouble() }))
+            }
         }
-    }.getOrNull()
+
+    private fun fromJson(o: JSONObject): Info {
+        val arr = o.optJSONArray("r15")
+        val rain = buildList {
+            if (arr != null) {
+                for (idx in 0 until arr.length()) {
+                    add(arr.optDouble(idx, 0.0).toFloat())
+                }
+            }
+        }
+        return Info(
+            code = o.optInt("c", 3),
+            temp = o.optInt("t", 0),
+            tempMin = if (o.has("tmin")) o.optInt("tmin") else null,
+            tempMax = if (o.has("tmax")) o.optInt("tmax") else null,
+            rain15m = rain,
+        )
+    }
+
+    private suspend fun fetch(context: Context, force: Boolean): Info? {
+        val settings = com.schedule.rachelding.notify.SettingsStoreHolder.load(context) ?: return null
+        val weather = com.schedule.rachelding.data.WeatherRepository.fetch(
+            context, settings, needName = false, force = force,
+        ) ?: return null
+        return Info(weather.code, weather.temperature.roundToInt(), weather.tempMin, weather.tempMax, weather.rain15m)
+    }
 }

@@ -30,6 +30,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.schedule.rachelding.ui.common.cdsAmbientBreathing
+import com.schedule.rachelding.ui.common.cdsCardSheen
+import com.schedule.rachelding.ui.common.cdsTopSpecular
+import com.schedule.rachelding.ui.common.rememberAppHaptics
+import com.schedule.rachelding.ui.theme.CardGlassTint
 import com.schedule.rachelding.ui.theme.StylePreference
 
 /**
@@ -60,31 +65,43 @@ fun CdsCard(
     padding: Dp = CdsLayout.cardPadding,
     radius: Dp = CdsRadius.xxl,
     elevation: CdsElevation = CdsElevation.S2,
+    translucent: Boolean = true,
+    specularTop: Boolean = true,
+    ambientGlow: Boolean = false,
+    ambientGlowColor: Color? = null,
+    sheenKey: Any? = null,
+    haptic: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val haptics = rememberAppHaptics()
     val scale by animateFloatAsState(
         targetValue = if (pressed && onClick != null) 0.985f else 1f,
         animationSpec = CdsMotion.fast(),
         label = "cds-card-scale",
     )
-    val bg = when (elevation) {
-        CdsElevation.S0 -> CdsSurface.s0
-        CdsElevation.S1 -> CdsSurface.s1
-        CdsElevation.S2 -> CdsSurface.s2
-        CdsElevation.S3 -> CdsSurface.s3
+    val bg = when {
+        translucent && (elevation == CdsElevation.S1 || elevation == CdsElevation.S2) -> CardGlassTint
+        elevation == CdsElevation.S0 -> CdsSurface.s0
+        elevation == CdsElevation.S1 -> CdsSurface.s1
+        elevation == CdsElevation.S2 -> CdsSurface.s2
+        else -> CdsSurface.s3
     }
     Column(
         modifier
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = if (CdsReduceMotion.enabled) scale else 1f
+                scaleX = s
+                scaleY = s
             }
             .then(if (elevation == CdsElevation.S3) CdsShadow.md(shape) else CdsShadow.sm(shape))
             .clip(shape)
             .background(bg)
+            .then(if (ambientGlow) Modifier.cdsAmbientBreathing(active = true, tint = ambientGlowColor) else Modifier)
+            .then(if (sheenKey != null) Modifier.cdsCardSheen(triggerKey = sheenKey, tint = ambientGlowColor) else Modifier)
+            .then(if (specularTop) Modifier.cdsTopSpecular() else Modifier)
             .border(0.5.dp, CdsBorder.hairline, shape)
             .then(
                 if (onClick != null) {
@@ -92,7 +109,10 @@ fun CdsCard(
                         interactionSource = interaction,
                         indication = null,
                         role = Role.Button,
-                        onClick = onClick,
+                        onClick = {
+                            if (haptic) haptics.tap()
+                            onClick()
+                        },
                     )
                 } else {
                     Modifier

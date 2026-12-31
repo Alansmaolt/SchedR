@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -36,12 +37,13 @@ object NoteReminders {
     private const val RC_NOTIFY = 7303
 
     /** 取消旧闹钟，按「未完成 + 未到点」的最近一条重排。 */
+    @Synchronized
     fun reschedule(context: Context, notes: List<CourseNote>? = null) {
         val app = context.applicationContext
         val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val list = notes ?: runCatching { CourseNoteStore(app).readStrict() }.getOrNull() ?: return
         val pi = alarmIntent(app)
         am.cancel(pi)
-        val list = notes ?: CourseNoteStore(app).all()
         val now = System.currentTimeMillis()
         val next = list
             .filter { !it.done && it.remindAt != null && it.remindAt > now }
@@ -88,8 +90,26 @@ object NoteReminders {
     }
 
     /** 到点发通知：单条给足正文，多条合并成一句。 */
-    fun notifyDue(context: Context, due: List<CourseNote>) {
-        if (due.isEmpty() || !canNotify(context)) return
+    internal fun dueAt(notes: List<CourseNote>, now: Long, sent: Set<String>) = notes.filter {
+        val at = it.remindAt
+        !it.done && at != null && at <= now && "${it.id}|$at" !in sent
+    }
+
+    @Synchronized
+    fun tick(app: Context) {
+        val notes = CourseNoteStore(app).readStrict()
+        val prefs = app.getSharedPreferences("note_deliveries", Context.MODE_PRIVATE)
+        val keys = notes.map { "${it.id}|${it.remindAt}" }.toSet()
+        val sent = prefs.getStringSet("sent", emptySet()).orEmpty().intersect(keys)
+        val due = dueAt(notes, System.currentTimeMillis(), sent)
+        if (notifyDue(app, due)) {
+            prefs.edit().putStringSet("sent", sent + due.map { "${it.id}|${it.remindAt}" }).apply()
+        }
+        reschedule(app, notes)
+    }
+
+    fun notifyDue(context: Context, due: List<CourseNote>): Boolean {
+        if (due.isEmpty() || !canNotify(context)) return false
         ensureChannel(context)
         val first = due.first()
         val title = if (due.size == 1) {
@@ -124,7 +144,7 @@ object NoteReminders {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFY_ID, notification) }
+        return runCatching { NotificationManagerCompat.from(context).notify(NOTIFY_ID, notification) }.isSuccess
     }
 
     private fun alarmIntent(context: Context): PendingIntent =
@@ -146,17 +166,13 @@ class NoteReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        val store = CourseNoteStore(app)
-        val notes = store.all()
-        if (intent.action != ACTION_TICK) {
-            // 开机 / 改时间 / 换时区：系统会清掉已排的闹钟，整体重排一遍
-            NoteReminders.reschedule(app, notes)
-            return
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                if (intent.action == ACTION_TICK) NoteReminders.tick(app) else NoteReminders.reschedule(app)
+            } catch (e: Exception) {
+                android.util.Log.w("NoteReminder", "笔记提醒重排失败", e)
+            } finally { pending.finish() }
         }
-        val now = System.currentTimeMillis()
-        // 给 60 秒余量：手机可能延迟唤醒，稍有偏差的也不能漏掉。
-        val due = notes.filter { !it.done && it.remindAt != null && (it.remindAt ?: 0L) <= now + 60_000L }
-        if (due.isNotEmpty()) NoteReminders.notifyDue(app, due)
-        NoteReminders.reschedule(app, notes)
     }
 }

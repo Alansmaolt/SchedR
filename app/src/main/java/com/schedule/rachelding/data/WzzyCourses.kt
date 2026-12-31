@@ -50,7 +50,7 @@ internal object WzzyCourses {
         val sections = times.mapIndexed { i,h ->
             jsonOf("period" to i+1,"start" to h.substringBefore('-'),"end" to h.substringAfter('-'))
         }
-        return jsonOf("term" to term,"term_start" to "2026-08-31","courses" to courses,
+        return jsonOf("term" to term,"courses" to courses,
             "sections" to JSONArray(sections),"backend" to "wzzy","fetchedAt" to System.currentTimeMillis()/1000)
     }
 

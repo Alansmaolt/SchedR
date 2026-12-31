@@ -134,13 +134,13 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                                 d.name,
                                 fontSize = CdsType.bodySm,
                                 fontWeight = FontWeight.Medium,
-                                color = if (on) Color.White else InkDark,
+                                color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkDark,
                             )
                             Spacer(Modifier.width(CdsSpace.xs))
                             Text(
                                 "闲${d.idle}/共${d.total}",
                                 fontSize = CdsType.caption,
-                                color = if (on) Color.White.copy(alpha = 0.85f) else if (d.idle > 0) UJingInk else com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
+                                color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor.copy(alpha = 0.85f) else if (d.idle > 0) UJingInk else com.schedule.rachelding.ui.theme.cds.CdsRole.danger,
                             )
                         }
                     }
@@ -262,7 +262,7 @@ internal fun UJingWasherStoreScreen(s: UJingUiState, model: UJingViewModel) {
                     if (s.washerBusy) "提交中…" else "立即下单",
                     fontSize = CdsType.body,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = com.schedule.rachelding.ui.theme.AccentOnColor,
                 )
             }
         }
@@ -397,7 +397,7 @@ private fun ProgramCard(
                                     Modifier
                                         .size(12.dp)
                                         .clip(CircleShape)
-                                        .border(1.dp, if (on) Color.White else InkGray, CircleShape),
+                                        .border(1.dp, if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkGray, CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (on) {
@@ -405,7 +405,7 @@ private fun ProgramCard(
                                             Modifier
                                                 .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(Color.White),
+                                                .background(com.schedule.rachelding.ui.theme.AccentOnColor),
                                         )
                                     }
                                 }
@@ -413,14 +413,14 @@ private fun ProgramCard(
                                 Text(
                                     opt.name,
                                     fontSize = CdsType.caption,
-                                    color = if (on) Color.White else titleInk,
+                                    color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else titleInk,
                                 )
                                 Spacer(Modifier.width(CdsSpace.sm))
                                 Text(
                                     "￥%.2f".format(opt.priceFen / 100.0),
                                     fontSize = CdsType.caption,
                                     fontWeight = FontWeight.Medium,
-                                    color = if (on) Color.White.copy(alpha = 0.92f) else CdsRole.warning,
+                                    color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor.copy(alpha = 0.92f) else CdsRole.warning,
                                 )
                             }
                         }
@@ -466,7 +466,7 @@ private fun ProgramCard(
                                     }
                                     drawPath(
                                         path = path,
-                                        color = Color.White,
+                                        color = com.schedule.rachelding.ui.theme.AccentOnColor,
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(
                                             width = w * 0.16f,
                                             cap = androidx.compose.ui.graphics.StrokeCap.Round,
@@ -490,7 +490,7 @@ private fun ProgramCard(
                             Row(
                                 Modifier
                                     .clip(RoundedCornerShape(CdsRadius.lg))
-                                    .background(if (on) UJingInk else Color.White)
+                                    .background(if (on) UJingInk else com.schedule.rachelding.ui.theme.CardWhite)
                                     .border(0.5.dp, if (on) UJingInk else Hairline, RoundedCornerShape(CdsRadius.lg))
                                     .clickable(enabled = !busy) { onPickDry(m) }
                                     .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
@@ -498,7 +498,7 @@ private fun ProgramCard(
                                 Text(
                                     if (m == 0) "不烘干" else "$m 分钟",
                                     fontSize = CdsType.caption,
-                                    color = if (on) Color.White else titleInk,
+                                    color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else titleInk,
                                 )
                             }
                         }

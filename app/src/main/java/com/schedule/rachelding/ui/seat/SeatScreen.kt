@@ -2,6 +2,8 @@
 
 package com.schedule.rachelding.ui.seat
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import androidx.compose.foundation.background
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -38,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +70,7 @@ import com.schedule.rachelding.data.xuexitong.SeatInterval
 import com.schedule.rachelding.data.xuexitong.SeatSlot
 import com.schedule.rachelding.data.xuexitong.SeatRepository
 import com.schedule.rachelding.data.xuexitong.SeatRoom
+import com.schedule.rachelding.ui.common.MainDockInset
 import com.schedule.rachelding.ui.common.emilTap
 import com.schedule.rachelding.ui.common.CdsDialogButton
 import com.schedule.rachelding.ui.theme.cds.CdsButtonVariant
@@ -85,6 +91,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.graphics.graphicsLayer
 import com.schedule.rachelding.ui.theme.BrandGreen
 import com.schedule.rachelding.ui.theme.CardWhite
+import com.schedule.rachelding.ui.theme.FillSubtle
 import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
@@ -124,18 +131,30 @@ private fun blockOf(slots: List<SeatSlot>, idx: Int): IntRange? {
  *
  * 数据全部走 reserve.chaoxing.com 的接口，登录态复用的是
  * 「我的 → 学习通账户」里那套 cookie，不用再登一次。
+ *
+ * @param embedded 嵌在「学习」页里：不吃状态栏、底部让出主底栏、不画返回键
  */
 @Composable
-fun SeatScreen(onBack: () -> Unit) {
+fun SeatScreen(onBack: () -> Unit, embedded: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { SeatRepository(ctx) }
-    val today = remember { LocalDate.now() }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            today = LocalDate.now()
+            kotlinx.coroutines.delay(30_000L)
+        }
+    }
 
     var dayIndex by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var rooms by remember { mutableStateOf<List<SeatRoom>>(emptyList()) }
+    /** 房间列表最近一次成功刷新的时间（工具条「更新于 HH:mm」） */
+    var updatedAt by remember { mutableStateOf(0L) }
+    /** 成功拉到但一条房间都没有时的说明（不是失败，工具条不显示「同步失败」） */
+    var roomsNote by remember { mutableStateOf<String?>(null) }
     var room by remember { mutableStateOf<SeatRoom?>(null) }
     var intervals by remember { mutableStateOf<List<SeatInterval>>(emptyList()) }
     /** 当日选座数据：30 分钟切片 + 每个座位的占用区间 */
@@ -276,19 +295,25 @@ fun SeatScreen(onBack: () -> Unit) {
     /** 选座页打开时就取好的盐，提交时沿用，保证是同一个页面会话 */
     var salt by remember { mutableStateOf<String?>(null) }
 
-    val day = remember(dayIndex) { today.plusDays(dayIndex.toLong()).toString() }
-    val dayLabel = remember(dayIndex) {
+    val day = remember(dayIndex, today) { today.plusDays(dayIndex.toLong()).toString() }
+    val dayLabel = remember(dayIndex, today) {
         val d = today.plusDays(dayIndex.toLong())
         d.format(DateTimeFormatter.ofPattern("M/d", Locale.CHINA)) +
             " " + "一二三四五六日"[d.dayOfWeek.value - 1]
     }
 
+    var roomsJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var planJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var seatsJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val currentDay = androidx.compose.runtime.rememberUpdatedState(day)
     fun loadRooms() {
-        if (loading) return
+        roomsJob?.cancel()
         loading = true
         error = null
-        scope.launch {
-            runCatching { repo.rooms(day) }
+        roomsJob = scope.launch {
+            val response = runCatching { repo.rooms(day) }
+            if (coroutineContext[kotlinx.coroutines.Job]?.isActive != true || day != currentDay.value) return@launch
+            response
                 .onSuccess { list ->
                     rooms = list
                     if (roomOrder.isEmpty()) {
@@ -305,7 +330,8 @@ fun SeatScreen(onBack: () -> Unit) {
                         list.filter { it.id !in roomOrder }
                     // 整体替换：拖动期间不改这个列表，只有重新拉数据才重建
                     shownRooms = orderedRooms
-                    error = if (list.isEmpty()) "这天没有可预约的房间" else null
+                    roomsNote = if (list.isEmpty()) "这天没有可预约的房间" else null
+                    updatedAt = System.currentTimeMillis()
                 }
                 .onFailure { error = it.message ?: "加载失败" }
             loading = false
@@ -313,6 +339,10 @@ fun SeatScreen(onBack: () -> Unit) {
     }
 
     fun openRoom(r: SeatRoom) {
+        planJob?.cancel()
+        seatsJob?.cancel()
+        plan = DayPlan.EMPTY
+        error = null
         room = r
         picked = null
         pickedEnd = null
@@ -322,8 +352,11 @@ fun SeatScreen(onBack: () -> Unit) {
         result = null
         salt = null
         busy = true
-        scope.launch {
-            runCatching { repo.dayPlan(r.id, day) }
+        planJob = scope.launch {
+            fun active() = coroutineContext[kotlinx.coroutines.Job]?.isActive == true && currentDay.value == day && room?.id == r.id
+            val response = runCatching { repo.dayPlan(r.id, day) }
+            if (!active()) return@launch
+            response
                 .onSuccess { p ->
                     plan = p
                     intervals = p.slots.map { SeatInterval(it.start, it.end) }
@@ -334,7 +367,9 @@ fun SeatScreen(onBack: () -> Unit) {
                 }
                 .onFailure { error = it.message }
             // 页面一打开就把盐和会话拿到手，提交时不再重新要
-            salt = repo.prepareSession(r.id, day)
+            val prepared = if (response.isSuccess) runCatching { repo.prepareSession(r.id, day) }.getOrNull() else null
+            if (!active()) return@launch
+            salt = prepared
             busy = false
         }
     }
@@ -344,8 +379,13 @@ fun SeatScreen(onBack: () -> Unit) {
         val p = picked ?: return
         val pEnd = pickedEnd ?: p
         busy = true
-        scope.launch {
-            runCatching { repo.usedSeatNums(r.id, p.start, pEnd.end, day) }
+        seatsJob?.cancel()
+        seatsJob = scope.launch {
+            val response = runCatching { repo.usedSeatNums(r.id, p.start, pEnd.end, day) }
+            if (coroutineContext[kotlinx.coroutines.Job]?.isActive != true || day != currentDay.value || room?.id != r.id) return@launch
+            busy = false
+            if (picked != p || (pickedEnd ?: picked) != pEnd) return@launch
+            response
                 .onSuccess { used ->
                     val usedNums = used.mapNotNull { it.toIntOrNull() }.toSet()
                     val cap = r.capacity.coerceIn(1, 400)
@@ -363,6 +403,54 @@ fun SeatScreen(onBack: () -> Unit) {
             myList = runCatching { repo.myReserves() }.getOrDefault(emptyList())
             mineBusy = false
         }
+    }
+
+    /** 危险操作（取消 / 退座）的二次确认：先弹窗，点确认才真发请求 */
+    var seatConfirm by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    fun runSeatAction(act: String, id: String) {
+        scope.launch {
+            mineMsg = repo.seatAction(act, id)
+            loadMine()
+            kotlinx.coroutines.delay(800)
+            loadMine()
+        }
+    }
+
+    fun requestSeatAction(act: String, id: String) {
+        if (act == "cancel" || act == "signback" || act == "signlongout") {
+            seatConfirm = act to id
+        } else {
+            runSeatAction(act, id)
+        }
+    }
+
+    @Composable
+    fun SeatConfirmHost() {
+        val pending = seatConfirm ?: return
+        val act = pending.first
+        val (title, text, confirmLabel) = when (act) {
+            "cancel" -> Triple("取消预约", "取消后这个座位会立即释放，需要重新预约。确定取消吗？", "确认取消")
+            else -> Triple("退座", "退座会结束本次使用并释放座位，可能影响履约记录。确定退座吗？", "确认退座")
+        }
+        com.schedule.rachelding.ui.common.AppAlertDialog(
+            onDismissRequest = { seatConfirm = null },
+            title = { Text(title) },
+            text = { Text(text, fontSize = CdsType.body) },
+            confirmButton = {
+                CdsDialogButton(
+                    text = confirmLabel,
+                    variant = CdsButtonVariant.Danger,
+                    onClick = {
+                        seatConfirm = null
+                        runSeatAction(act, pending.second)
+                    },
+                )
+            },
+            dismissButton = {
+                CdsDialogButton(text = "再想想", onClick = { seatConfirm = null })
+            },
+        )
     }
 
     // 扫码签到成功后由 mineTick 触发：先拉一次，再等 800ms 确认服务端已落库
@@ -409,7 +497,8 @@ fun SeatScreen(onBack: () -> Unit) {
     }
 
     // 覆盖层自己接管返回：选座页先回房间列表，列表页再关掉
-    androidx.activity.compose.BackHandler {
+    // 嵌入学习页时没有「关掉整页」：只有「我的预约」/ 选座页开着才先收它，其余交回主界面
+    androidx.activity.compose.BackHandler(enabled = !embedded || showMine || room != null) {
         when {
             showMine -> showMine = false
             room != null -> room = null
@@ -422,6 +511,11 @@ fun SeatScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(day) {
+        rooms = emptyList()
+        shownRooms = emptyList()
+        roomsNote = null
+        confirmOpen = false
+        loadRooms()
         // 换了日期就留在当前房间，只重刷这天的数据；不要退回楼层列表
         val cur = room
         if (cur != null) {
@@ -432,7 +526,6 @@ fun SeatScreen(onBack: () -> Unit) {
             pickedEnd = null
             freeSeats = emptyList()
             result = null
-            loadRooms()
         }
     }
 
@@ -444,15 +537,10 @@ fun SeatScreen(onBack: () -> Unit) {
             onBack = { showMine = false },
             onRefresh = { mineMsg = null; loadMine() },
             onScan = { r, type -> startScan(r, type) },
-            onAction = { act, r ->
-                scope.launch {
-                    mineMsg = repo.seatAction(act, r.id)
-                    loadMine()
-                    kotlinx.coroutines.delay(800)
-                    loadMine()
-                }
-            },
+            onAction = { act, r -> requestSeatAction(act, r.id) },
+            embedded = embedded,
         )
+        SeatConfirmHost()
         return
     }
 
@@ -460,34 +548,43 @@ fun SeatScreen(onBack: () -> Unit) {
         Modifier
             .fillMaxSize()
             .background(appBackground())
-            .statusBarsPadding(),
+            // 视口铺到底（内容可被玻璃底栏盖住），底部留白在列表的 contentPadding 里
+            .then(
+                if (embedded) Modifier.navigationBarsPadding()
+                else Modifier.statusBarsPadding(),
+            ),
     ) {
-        // ── 顶栏 ──
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        // ── 顶栏 ─────────────────────────────────────────────────────
+        // 胶囊菜单已经说了「在哪一页 / 哪一栏」：嵌入「学习」页时列表页不再重复大标题，
+        // 只在胶囊菜单正下方放一条工具条（左侧更新时间，右侧本页唯一按钮「认证码」）。
+        // 独立打开（常用应用等入口，没有胶囊菜单）时仍保留返回 + 标题。
+        if (room != null) {
+            Row(
                 Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(CdsRadius.xl))
-                    .clickable { if (room != null) room = null else onBack() },
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.xs),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(CdsSpace.xs))
-            Text(
-                if (room == null) "座位预约" else (room?.name ?: ""),
-                fontSize = CdsType.titleLg,
-                fontWeight = FontWeight.SemiBold,
-                color = InkDark,
-                modifier = Modifier.weight(1f),
-            )
-            // 只有今天和明天两种：22:00 之后才放次日的号；房间列表页不需要它
-            if (room != null) {
+                if (!embedded) {
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(CdsRadius.xl))
+                            .clickable { room = null },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(CdsSpace.xs))
+                }
+                Text(
+                    room?.name ?: "",
+                    fontSize = CdsType.titleLg,
+                    fontWeight = FontWeight.SemiBold,
+                    color = InkDark,
+                    modifier = Modifier.weight(1f),
+                )
+                // 只有今天和明天两种：22:00 之后才放次日的号
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(CdsRadius.panel))
@@ -500,167 +597,181 @@ fun SeatScreen(onBack: () -> Unit) {
                     DayChip("明天", dayIndex == 1) { dayIndex = 1 }
                 }
             }
-            Spacer(Modifier.width(CdsSpace.xs))
-            if (room == null) {
-                Text(
-                    "我的预约",
-                    fontSize = CdsType.bodySm,
-                    color = BrandGreen,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .clickable(
-                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                            indication = null,
-                        ) { showMine = true; mineMsg = null; loadMine() }
-                        .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.xs),
-                )
-                Spacer(Modifier.width(CdsSpace.xs))
-
-                // 校园卡认证码入口（两版共用），夹在「我的预约」和「刷新」中间
-                com.schedule.rachelding.cardcode.CardCodeButton()
-                Spacer(Modifier.width(CdsSpace.xs))
-
-                // 刷新是有过程的：loading 期间图标一直转，点下去立刻有反馈，
-                // 不是点了跟没点一样
-                val spin = rememberInfiniteTransition(label = "roomsRefresh")
-                val spinAngle by spin.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(900, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                    label = "roomsRefreshAngle",
-                )
-                Box(
+        } else {
+            if (!embedded) {
+                Row(
                     Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(CdsRadius.panel))
-                        .seatTap { loadRooms() },
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .padding(start = CdsSpace.md, end = CdsSpace.md, top = CdsSpace.xs),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        CdsIcons.Refresh,
-                        "刷新",
-                        tint = if (loading) BrandGreen else InkGray,
-                        modifier = Modifier
-                            .size(17.dp)
-                            .graphicsLayer { rotationZ = if (loading) spinAngle else 0f },
-                    )
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(CdsRadius.xl))
+                            .clickable { onBack() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(CdsIcons.ArrowBack, "返回", tint = InkDark, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    Text("座位预约", fontSize = CdsType.titleLg, fontWeight = FontWeight.SemiBold, color = InkDark)
                 }
             }
+            // 工具条：左边「更新于 HH:mm」，右边本页唯一的按钮「认证码」
+            com.schedule.rachelding.ui.study.SyncToolbar(
+                status = com.schedule.rachelding.ui.study.syncStatusText(
+                    updatedAtMs = updatedAt,
+                    loading = loading,
+                    failed = error != null,
+                ),
+                trailing = { com.schedule.rachelding.cardcode.CardCodeButton() },
+            )
         }
 
-
-
-        Spacer(Modifier.height(CdsSpace.sm))
-
-        when {
-            loading && rooms.isEmpty() -> CenterBox {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = InkMid)
-            }
-            error != null && rooms.isEmpty() -> CenterBox {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(error!!, fontSize = CdsType.body, color = com.schedule.rachelding.ui.theme.cds.CdsRole.danger)
-                    Spacer(Modifier.height(CdsSpace.sm))
-                    Text(
-                        "重试",
-                        fontSize = CdsType.body,
-                        color = BrandGreen,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(CdsRadius.panel))
-                            .seatTap { loadRooms() }
-                            .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
-                    )
-                }
-            }
-            room == null -> {
-                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                val lazyState = rememberLazyListState()
-                // 列表一滚起来就把「当前预约」压成一条细栏，免得它一直占着半屏。
-                // 细栏上点一下能临时展开，滚回顶部自动恢复成整张卡片。
-                var cardExpanded by remember { mutableStateOf(false) }
-                val listScrolled by remember {
-                    derivedStateOf {
-                        lazyState.firstVisibleItemIndex > 0 ||
-                            lazyState.firstVisibleItemScrollOffset > 16
+        if (room == null) {
+            // 整页下拉刷新：只重查本页数据（房间列表 + 当前预约），不重置筛选。
+            // 列表容器占满工具条以下全部高度；空状态/失败态也用 LazyColumn 兜住，保证同样能下拉。
+            PullToRefreshBox(
+                isRefreshing = loading && rooms.isNotEmpty(),
+                onRefresh = {
+                    loadMine()
+                    loadRooms()
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    loading && rooms.isEmpty() -> PullableCenter {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = InkMid)
                     }
-                }
-                LaunchedEffect(listScrolled) { if (!listScrolled) cardExpanded = false }
-                val cardCollapsed = listScrolled && !cardExpanded
-                // ── 以下逐行照抄官方 demo，不要改结构 ──
-                // list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
-                val reorder = rememberReorderableLazyListState(lazyState) { from, to ->
-                    shownRooms = shownRooms.toMutableList().apply {
-                        add(to.index, removeAt(from.index))
+                    error != null && rooms.isEmpty() -> PullableCenter {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                error!!,
+                                fontSize = CdsType.body,
+                                color = CdsRole.danger,
+                            )
+                            Spacer(Modifier.height(CdsSpace.sm))
+                            Text(
+                                "重新加载",
+                                fontSize = CdsType.body,
+                                color = BrandGreen,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(CdsRadius.panel))
+                                    .seatTap { loadRooms() }
+                                    .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
+                            )
+                        }
                     }
-                }
-                Column(Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter)) {
-                    val cur = myList.firstOrNull { it.status == 0 || it.status == 1 || it.status == 3 || it.status == 5 }
-                    CurrentReserveCard(
-                        r = cur,
-                        busy = mineBusy || signBusy,
-                        collapsed = cardCollapsed,
-                        onToggleCollapsed = { cardExpanded = !cardExpanded },
-                        onAction = { act ->
-                            if (act == "scan" || act == "scanback") {
-                                if (cur != null) startScan(cur, if (act == "scan") 1 else 2)
-                            } else {
-                                scope.launch {
-                                    if (cur != null) mineMsg = repo.seatAction(act, cur.id)
-                                    loadMine()
-                                    // 服务端状态可能有延迟，稍后再确认一次
-                                    kotlinx.coroutines.delay(800)
-                                    loadMine()
+                    else -> {
+                        val haptics = com.schedule.rachelding.ui.common.rememberAppHaptics()
+                        val lazyState = rememberLazyListState()
+                        // 列表一滚起来就把「当前预约」压成一条细栏，免得它一直占着半屏。
+                        // 细栏上点一下能临时展开，滚回顶部自动恢复成整张卡片。
+                        var cardExpanded by remember { mutableStateOf(false) }
+                        val listScrolled by remember {
+                            derivedStateOf {
+                                lazyState.firstVisibleItemIndex > 0 ||
+                                    lazyState.firstVisibleItemScrollOffset > 16
+                            }
+                        }
+                        LaunchedEffect(listScrolled) { if (!listScrolled) cardExpanded = false }
+                        val cardCollapsed = listScrolled && !cardExpanded
+                        // ── 以下逐行照抄官方 demo，不要改结构 ──
+                        // list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                        // 列表头部有 [ROOM_HEADER_ITEMS] 个非楼栋项（当前预约卡 + 抢座面板），
+                        // 拖排序的 from/to 是 LazyColumn 里的绝对下标，要减掉头部个数才是楼栋下标。
+                        val reorder = rememberReorderableLazyListState(lazyState) { from, to ->
+                            val fromRoom = from.index - ROOM_HEADER_ITEMS
+                            val toRoom = to.index - ROOM_HEADER_ITEMS
+                            if (fromRoom in shownRooms.indices && toRoom in shownRooms.indices && fromRoom != toRoom) {
+                                shownRooms = shownRooms.toMutableList().apply {
+                                    add(toRoom, removeAt(fromRoom))
                                 }
                             }
-                        },
-                    )
-                    Spacer(Modifier.height(CdsSpace.sm))
-                    LazyColumn(
-                        state = lazyState,
-                        // weight(1f) 而不是 fillMaxSize：后者在 Column 里会按父高度撑开，
-                        // 底部那一截跑到屏幕外，最后几张卡拖不到，看起来就是「拖了又跳回去」
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                    ) {
-                        itemsIndexed(shownRooms, key = { _, r -> r.id }) { index, r ->
-                            // demo 里 Card 和手柄共用同一个 interactionSource，拖起来涟漪才是连贯的
-                            val interactionSource = remember { MutableInteractionSource() }
-                            ReorderableItem(reorder, r.id) { dragging ->
-                                RoomRow(
-                                    room = r,
-                                    index = index,
-                                    interactionSource = interactionSource,
-                                    onClick = { openRoom(r) },
-                                    dragging = dragging,
-                                    // 只有右侧 ≡ 是拖动手柄：点和拖分离，各走各的手势。
-                                    // 用 longPressDraggableHandle：长按判定一成立就回调 onDragStarted
-                                    // （detectDragGesturesAfterLongPress），不用等手指移动，
-                                    // 所以震动在「长按震一下」的瞬间就有，用户立刻知道可以拖。
-                                    handleModifier = Modifier.longPressDraggableHandle(
-                                        interactionSource = interactionSource,
-                                        onDragStarted = {
-                                            runCatching {
-                                                haptic.performHapticFeedback(
-                                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
-                                                )
-                                            }
-                                        },
-                                        onDragStopped = {
-                                            roomOrder = shownRooms.map { it.id }
-                                            runCatching { orderFile.writeText(roomOrder.joinToString(",")) }
-                                        },
-                                    ),
+                        }
+                        LazyColumn(
+                            state = lazyState,
+                            // fillMaxSize + 外层 PullToRefreshBox：列表占满工具条以下的高度
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+                            contentPadding = PaddingValues(
+                                start = CdsLayout.gutter,
+                                end = CdsLayout.gutter,
+                                bottom = if (embedded) MainDockInset + 24.dp else 24.dp,
+                            ),
+                        ) {
+                            val cur = myList.firstOrNull { it.status == 0 || it.status == 1 || it.status == 3 || it.status == 5 }
+                            item(key = "reserve_card") {
+                                CurrentReserveCard(
+                                    r = cur,
+                                    busy = mineBusy || signBusy,
+                                    collapsed = cardCollapsed,
+                                    onToggleCollapsed = { cardExpanded = !cardExpanded },
+                                    onOpenMine = { showMine = true; mineMsg = null; loadMine() },
+                                    onAction = { act ->
+                                        if (act == "scan" || act == "scanback") {
+                                            if (cur != null) startScan(cur, if (act == "scan") 1 else 2)
+                                        } else if (cur != null) {
+                                            requestSeatAction(act, cur.id)
+                                        }
+                                    },
                                 )
+                            }
+                            item(key = "grab") {
+                                // 抢座面板：私有版独占，公开版是空实现（不占布局高度）
+                                com.schedule.rachelding.privonly.PrivBridge.SeatGrabEntry(
+                                    repo = repo,
+                                    rooms = rooms,
+                                    day = day,
+                                    onDone = { loadMine() },
+                                )
+                            }
+                            if (roomsNote != null && shownRooms.isEmpty()) {
+                                item(key = "rooms_note") {
+                                    Text(
+                                        roomsNote!!,
+                                        fontSize = CdsType.bodySm,
+                                        color = InkGray,
+                                        modifier = Modifier.padding(vertical = CdsSpace.md),
+                                    )
+                                }
+                            }
+                            itemsIndexed(shownRooms, key = { _, r -> r.id }) { index, r ->
+                                // demo 里 Card 和手柄共用同一个 interactionSource，拖起来涟漪才是连贯的
+                                val interactionSource = remember { MutableInteractionSource() }
+                                ReorderableItem(reorder, r.id) { dragging ->
+                                    RoomRow(
+                                        room = r,
+                                        index = index,
+                                        interactionSource = interactionSource,
+                                        onClick = { openRoom(r) },
+                                        dragging = dragging,
+                                        // 只有右侧 ≡ 是拖动手柄：点和拖分离，各走各的手势。
+                                        // 用 longPressDraggableHandle：长按判定一成立就回调 onDragStarted
+                                        // （detectDragGesturesAfterLongPress），不用等手指移动，
+                                        // 所以震动在「长按震一下」的瞬间就有，用户立刻知道可以拖。
+                                        handleModifier = Modifier.longPressDraggableHandle(
+                                            interactionSource = interactionSource,
+                                            onDragStarted = {
+                                                haptics.longPress()
+                                            },
+                                            onDragStopped = {
+                                                roomOrder = shownRooms.map { it.id }
+                                                runCatching { orderFile.writeText(roomOrder.joinToString(",")) }
+                                            },
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-            else -> SeatPane(
+        } else {
+            SeatPane(
                 room = room!!,
+                embedded = embedded,
                 dayLabel = dayLabel,
                 day = day,
                 plan = plan,
@@ -744,11 +855,48 @@ fun SeatScreen(onBack: () -> Unit) {
             },
         )
     }
+
+    SeatConfirmHost()
 }
 
 @Composable
 private fun CenterBox(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+}
+
+/**
+ * 占满工具条以下高度的「居中占位」：里面仍是一个 LazyColumn，
+ * 这样空状态 / 失败态也能下拉刷新（单靠非滚动容器，PullToRefreshBox 收不到手势）。
+ */
+@Composable
+private fun PullableCenter(content: @Composable () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+/** 房间列表 LazyColumn 里非楼栋的头部项个数（当前预约卡 + 抢座面板） */
+private const val ROOM_HEADER_ITEMS = 2
+
+/** 「我的预约 ›」文字按钮：当前预约卡的右上角 */
+@Composable
+private fun MineLink(onClick: () -> Unit, color: Color = BrandGreen) {
+    Text(
+        "我的预约 ›",
+        fontSize = CdsType.bodySm,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(CdsRadius.panel))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = CdsSpace.xs, vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -818,6 +966,8 @@ private fun RoomRow(
 @Composable
 private fun SeatPane(
     room: SeatRoom,
+    /** 嵌在学习页里：列表底部要让出主底栏，否则「提交预约」按钮会被玻璃底栏压住 */
+    embedded: Boolean = false,
     dayLabel: String,
     day: String,
     plan: DayPlan,
@@ -868,6 +1018,7 @@ private fun SeatPane(
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = CdsLayout.gutter),
         verticalArrangement = Arrangement.spacedBy(CdsSpace.sm),
+        contentPadding = PaddingValues(bottom = if (embedded) MainDockInset else 0.dp),
     ) {
         item {
             Text("$dayLabel · ${room.name}", fontSize = CdsType.bodySm, color = InkGray)
@@ -930,7 +1081,7 @@ private fun SeatPane(
                                 slot.label,
                                 fontSize = CdsType.caption,
                                 color = when {
-                                    on -> Color.White
+                                    on -> com.schedule.rachelding.ui.theme.AccentOnColor
                                     slot.unavailable -> InkGray
                                     else -> InkMid
                                 },
@@ -1014,7 +1165,7 @@ private fun SeatPane(
                                     "%03d".format(n),
                                     fontSize = CdsType.caption,
                                     color = when {
-                                        chosen -> Color.White
+                                        chosen -> com.schedule.rachelding.ui.theme.AccentOnColor
                                         taken -> InkGray
                                         else -> InkMid
                                     },
@@ -1038,9 +1189,9 @@ private fun SeatPane(
                 contentAlignment = Alignment.Center,
             ) {
                 if (busy) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = AccentOnColor, strokeWidth = 2.dp)
                 } else {
-                    Text("提交预约", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("提交预约", fontSize = CdsType.title, fontWeight = FontWeight.SemiBold, color = AccentOnColor)
                 }
             }
         }
@@ -1067,7 +1218,7 @@ private fun DayChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
         label,
         fontSize = CdsType.bodySm,
-        color = if (selected) Color.White else InkMid,
+        color = if (selected) com.schedule.rachelding.ui.theme.AccentOnColor else InkMid,
         modifier = Modifier
             .clip(RoundedCornerShape(CdsRadius.lg))
             .background(bg)
@@ -1089,6 +1240,8 @@ private fun CurrentReserveCard(
     collapsed: Boolean,
     onToggleCollapsed: () -> Unit,
     onAction: (String) -> Unit,
+    /** 卡片右上角「我的预约 ›」：入口从顶栏挪到这里，不滚动也看得到 */
+    onOpenMine: () -> Unit = {},
 ) {
     // 空态也常显：卡片位置稳定，不玩"消失/出现"
     if (r == null) {
@@ -1134,16 +1287,22 @@ private fun CurrentReserveCard(
                 .padding(CdsSpace.lg),
         ) {
             Column {
-                Text("当前预约", fontSize = CdsType.caption, color = InkGray)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "当前预约",
+                        fontSize = CdsType.caption,
+                        color = InkGray,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MineLink(onClick = onOpenMine)
+                }
                 Spacer(Modifier.height(CdsSpace.xs))
+                // 三行压成一行：状态 + 放号时间
                 Text(
-                    if (busy) "正在读取…" else "暂无预约",
-                    fontSize = CdsType.display,
-                    fontWeight = FontWeight.SemiBold,
+                    if (busy) "正在读取…" else "暂无预约 · 每天 22:00 开放次日",
+                    fontSize = CdsType.body,
                     color = InkMid,
                 )
-                Spacer(Modifier.height(CdsSpace.xs))
-                Text("每天 22:00 之后开放次日预约", fontSize = CdsType.bodySm, color = InkGray)
             }
         }
         return
@@ -1175,9 +1334,6 @@ private fun CurrentReserveCard(
     val inUse = r.status == 1 || r.status == 3 || r.status == 5
     val leftMs = r.endMs - nowMs
     val ended = r.endMs > 0L && leftMs <= 0L
-    // ≤10 分钟转危色，过期直接写「已结束」
-    val remainColor =
-        if (r.endMs > 0L && leftMs in 1L..(10L * 60L * 1000L)) CdsRole.danger else Color.White
 
     // 列表滚起来之后只留一条细栏，别让整张卡片一直占着半屏
     if (collapsed) {
@@ -1191,8 +1347,25 @@ private fun CurrentReserveCard(
         return
     }
 
+    // 状态色：待履约 / 暂离 → 警告黄，使用中 → 成功绿，违约 → 红，其余灰
+    val statusAccent = when {
+        ended -> InkGray
+        r.status == 1 -> CdsRole.success
+        r.status == 0 || r.status == 9 || r.status == 3 || r.status == 5 -> CdsRole.warning
+        r.status == 4 || r.status == 8 -> CdsRole.danger
+        else -> InkGray
+    }
+    // 剩余时长：≤10 分钟转危色，结束变灰，其余用正文色
+    val remainColor = when {
+        ended -> InkGray
+        r.endMs > 0L && leftMs in 1L..(10L * 60L * 1000L) -> CdsRole.danger
+        else -> InkDark
+    }
+
     // emil：卡片同样 0.96 → 1 / 200ms EaseOut 入场
     val enter = rememberEmilEnter(0, key = r.id)
+    // 底色统一用 CardWhite（与空态卡、房间卡一致，深浅色自动跟随），
+    // 状态用「圆点 + 状态胶囊」的语义色表达，不再整张卡铺强调色。
     Box(
         Modifier
             .fillMaxWidth()
@@ -1203,27 +1376,43 @@ private fun CurrentReserveCard(
                 scaleY = s
             }
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(BrandGreen)
+            .background(CardWhite).cdsTopHighlight()
+            .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
             .padding(CdsSpace.lg),
     ) {
         Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(statusAccent),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "当前预约",
+                    fontSize = CdsType.caption,
+                    color = InkGray,
+                    modifier = Modifier.weight(1f),
+                )
+                MineLink(onClick = onOpenMine)
+            }
+            Spacer(Modifier.height(CdsSpace.xs))
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text("当前预约", fontSize = CdsType.caption, color = Color.White.copy(alpha = 0.8f))
-                    Spacer(Modifier.height(CdsSpace.xs))
                     Text(
                         "${r.seatNum} 号座位",
                         fontSize = CdsType.numLg,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = InkDark,
                     )
                     Spacer(Modifier.height(CdsSpace.xs))
-                    Text(r.room, fontSize = CdsType.bodySm, color = Color.White.copy(alpha = 0.9f))
+                    Text(r.room, fontSize = CdsType.bodySm, color = InkMid)
                     Spacer(Modifier.height(CdsSpace.hairline))
                     Text(
                         "${t(r.startMs)} - ${t(r.endMs)}",
                         fontSize = CdsType.bodySm,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = InkMid,
                     )
                     if (inUse && r.endMs > 0L) {
                         Spacer(Modifier.height(CdsSpace.xs))
@@ -1231,7 +1420,7 @@ private fun CurrentReserveCard(
                             Text(
                                 "剩余时长",
                                 fontSize = CdsType.caption,
-                                color = Color.White.copy(alpha = 0.8f),
+                                color = InkGray,
                                 modifier = Modifier.padding(bottom = 3.dp),
                             )
                             Spacer(Modifier.width(CdsSpace.sm))
@@ -1244,12 +1433,29 @@ private fun CurrentReserveCard(
                         }
                     }
                 }
-                // 官方标题是「本人正在使用中」，这里只在使用中那一档用整句，其余沿用状态文案
-                Text(
-                    if (r.status == 1) "本人正在使用中" else r.statusText,
-                    fontSize = CdsType.bodySm,
-                    color = Color.White,
-                )
+                // 状态胶囊：小圆点 + 文案（官方标题是「本人正在使用中」，只在使用中那一档用整句）
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(CdsRadius.pill))
+                        .background(statusAccent.copy(alpha = 0.14f))
+                        .padding(horizontal = CdsSpace.sm, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(statusAccent),
+                    )
+                    Spacer(Modifier.width(CdsSpace.xs))
+                    Text(
+                        if (r.status == 1) "本人正在使用中" else r.statusText,
+                        fontSize = CdsType.caption,
+                        fontWeight = FontWeight.Medium,
+                        color = statusAccent,
+                        maxLines = 1,
+                    )
+                }
             }
             if (inUse) {
                 Spacer(Modifier.height(CdsSpace.md))
@@ -1260,12 +1466,12 @@ private fun CurrentReserveCard(
                 when (r.status) {
                     // 待履约（含 9）：必须扫座位二维码
                     0, 9 -> {
-                        CardAction("扫码签到", busy) { onAction("scan") }
+                        CardAction("扫码签到", busy, accent = CdsRole.success, filled = true) { onAction("scan") }
                         CardAction("取消", busy) { onAction("cancel") }
                     }
                     // 暂离 / 落座状态：扫回座位；退座打 signback（appType=0 的官方退座）
                     3, 5 -> {
-                        CardAction("扫回座位", busy) { onAction("scanback") }
+                        CardAction("扫回座位", busy, accent = CdsRole.success, filled = true) { onAction("scanback") }
                         CardAction("退座", busy, accent = CdsRole.danger) { onAction("signback") }
                     }
                     // 在座：官方卡片是「续约 / 暂离 / 退座」。
@@ -1302,11 +1508,18 @@ private fun CollapsedReserveBar(
         1 -> "暂离" to "leave"
         else -> null
     }
+    val statusAccent = when (r.status) {
+        1 -> CdsRole.success
+        0, 9, 3, 5 -> CdsRole.warning
+        4, 8 -> CdsRole.danger
+        else -> InkGray
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(CdsRadius.xxl))
-            .background(BrandGreen)
+            .background(CardWhite).cdsTopHighlight()
+            .border(0.5.dp, Hairline, RoundedCornerShape(CdsRadius.xxl))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1314,28 +1527,40 @@ private fun CollapsedReserveBar(
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(statusAccent),
+        )
+        Spacer(Modifier.width(CdsSpace.sm))
         Column(Modifier.weight(1f)) {
             Text(
                 "${r.seatNum} 号座位",
                 fontSize = CdsType.title,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = InkDark,
                 maxLines = 1,
             )
             Text(
                 remainText?.let { "${r.room} · 剩余 $it" } ?: "${r.room} · ${r.statusText}",
                 fontSize = CdsType.caption,
-                color = Color.White.copy(alpha = 0.85f),
+                color = InkMid,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (primary != null) {
             Spacer(Modifier.width(CdsSpace.sm))
-            CardAction(primary.first, busy) { onAction(primary.second) }
+            CardAction(
+                primary.first,
+                busy,
+                accent = if (primary.second == "leave") CdsRole.warning else CdsRole.success,
+                filled = true,
+            ) { onAction(primary.second) }
         }
         Spacer(Modifier.width(CdsSpace.xs))
-        Text("▾", fontSize = CdsType.title, color = Color.White.copy(alpha = 0.8f))
+        Text("▾", fontSize = CdsType.title, color = InkGray)
     }
 }
 
@@ -1376,23 +1601,47 @@ private fun formatRemain(ms: Long): String {
     return "${two(h)}:${two(m)}:${two(s)}"
 }
 
+/** 底色上的前景色：底色偏亮给深色字，偏暗给白字（与 AccentOnColor 同口径） */
+private fun onColorOf(bg: Color): Color {
+    val luma = 0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue
+    return if (luma >= 0.48f) Color(0xFF111317) else Color.White
+}
+
+/**
+ * 卡片操作按钮：
+ *  · accent == null → 次级（FillSubtle 底 + InkDark 字）
+ *  · filled = true   → 主操作（状态色实心 + 自动对比前景色，签到 / 扫回）
+ *  · filled = false  → 描边 + 同色文字（暂离黄 / 退座红）
+ * 所有颜色都走主题令牌，深浅色自动适配。
+ */
 @Composable
 private fun CardAction(
     label: String,
     busy: Boolean,
     accent: Color? = null,
+    filled: Boolean = false,
     onClick: () -> Unit,
 ) {
-    // accent == null：沿用原来的半透明白胶囊；否则描边 + 同色文字（暂离黄 / 退座红）
     val shape = RoundedCornerShape(CdsRadius.panel)
+    val bg = when {
+        accent == null -> FillSubtle
+        filled -> accent
+        else -> Color.Transparent
+    }
+    val fg = when {
+        accent == null -> InkDark
+        filled -> onColorOf(accent)
+        else -> accent
+    }
     Box(
         Modifier
             .clip(shape)
-            .background(if (accent == null) Color.White.copy(alpha = 0.18f) else Color.Transparent)
-            .then(if (accent == null) Modifier else Modifier.border(1.dp, accent, shape))
+            .background(bg)
+            .then(if (accent != null && !filled) Modifier.border(1.dp, accent, shape) else Modifier)
             .seatTap(enabled = !busy) { onClick() }
             .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = accent ?: Color.White)
+        Text(label, fontSize = CdsType.body, fontWeight = FontWeight.Medium, color = fg)
     }
 }

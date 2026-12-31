@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#F2F5EB</color>
-    <color name="ic_launcher_background">#174B8E</color>
-    <color name="splash_background">#EDEDF1</color>
-    <color name="splash_light">#EDEDF1</color>
-    <color name="splash_dark">#0B0B0B</color>
+
+    <!-- 新版桌面图标背景（01 朱砂书签 / 04 黑曜切面 / 03 薄荷回环） -->
+    <color name="ic_launcher_bookmark_background">#FFFBF2</color>
+    <color name="ic_launcher_obsidian_background">#1C1C1B</color>
+    <color name="ic_launcher_mint_background">#E1F4E6</color>
+
+    <!--
+      启动画面底色。
+        splash_background：Theme.Timetable 默认（跟随资源夜间限定符）
+        splash_light / splash_dark / splash_mint_light / splash_mint_dark：
+          由桌面入口 alias 按「当前图标 + App 外观」显式挑选；
+          在 values 与 values-night 里取值完全相同，不随系统深浅变化。
+    -->
+    <color name="splash_background">#FFFBF2</color>
+    <color name="splash_light">#FFFBF2</color>
+    <color name="splash_dark">#1C1C1B</color>
+    <color name="splash_mint_light">#F1FAF4</color>
+    <color name="splash_mint_dark">#1C1C1B</color>
 </resources>

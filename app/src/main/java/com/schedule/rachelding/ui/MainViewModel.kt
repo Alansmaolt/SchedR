@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -52,6 +54,8 @@ data class MainUiState(
      * 学习页消费一次就清空，避免下次切回学习还停在上次那一栏。
      */
     val studySectionRequested: Int? = null,
+    /** 喝水/洗澡组件点进来：落到 U净 的哪一栏（"water" / "shower"），消费一次就清 */
+    val ujingTabRequested: String? = null,
     /**
      * 学习页凭据的版本号。
      *
@@ -124,20 +128,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val container get() = (getApplication() as TimetableApp).container
 
-    /** 底栏配置：顺序 + 显隐。改完立刻推给 UI，无需重启 */
-    private val _bottomBar = MutableStateFlow(container.bottomBar.load())
-    val bottomBar: StateFlow<BottomBarConfig> = _bottomBar.asStateFlow()
-
     /** 常用应用在外面被改过（比如好友页加星标），踢一下首页重新读 */
     fun bumpQuickApps() = _state.update { it.copy(quickAppsEpoch = it.quickAppsEpoch + 1) }
 
-    /** 更新底栏配置（拖动排序 / 隐藏 / 恢复都走这里） */
-    fun updateBottomBar(config: BottomBarConfig) {
-        _bottomBar.value = container.bottomBar.save(config)
-    }
-
     /** 桌面图标样式 */
-    private val _iconStyle = MutableStateFlow(container.iconStyle.load())
+    private var iconChanged = false
+    private val _iconStyle = MutableStateFlow(com.schedule.rachelding.data.local.AppIconStyle.AUTO)
     val iconStyle: StateFlow<com.schedule.rachelding.data.local.AppIconStyle> = _iconStyle.asStateFlow()
 
     /**
@@ -148,39 +144,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 回到桌面正好看到新图标。
      */
     fun setIconStyle(style: com.schedule.rachelding.data.local.AppIconStyle): Boolean {
+        iconChanged = true
         container.iconStyle.select(style)
         _iconStyle.value = style
         return true
     }
 
-    /**
-     * 打开 App 落在哪一屏：底栏第一项。
-     *
-     * 默认顺序把「首页」排第一，所以就是首页；用户把别的拖到第一也认，
-     * 不写死成课程页 —— 之前写死 0（课程），改完顺序也不会跟着走，看起来像没生效。
-     */
-    private fun homeTab(): Int {
-        val first = _bottomBar.value.visible.firstOrNull()
-            ?: com.schedule.rachelding.data.local.TabId.COURSE
-        return com.schedule.rachelding.data.local.TabId.ALL.indexOf(first).takeIf { it >= 0 } ?: 0
-    }
+    /** 打开 App 落在哪一屏：固定首页（底栏已不再支持自定义排序） */
+    private fun homeTab(): Int = 1
 
     private val _state = MutableStateFlow(MainUiState(selectedTab = homeTab()))
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
-    private val today: LocalDate = TermCalculator.today()
+    private val today: LocalDate get() = TermCalculator.today()
     private var manualTermSelection = false
+    private var selectionId = 0L
 
     init {
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { container.iconStyle.load() }
+            if (!iconChanged) _iconStyle.value = stored
+        }
         bootstrap()
         observeStoredSettings()
         // 停课 / 调课规则必须首屏就有：
         // 原来只有打开课表页（ScheduleScreen 里 !courseNotesLoaded 时）才加载，
         // 冷启动停在首页时 state.courseAdjustments 是空的，于是已经停掉的课
         // 照样出现在「今天」和「下一节」里，切一次标签页才消失。
-        loadCourseAdjustments()
+        viewModelScope.launch {
+            state.filter { it.bootstrapped }.map { it.settings.courseScope }.distinctUntilChanged().collect { loadCourseAdjustments() }
+        }
         // 冷启动时按今天的课表重排一次闹钟（用户可能换天、改课、重启过手机）
-        ClassAlarm.rescheduleAsync(getApplication(), container.settings)
         viewModelScope.launch {
             container.backgroundSyncError.collect { error ->
                 _state.update { it.copy(backgroundSyncError = error) }
@@ -191,34 +185,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 观察原有设置与后台同步结果，不创建新的同步任务。 */
     private fun observeStoredSettings() = viewModelScope.launch {
         state.filter { it.bootstrapped }.first()
-        container.settings.flow.collect { settings ->
-            com.schedule.rachelding.ui.theme.ThemePreference.mode =
-                com.schedule.rachelding.ui.theme.ThemeMode.of(settings.themeMode)
+        container.settings.flow.collect { latest ->
+            val selection = selectionId
+            val settings = if (manualTermSelection) container.settings.first(_state.value.term) else latest
+            if (selection != selectionId) return@collect
+            val themeMode = com.schedule.rachelding.ui.theme.ThemeMode.of(settings.themeMode)
+            com.schedule.rachelding.ui.theme.ThemePreference.mode = themeMode
+            // 镜像给 Application 启动阶段读（桌面图标跟随 App 外观用）
             com.schedule.rachelding.ui.theme.StylePreference.mode =
                 com.schedule.rachelding.ui.theme.StyleMode.of(settings.styleMode)
+            // 个性化：主题风格 / 背景纹理 / 字体模式 / 自定义背景图片
+            run {
+                val pref = com.schedule.rachelding.ui.theme.ThemePreference
+                val stored = settings.backdropTheme
+                val auto = stored.isBlank() || stored == com.schedule.rachelding.ui.theme.BackdropTheme.AUTO_STORED
+                pref.useSystemDefaultTheme = auto
+                if (!auto) {
+                    pref.manualBackdropTheme =
+                        com.schedule.rachelding.ui.theme.BackdropTheme.of(stored)
+                }
+                pref.textureOverlay = settings.textureOverlay
+                pref.fontStyle = com.schedule.rachelding.ui.theme.AppFontStyle.of(settings.fontStyle)
+                pref.customBackdropPath = settings.customBackdropPath
+                // 镜像给独立 Activity 用（认证码页、快递页…）。
+                // ★ 必须用 Settings 里的值无条件重写：以前只在 themeMode 变化时才写，
+                //   启动阶段镜像被写空后，这里也不会补回来 → 进出认证码页后自定义背景丢失。
+                com.schedule.rachelding.ui.theme.ThemeMirror.writeAll(
+                    context = getApplication(),
+                    mode = themeMode,
+                    autoBackdrop = auto,
+                    manualBackdrop = pref.manualBackdropTheme,
+                    fontStyle = pref.fontStyle,
+                    textureOverlay = pref.textureOverlay,
+                    customBackdropPath = settings.customBackdropPath,
+                )
+            }
             val previous = _state.value.settings
-            val fresh = if (settings.lastSyncAt > 0 && settings.lastSyncAt != previous.lastSyncAt && settings.account == previous.account) {
-                withContext(Dispatchers.IO) { container.cache.load() }
+            val ownerChanged = previous.account != settings.account || previous.baseUrl != settings.baseUrl
+            val fresh = if (ownerChanged || (settings.lastSyncAt > 0 && settings.lastSyncAt != previous.lastSyncAt)) {
+                val selected = if (manualTermSelection && !ownerChanged) _state.value.term else null
+                withContext(Dispatchers.IO) { container.cache.load(settings, selected) }
             } else null
+            if (selection != selectionId) return@collect
             _state.update {
-                val selectedTerm = it.term
+                val selectedTerm = if (ownerChanged) null else it.term
                 val freshTerm = fresh?.let { schedule -> TermSpec(schedule.xnm, schedule.term) }
                 val adopt = freshTerm != null && (selectedTerm == freshTerm ||
                     (!manualTermSelection && (selectedTerm == null || freshTerm.rank > selectedTerm.rank)))
                 val shownTerm = if (adopt) freshTerm else selectedTerm
                 it.copy(settings = settings, term = shownTerm,
+                    courseAdjustments = if (it.settings.courseScope != settings.courseScope) emptyList() else it.courseAdjustments,
                     week = freshTerm?.takeIf { adopt }?.let { term ->
                         TermCalculator.weekOf(termStartOf(settings, term), today).coerceIn(1, settings.termWeeks)
                     } ?: it.week,
-                    schedule = if (adopt) fresh else it.schedule,
+                    schedule = if (adopt || ownerChanged) fresh else it.schedule,
                     syncMessage = if (adopt) null else it.syncMessage)
             }
-            if (settings.manualExams != previous.manualExams || settings.schoolExams != previous.schoolExams ||
-                settings.baseUrl != previous.baseUrl) {
-                rescheduleClassReminders()
-                if (settings.autoAlarmEnabled) ClassAlarm.rescheduleAsync(getApplication(), container.settings)
-                runCatching { com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(getApplication()) }
-            }
+
         }
     }
 
@@ -228,48 +251,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 只读停课 / 调课规则，给首屏用（不牵动笔记）。 */
+    private fun adjustmentStore(scope: String) =
+        com.schedule.rachelding.data.local.CourseAdjustmentStore(getApplication(), scope)
+
     fun loadCourseAdjustments() = viewModelScope.launch {
-        val adjustments = withContext(Dispatchers.IO) { container.adjustments.load() }
-        _state.update { it.copy(courseAdjustments = adjustments) }
+        val scope = _state.value.settings.courseScope
+        val adjustments = withContext(Dispatchers.IO) { adjustmentStore(scope).load() }
+        _state.update { if (it.settings.courseScope == scope) it.copy(courseAdjustments = adjustments) else it }
     }
 
     fun loadCourseNotes() = viewModelScope.launch {
-        val notes = withContext(Dispatchers.IO) { container.notes.all() }
-        val adjustments = withContext(Dispatchers.IO) { container.adjustments.load() }
+        val notes = try { withContext(Dispatchers.IO) { container.notes.readStrict() } } catch (e: java.util.concurrent.CancellationException) { throw e } catch (_: Exception) { storageWarning("课程笔记读取失败，已保留原文件"); return@launch }
+        loadCourseAdjustments()
         _state.update {
             it.copy(
                 courseNotes = notes,
                 courseNotesLoaded = true,
-                courseAdjustments = adjustments,
             )
         }
     }
 
-    /** 新增或覆盖一条课程笔记。 */
-    fun saveCourseNote(note: com.schedule.rachelding.data.model.CourseNote) = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            container.notes.upsert(note)
-            // 提醒落库后立刻重排闹钟，否则设了提醒也不会响
-            com.schedule.rachelding.notify.NoteReminders.reschedule(getApplication())
-        }
-        loadCourseNotes()
+    private fun storageWarning(message: String) {
+        android.widget.Toast.makeText(getApplication<android.app.Application>(), message, android.widget.Toast.LENGTH_LONG).show()
     }
 
-    fun deleteCourseNote(id: String) = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            container.notes.delete(id)
-            com.schedule.rachelding.notify.NoteReminders.reschedule(getApplication())
+    private fun editNotes(onResult: (Boolean) -> Unit, change: () -> Unit) = viewModelScope.launch {
+        try { withContext(Dispatchers.IO) { change() } } catch (e: java.util.concurrent.CancellationException) { throw e } catch (_: Exception) {
+            storageWarning("课程笔记保存失败，请检查存储空间或备份后重试")
+            onResult(false)
+            return@launch
         }
+        onResult(true)
         loadCourseNotes()
+        withContext(Dispatchers.IO) { runCatching { com.schedule.rachelding.notify.NoteReminders.reschedule(getApplication()) } }
     }
 
-    fun setCourseNoteDone(id: String, done: Boolean) = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            container.notes.setDone(id, done)
-            // 已完成的提醒要撤掉，未完成的要重新排队
-            com.schedule.rachelding.notify.NoteReminders.reschedule(getApplication())
-        }
-        loadCourseNotes()
+    fun saveCourseNote(note: com.schedule.rachelding.data.model.CourseNote, result: (Boolean) -> Unit) =
+        editNotes(result) { container.notes.upsert(note) }
+    fun deleteCourseNote(id: String, result: (Boolean) -> Unit = {}) = editNotes(result) { container.notes.delete(id) }
+    fun setCourseNoteDone(id: String, done: Boolean) = editNotes({}) { container.notes.setDone(id, done) }
+    fun discardNoteImages(paths: List<String>) = viewModelScope.launch(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+        runCatching { container.notes.discardDraft(paths) }
     }
 
     /** 把相册选中的图片复制进私有目录，返回落盘后的绝对路径。 */
@@ -278,13 +300,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun bootstrap() = viewModelScope.launch {
         var s = container.settings.first()
-        val cached = withContext(Dispatchers.IO) { container.cache.load() }
+        val cached = withContext(Dispatchers.IO) { container.cache.load(s) }
         if (!s.welcomeInitialized) {
             container.settings.initializeWelcome(s.account.isNotBlank() || cached != null)
             s = container.settings.first()
         }
         val calendarTerm = TermCalculator.autoTerm(today)
-        val currentCache = container.cache.load(calendarTerm)
+        val currentCache = withContext(Dispatchers.IO) { container.cache.load(s, calendarTerm) }
         // Keep showing the last good semester until the new one has actual courses.
         val schedule = listOfNotNull(currentCache?.takeIf { it.courses.isNotEmpty() }, cached)
             .maxWithOrNull(compareBy { schedule: CachedSchedule -> TermSpec(schedule.xnm, schedule.term).rank })
@@ -304,22 +326,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         alignPeriodsWith(schedule)
         reloadSettings()
-        refreshWidgets()
-    }
-
-    /** 课表/设置变化后同步桌面 Widget 显示 */
-    private fun refreshWidgets() {
-        WidgetUpdater.requestUpdateAll(getApplication())
-        // 课表变化后同步重排上课提醒（Widget 与提醒共用同一份课程数据）
-        rescheduleClassReminders()
     }
 
     fun setWelcomeStep(step: Int) = viewModelScope.launch {
         try {
             container.settings.setWelcomeStep(step)
             _state.update { it.copy(welcomeError = null) }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-        catch (_: Exception) { _state.update { it.copy(welcomeError = "引导进度保存失败，请重试") } }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { _state.update { it.copy(welcomeError = "引导进度保存失败，请重试") } }
     }
 
     fun finishWelcome() {
@@ -330,9 +343,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 container.settings.completeWelcome()
                 val settings = container.settings.first()
                 _state.update { it.copy(settings = settings, selectedTab = homeTab()) }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { _state.update { it.copy(welcomeError = "设置完成状态保存失败，请重试") } }
-            finally { _state.update { it.copy(welcomeSaving = false) } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { _state.update { it.copy(welcomeError = "设置完成状态保存失败，请重试") } } finally { _state.update { it.copy(welcomeSaving = false) } }
         }
     }
 
@@ -460,6 +471,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val previous = container.settings.first()
         container.settings.saveCredentials(account, password.takeIf { remember }, baseUrl, remember)
 
+        manualTermSelection = false
+        selectionId++
         val outcome = doSync(null, captcha, password) { msg -> logTo(msg) }
 
         when (outcome) {
@@ -500,6 +513,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             ScheduleRepository.SyncOutcome.NeedsCaptcha -> {
+                rollbackCredentials(previous, baseUrl)
                 // 验证码失效或过期：退回登录页重新取图
                 val image = withContext(Dispatchers.IO) { container.repository.fetchCaptcha(baseUrl) }
                 logTo("验证码已失效，请重新输入")
@@ -519,12 +533,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         // ── 到这里才是真正登录成功，可以提交持久化状态 ──
         val s = container.settings.first()
-        val term = TermCalculator.autoTerm(today)
+        val synced = (outcome as ScheduleRepository.SyncOutcome.Success).schedule
+        val term = TermSpec(synced.xnm, synced.term)
+        manualTermSelection = false
         _state.update {
             it.copy(
                 loggedIn = true, loginBusy = false,
                 captchaRequired = false, captchaImage = null, pendingLogin = null,
-                settings = s, term = term,
+                settings = s, term = term, schedule = synced,
                 week = TermCalculator.weekOf(termStartOf(s, term), today),
                 firstFetchActive = false, firstFetchFailed = false,
             )
@@ -559,64 +575,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 首次获取失败后重试 */
     fun retryFirstFetch() {
-        if (_state.value.firstFetchActive) return
-        viewModelScope.launch {
-            _state.update { it.copy(firstFetchActive = true, firstFetchFailed = false, fetchLogs = emptyList()) }
-
-            // ★ 重试必须用「用户刚才在登录页输入的凭据」，而不是 settings 里的。
-            //
-            // 上一版漏了这点：失败时 rollbackCredentials 会把 passwordEnc 回滚成
-            // 登录**之前**的值。若主人是首次登录（之前没存过密码），
-            // previous.passwordEnc 就是空串，于是重试时
-            // repository.sync() 里的 Crypto.decrypt("") 失败，
-            // 直接返回「本地密码解密失败」——密码其实是对的，却永远登不上。
-            //
-            // 所以这里从 pendingLogin 取回原始账号密码，重新落一次临时凭据再同步。
-            val pending = _state.value.pendingLogin
-            if (pending != null) {
-                container.settings.saveCredentials(
-                    pending.account,
-                    pending.password.takeIf { pending.remember },
-                    pending.baseUrl,
-                    pending.remember,
-                )
-            }
-
-            logTo("连接教务系统，登录账号…")
-            // captcha 传空：让 客户端抛 NEED_CAPTCHA，
-            // sync() 会返回 NeedsCaptcha，UI 就会弹出验证码框让用户重填。
-            // 这样「重试」= 重新走一遍完整登录（含验证码），而不是拿旧图硬试。
-            val outcome = doSync(null, "", pending?.password) { msg -> logTo(msg) }
-            if (outcome is ScheduleRepository.SyncOutcome.Failure) {
-                logTo("获取失败：${outcome.message}")
-                // ★ 凭据类错误必须退回登录页，不能停在进度页反复重试。
-                //
-                // 「重试」只重跑 doSync，而 doSync 不校验密码；如果因为
-                // 学号密码错误失败，留在这里重试一万次也不会成功，
-                // 更糟的是旧逻辑会把它当成普通同步失败，让用户「跳过进入」
-                // 后看到一个空的课程页，误以为登录成功了。
-                if (isCredentialError(outcome.message)) {
-                    runCatching { container.settings.logout() }
-                    runCatching { container.urp.discardSession() }
-                    _state.update {
-                        it.copy(
-                            loggedIn = false, firstFetchActive = false, firstFetchFailed = false,
-                            loginError = outcome.message, settings = it.settings.copy(
-                                account = "", passwordEnc = "",
-                            ),
-                        )
-                    }
-                } else {
-                    _state.update { it.copy(firstFetchActive = false, firstFetchFailed = true) }
-                }
-            } else {
-                // 校历开学日期可能在本次同步中自动填入，重算当前周
-                reloadSettings()
-                jumpToday()
-                _state.update { it.copy(firstFetchActive = false, firstFetchFailed = false) }
-            }
-            refreshWidgets()
-        }
+        val state = _state.value
+        if (state.firstFetchActive || state.loginBusy) return
+        val p = state.pendingLogin ?: return backToLoginFromProgress()
+        _state.update { it.copy(firstFetchFailed = false) }
+        login(p.account, p.password, p.baseUrl, p.remember)
     }
 
     /** 首次获取失败后跳过（使用本地缓存/空数据进入应用） */
@@ -676,22 +639,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { s -> s.copy(fetchLogs = (s.fetchLogs + msg).takeLast(10)) }
 
     fun logout() {
+        selectionId++
+        manualTermSelection = false
         viewModelScope.launch {
             container.backgroundSyncError.value = null
 
             // 退出时同步清除两所学校的客户端状态。
             runCatching { container.urp.discardSession() }
 
+            val previous = container.settings.first()
             container.settings.logout()
-            container.cache.clear()
+            withContext(Dispatchers.IO) { container.cache.clear(previous) }
+            val signedOut = container.settings.first()
             _state.update {
                 MainUiState(
                     bootstrapped = true,
                     loggedIn = false,
-                    settings = it.settings.copy(account = "", passwordEnc = ""),
+                    settings = signedOut,
                 )
             }
-            refreshWidgets()
         }
     }
 
@@ -699,28 +665,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 刷新当前展示的学期课表 */
     fun refresh() {
-        sync(_state.value.term)
+        val state = _state.value
+        if (state.syncing || state.loginBusy) return
+        if (container.repository.backendOf(state.settings.baseUrl) == "urp") {
+            if (state.term != TermCalculator.autoTerm()) {
+                _state.update { it.copy(syncMessage = "教务仅支持刷新当前学期，历史学期只显示缓存") }
+                return
+            }
+            _state.update { it.copy(loggedIn = false, loginError = "请重新输入验证码以刷新当前学期") }
+        } else sync(state.term)
     }
 
     fun selectTerm(term: TermSpec) {
-        if (term == _state.value.term) return
+        if (term == _state.value.term && !_state.value.syncing) return
+        val id = ++selectionId
         manualTermSelection = true
-        val s = _state.value.settings
-        val cached = container.cache.load(term)
-        if (cached == null) {
-            // Do not blank a working timetable while an uncached term is loading.
-            sync(term)
-            return
+        viewModelScope.launch {
+            val s = container.settings.first(term)
+            val cached = withContext(Dispatchers.IO) { container.cache.load(s, term) }?.takeIf {
+                it.student.studentId == s.account && it.baseUrl.trimEnd('/') == s.baseUrl.trimEnd('/')
+            }
+            if (id != selectionId) return@launch
+            if (cached != null) {
+                _state.update { it.copy(term = term, settings = s,
+                    courseAdjustments = if (it.settings.courseScope == s.courseScope) it.courseAdjustments else emptyList(),
+                    schedule = cached, syncMessage = null,
+                    week = TermCalculator.weekOf(termStartOf(s, term), today).coerceIn(1, s.termWeeks)) }
+            }
+            if (container.repository.backendOf(s.baseUrl) == "urp") {
+                if (cached == null) {
+                    if (term == TermCalculator.autoTerm()) {
+                        _state.update { it.copy(loggedIn = false, loginError = "请重新输入验证码以获取当前学期") }
+                    } else _state.update { it.copy(syncMessage = "该学期没有本地缓存，教务仅提供当前学期课表") }
+                }
+                return@launch
+            }
+            state.first { !it.syncing }
+            if (id == selectionId) doSync(term)
         }
-        _state.update {
-            it.copy(
-                term = term,
-                week = TermCalculator.weekOf(termStartOf(s, term), today),
-                schedule = cached,
-                syncMessage = null,
-            )
-        }
-        sync(term)
     }
 
     /** 后台静默同步（定期/手动刷新），无进度页 */
@@ -737,15 +719,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return ScheduleRepository.SyncOutcome.Failure("已有同步任务在进行")
         }
         _state.update { it.copy(syncing = true, syncMessage = null) }
+        val generation = selectionId
         val outcome = container.repository.sync(term, captcha, inputPassword, onLog)
+        if (generation != selectionId) {
+            _state.update { it.copy(syncing = false) }
+            return ScheduleRepository.SyncOutcome.Failure("已切换查询")
+        }
         when (outcome) {
             is ScheduleRepository.SyncOutcome.Success -> {
                 container.backgroundSyncError.value = null
-                val s = container.settings.first()
                 val fresh = outcome.schedule
+                val s = container.settings.first(if (manualTermSelection) term ?: _state.value.term else null)
+                if (generation != selectionId) { _state.update { it.copy(syncing = false) }; return outcome }
                 _state.update {
                     val freshTerm = TermSpec(fresh.xnm, fresh.term)
-                    val adopt = term != null || (!manualTermSelection && (it.term == null || freshTerm.rank >= it.term.rank))
+                    val adopt = if (term != null) term == freshTerm else !manualTermSelection || it.term == freshTerm
                     val show = if (adopt) fresh else it.schedule
                     val shownTerm = if (adopt) freshTerm else it.term
                     it.copy(syncing = false, settings = s, term = shownTerm,
@@ -754,7 +742,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 alignPeriodsWith(fresh)
                 reloadSettings()
-                refreshWidgets()
             }
             is ScheduleRepository.SyncOutcome.Failure -> {
                 val needRelogin = outcome.message.contains("无法解密")
@@ -787,8 +774,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 新增「学习」后点「我的」（索引 3）会被夹回 2，
      * 结果点「我的」跳到了「学习」页 —— 就是这个常数没跟着改。
      */
-    // 底栏共 5 项（课程/日程/U净/学习/我的），上限从 3 改为 4
-    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 4)) }
+    // 底栏固定 4 项（课程/首页/服务/学习），上限 3
+    fun setTab(index: Int) = _state.update { it.copy(selectedTab = index.coerceIn(0, 3)) }
 
     /**
      * 首页常用应用 → 学习页的第 [section] 栏（0 成绩 / 1 考试 / 2 六级 / 3 考研 / 4 回家）。
@@ -803,9 +790,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 学习页已按请求切好栏，清掉标记 */
     fun consumeStudySection() = _state.update { it.copy(studySectionRequested = null) }
 
+    /** 喝水/洗澡组件点进来 → 服务页 U净 的对应栏 */
+    fun openUJing(tab: String) = _state.update {
+        it.copy(selectedTab = 2, ujingTabRequested = tab.ifBlank { "water" })
+    }
+
+    fun consumeUJingTab() = _state.update { it.copy(ujingTabRequested = null) }
+
     /** 桌面 Widget 点击课程 → 打开详情 */
     fun openCourseFromWidget(key: String) =
-        _state.update { it.copy(widgetCourseKey = key) }
+        _state.update { it.copy(selectedTab = 0, widgetCourseKey = key) }
 
     fun consumeWidgetCourseKey() =
         _state.update { it.copy(widgetCourseKey = null) }
@@ -835,25 +829,73 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setPredictiveBack(value: Boolean) = viewModelScope.launch {
-        container.settings.setPredictiveBack(value)
-    }
-
-
     fun setStyleMode(mode: com.schedule.rachelding.ui.theme.StyleMode) {
         // 先落内存偏好，界面立即切换；随后写入设置供冷启动读取。
         com.schedule.rachelding.ui.theme.StylePreference.mode = mode
         viewModelScope.launch { container.settings.setStyleMode(mode.stored) }
     }
 
+    /**
+     * 个性化：主题风格（传空或 auto 表示跟随深浅自动）。
+     *
+     * 深浅色不再单独设：跟 youwu 一样，选了主题就按主题自身极性定深浅
+     * （单极性主题自动同步，双极性主题跟随系统），并把结果写进 themeMode，
+     * 桌面图标「随外观」也会跟着换。
+     */
+    fun setBackdropTheme(stored: String) {
+        val pref = com.schedule.rachelding.ui.theme.ThemePreference
+        val auto = stored.isBlank() || stored == com.schedule.rachelding.ui.theme.BackdropTheme.AUTO_STORED
+        pref.useSystemDefaultTheme = auto
+        val synced = if (auto) {
+            com.schedule.rachelding.ui.theme.ThemeMode.System
+        } else {
+            val theme = com.schedule.rachelding.ui.theme.BackdropTheme.of(stored)
+            pref.manualBackdropTheme = theme
+            if (!theme.adaptivePolarity) {
+                if (theme.defaultDark) com.schedule.rachelding.ui.theme.ThemeMode.Dark
+                else com.schedule.rachelding.ui.theme.ThemeMode.Light
+            } else {
+                com.schedule.rachelding.ui.theme.ThemeMode.System
+            }
+        }
+        // 复用 setThemeMode：落内存、写镜像、通知系统夜间模式、写盘
+        setThemeMode(synced)
+        viewModelScope.launch { container.settings.setBackdropTheme(if (auto) "" else stored) }
+    }
+
+    fun setTextureOverlay(on: Boolean) {
+        com.schedule.rachelding.ui.theme.ThemePreference.textureOverlay = on
+        com.schedule.rachelding.ui.theme.ThemeMirror.write(getApplication(), com.schedule.rachelding.ui.theme.ThemePreference.mode)
+        viewModelScope.launch { container.settings.setTextureOverlay(on) }
+    }
+
+    fun setFontStyle(style: com.schedule.rachelding.ui.theme.AppFontStyle) {
+        com.schedule.rachelding.ui.theme.ThemePreference.fontStyle = style
+        com.schedule.rachelding.ui.theme.ThemeMirror.write(getApplication(), com.schedule.rachelding.ui.theme.ThemePreference.mode)
+        viewModelScope.launch { container.settings.setFontStyle(style.stored) }
+    }
+
+    fun setCustomBackdropPath(path: String) {
+        com.schedule.rachelding.ui.theme.HorizonBitmapCache.clear()
+        com.schedule.rachelding.ui.theme.ThemePreference.customBackdropRevision++
+        com.schedule.rachelding.ui.theme.ThemePreference.customBackdropPath = path
+        com.schedule.rachelding.ui.theme.ThemeMirror.write(getApplication(), com.schedule.rachelding.ui.theme.ThemePreference.mode)
+        viewModelScope.launch { container.settings.setCustomBackdropPath(path) }
+    }
+
     fun setThemeMode(mode: com.schedule.rachelding.ui.theme.ThemeMode) {
         // 先落内存偏好，界面立即切换；随后写入设置供冷启动读取。
         com.schedule.rachelding.ui.theme.ThemePreference.mode = mode
+        // 镜像：Application 启动阶段（桌面图标跟随外观）也要能读到最新主题
+        com.schedule.rachelding.ui.theme.ThemeMirror.write(getApplication(), mode)
         // 同步给系统：下次冷启动的系统 splash 才会用对深浅（Android 12+）
         com.schedule.rachelding.ui.theme.applyApplicationNightMode(
             getApplication<android.app.Application>(), mode,
         )
         viewModelScope.launch { container.settings.setThemeMode(mode.stored) }
+        // 桌面小组件「跟随 App 外观」：App 深浅一变，立即把小组件重画成对应深浅
+        com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(getApplication())
+        com.schedule.rachelding.widget.UJingWidgetEngine.requestUpdateAll(getApplication())
     }
 
     /**
@@ -863,27 +905,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 才能在桌面上看到变化，用户会以为设置没生效。
      */
     fun setWidgetDarkMode(mode: com.schedule.rachelding.widget.WidgetDarkMode) {
+        // 镜像到 SharedPreferences：widget 渲染链路是同步的，读不到 suspend 的 DataStore
+        com.schedule.rachelding.widget.WidgetAppearanceStore.write(getApplication(), mode)
         viewModelScope.launch {
             container.settings.setWidgetDarkMode(mode.stored)
             com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(getApplication())
+            com.schedule.rachelding.widget.UJingWidgetEngine.requestUpdateAll(getApplication())
         }
     }
 
-
-    /**
-     * 探测 root 后回调（主线程）。
-     *
-     * 自动闹钟要靠 su 才能写进系统时钟，没 root 就是「开关亮着但不响」，
-     * 所以打开开关前先问一次，由 UI 决定是放行还是弹说明。
-     */
-    fun checkRootThen(onResult: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val ok = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.schedule.rachelding.notify.ClassAlarm.hasRoot()
-            }
-            onResult(ok)
-        }
-    }
 
     fun setBaseUrl(value: String) {
         viewModelScope.launch {
@@ -958,21 +988,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         val saved = runCatching { store.get(base) }.getOrNull()
         if (saved != null && saved.account.isNotBlank()) {
-            // ★ 剔掉「借来的账号」。
-            //
-            //   早期版本在学习页切学校时，会把「当时那所学校」的账号写进新学校名下，
-            //   于是梧州这条记录里躺着天津学号（实测两份 account 完全相同）。
-            //   判据：账号与课表账号一字不差、但这所学校不是课表来源 ——
-            //   两所学校不可能共用一个学号，只能是脏数据。清掉，让用户重填。
-            val borrowed = saved.account.trim() == s.account.trim() && !baseIsOrigin
-            if (borrowed) {
-                runCatching { store.put(base, "", "") }
-            } else {
-                val pwd = runCatching {
-                    com.schedule.rachelding.data.local.Crypto.decrypt(saved.passwordEnc)
-                }.getOrNull().orEmpty()
-                return saved.account to pwd
-            }
+            val pwd = runCatching {
+                com.schedule.rachelding.data.local.Crypto.decrypt(saved.passwordEnc)
+            }.getOrNull().orEmpty()
+            return saved.account to pwd
         }
 
         // 回落到课表账号：只有「学习页学校 == 课表来源 == 设置里的地址」三者一致才允许
@@ -1269,14 +1288,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoAlarmEnabled(value: Boolean) {
         viewModelScope.launch {
             container.settings.setAutoAlarmEnabled(value)
-            withContext(Dispatchers.IO) {
-                if (value) {
-                    runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-                } else {
-                    runCatching { ClassAlarm.cancel(getApplication()) }
-                    container.settings.setAlarmTodayNote("")
-                }
-            }
             reloadSettings()
         }
     }
@@ -1284,9 +1295,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlarmFirstTime(value: String) {
         viewModelScope.launch {
             container.settings.setAlarmFirstTime(value)
-            withContext(Dispatchers.IO) {
-                runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-            }
             reloadSettings()
         }
     }
@@ -1294,11 +1302,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlarmSecondTime(value: String) {
         viewModelScope.launch {
             container.settings.setAlarmSecondTime(value)
-            withContext(Dispatchers.IO) {
-                runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-            }
             reloadSettings()
         }
+    }
+
+    /**
+     * 切换闹钟方式：notification = 应用通知（默认）/ clock = 系统时钟。
+     * 切回应用通知时把本 App 写进系统时钟的闹钟清掉，避免两边同时响。
+     * （切到系统时钟前 UI 会先检查 root 权限。）
+     */
+    fun setAlarmMode(value: String) {
+        viewModelScope.launch {
+            val mode = if (value == "clock") "clock" else "notification"
+            if (mode == "notification") {
+                val app = getApplication<Application>()
+                withContext(Dispatchers.IO) {
+                    runCatching { com.schedule.rachelding.notify.ClockAlarmWriter.clearAll(app) }
+                }
+            }
+            container.settings.setAlarmMode(mode)
+            reloadSettings()
+        }
+    }
+
+    /** 系统时钟模式需要 root：给设置页切换前做检查。 */
+    suspend fun hasRootForClockAlarm(): Boolean = withContext(Dispatchers.IO) {
+        com.schedule.rachelding.notify.ClockAlarmWriter.hasRoot()
     }
 
     /** 跳到系统「闹钟和提醒」权限页，让用户手动开精确闹钟权限。 */
@@ -1311,31 +1340,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setClassReminderEnabled(value: Boolean) = viewModelScope.launch {
         container.settings.setClassReminderEnabled(value)
         reloadSettings()
-        rescheduleClassReminders()
     }
 
     fun setClassReminderBefore(value: Boolean) = viewModelScope.launch {
         container.settings.setClassReminderBefore(value)
         reloadSettings()
-        rescheduleClassReminders()
     }
 
     fun setClassReminderOnStart(value: Boolean) = viewModelScope.launch {
         container.settings.setClassReminderOnStart(value)
         reloadSettings()
-        rescheduleClassReminders()
     }
 
     fun setClassReminderOnEnd(value: Boolean) = viewModelScope.launch {
         container.settings.setClassReminderOnEnd(value)
         reloadSettings()
-        rescheduleClassReminders()
     }
 
     fun setClassReminderAdvance(minutes: Int) = viewModelScope.launch {
         container.settings.setClassReminderAdvance(minutes)
         reloadSettings()
-        rescheduleClassReminders()
     }
 
     fun setNickname(value: String) = viewModelScope.launch {
@@ -1366,31 +1390,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 整批重排上课提醒；课表导入完成或设置变化后调用。 */
-    fun rescheduleClassReminders() = viewModelScope.launch(Dispatchers.IO) {
-        val s = container.settings.first()
-        // 与日程页/小组件/常驻通知保持同一套取课规则：
-        // 手动添加的课程也必须有提醒，不能只取教务课；
-        // ★ 还要套停课 / 调课 / 永久隐藏，否则停掉的课仍会排提醒。
-        val courses = com.schedule.rachelding.data.local.EffectiveCourses
-            .forWeek(getApplication(), s)
-        com.schedule.rachelding.notify.ClassReminders.reschedule(getApplication(), courses, s)
+    fun setCaiyunToken(value: String) = viewModelScope.launch {
+        container.settings.setCaiyunToken(value)
+        com.schedule.rachelding.data.WeatherRepository.invalidate()
+        reloadSettings()
     }
 
-    /** 隐藏/恢复一门课（仅本地显示，不影响同步） */
+    /** 整批重排上课提醒；课表导入完成或设置变化后调用。 */
     fun toggleCourseHidden(key: String) {
         viewModelScope.launch {
-            val s = container.settings.first()
+            val s = _state.value.settings
             val next = if (key in s.hiddenCourses) s.hiddenCourses - key else s.hiddenCourses + key
-            container.settings.setHiddenCourses(next)
+            container.settings.setHiddenCourses(next, s.courseScope)
             reloadSettings()
             // 隐藏 / 恢复会影响「哪些课要提醒」，必须重排。
             // 原来只刷了设置，隐藏掉的课照样会排上课提醒。
-            withContext(Dispatchers.IO) {
-                runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-                // 上课提醒已是「AlarmManager 精确排程 + 实况通知」，重排走调度器
-                runCatching { com.schedule.rachelding.notify.ClassLiveScheduler.requestSync(getApplication()) }
-            }
+
         }
     }
 
@@ -1423,7 +1438,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun saveCourseAdjustment(a: com.schedule.rachelding.data.model.CourseAdjustment) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { container.adjustments.upsert(a) }
+            val store = adjustmentStore(_state.value.settings.courseScope)
+            try { withContext(Dispatchers.IO) { store.upsert(a) } } catch (e: java.util.concurrent.CancellationException) { throw e } catch (_: Exception) { storageWarning("调课读写失败，已保留原文件"); return@launch }
             reloadAdjustments()
         }
     }
@@ -1431,7 +1447,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 撤销一条规则。 */
     fun removeCourseAdjustment(a: com.schedule.rachelding.data.model.CourseAdjustment) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { container.adjustments.remove(a) }
+            val store = adjustmentStore(_state.value.settings.courseScope)
+            try { withContext(Dispatchers.IO) { store.remove(a) } } catch (e: java.util.concurrent.CancellationException) { throw e } catch (_: Exception) { storageWarning("调课读写失败，已保留原文件"); return@launch }
             reloadAdjustments()
         }
     }
@@ -1452,48 +1469,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 所以这里三件一起做：重排闹钟、重启通知服务、刷新小组件。
      */
     private suspend fun reloadAdjustments() {
-        val list = withContext(Dispatchers.IO) { container.adjustments.load() }
-        _state.update { it.copy(courseAdjustments = list) }
+        container.scheduleUpdates.request()
+        loadCourseAdjustments().join()
+    }
 
-        // ① 重排闹钟：内部按「本周真正要上的课」重新算，
-        //    停掉的课不会再有闹钟；调课后的新位置会排上。
-        withContext(Dispatchers.IO) {
-            runCatching { ClassAlarm.reschedule(getApplication(), container.settings) }
-        }
+    fun saveCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse, done: (Boolean) -> Unit) = viewModelScope.launch {
+        val result = runCatching { container.settings.upsertCustomCourse(c, _state.value.settings.courseScope) }
+        if (result.isFailure) storageWarning("课程保存失败，已保留编辑内容")
+        done(result.isSuccess)
+    }
 
-        // ② 上课提醒：按新课表重排（停掉的课不再提醒；调课后的新时间马上算进去）。
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val app = getApplication<android.app.Application>()
-                com.schedule.rachelding.notify.ClassLiveScheduler.requestSync(app)
+    fun addCustomCourses(courses: List<com.schedule.rachelding.data.model.CustomCourse>, done: (Boolean) -> Unit) =
+        viewModelScope.launch {
+            val snapshot = _state.value
+            val s = snapshot.settings
+            val occupied = com.schedule.rachelding.data.local.EffectiveCourses.semester(s,
+                com.schedule.rachelding.data.local.mergedCourses(snapshot.schedule, s), snapshot.courseAdjustments)
+            if (!com.schedule.rachelding.data.model.canArrange(courses, occupied, s.termWeeks, s.periodTimes().size)) {
+                storageWarning("排课时间无效或与已有课程重叠，请调整后再保存")
+                done(false)
+                return@launch
             }
+            val result = runCatching { container.settings.addCustomCourses(courses, s.courseScope, s.customCourses) }
+            done(result.isSuccess)
         }
-
-        // ③ 小组件：立即刷新，不等下一分钟的 tick
-        runCatching {
-            com.schedule.rachelding.widget.WidgetUpdater.requestUpdateAll(getApplication())
-        }
-    }
-
-    fun saveCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = viewModelScope.launch {
-        container.settings.upsertCustomCourse(c)
-    }
 
     fun addCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = viewModelScope.launch {
-        container.settings.addCustomCourse(c)
+        container.settings.addCustomCourse(c, _state.value.settings.courseScope)
         reloadSettings()
     }
 
     /** 删除用户手动课程 */
     fun removeCustomCourse(c: com.schedule.rachelding.data.model.CustomCourse) = viewModelScope.launch {
-        container.settings.removeCustomCourse(c)
-        reloadSettings()
+        try { container.settings.removeCustomCourse(c, _state.value.settings.courseScope) } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) { storageWarning("删除课程失败，已保留原记录") }
     }
 
     /** 恢复全部被隐藏的课程 */
     fun restoreAllCourses() {
         viewModelScope.launch {
-            container.settings.setHiddenCourses(emptySet())
+            container.settings.setHiddenCourses(emptySet(), _state.value.settings.courseScope)
             reloadSettings()
         }
     }
@@ -1526,10 +1540,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun reloadSettings() {
-        val s = container.settings.first()
-        // 成绩 / 考试缓存按学校分开存，切学校时各留一份，不再互相覆盖
-        container.scoreCache.scope =
-            com.schedule.rachelding.data.ScoreCache.scopeOf(s.baseUrl, s.account)
+        val selection = selectionId
+        val s = container.settings.first(if (manualTermSelection) _state.value.term else null)
+        if (selection != selectionId) return
         // 冷启动对账：系统侧的应用夜间模式可能被清掉（清数据 / 换机恢复），这里补一次
         runCatching {
             com.schedule.rachelding.ui.theme.applyApplicationNightMode(
@@ -1537,8 +1550,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.schedule.rachelding.ui.theme.ThemeMode.of(s.themeMode),
             )
         }
-        _state.update { it.copy(settings = s) }
-        refreshWidgets()
+        // 小组件外观设置的镜像（widget 渲染时同步读）
+        runCatching {
+            com.schedule.rachelding.widget.WidgetAppearanceStore.write(
+                getApplication(),
+                com.schedule.rachelding.widget.WidgetDarkMode.of(s.widgetDarkMode),
+            )
+        }
+        _state.update {
+            val switched = s.account != it.settings.account || s.baseUrl != it.settings.baseUrl
+            it.copy(settings = s, schedule = if (switched) null else it.schedule,
+                courseAdjustments = if (s.courseScope != it.settings.courseScope) emptyList() else it.courseAdjustments)
+        }
     }
 
     // ---------------- 检查更新 ----------------
@@ -1550,8 +1573,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 自动检查只在后台默默失败（断网、被墙、GitHub 抽风时弹错误框只会吓人）。
      */
     fun checkUpdate(manual: Boolean = false) {
+        // ★ 私有版（applicationId 带 .priv）不检查更新。
         //
         // 它读到的只能是公开仓库的 update.json / Release，一旦提示“升级”，
+        // 用户点下去装上的就是公开版 —— 包名不同不会覆盖，但私有版事实被
         // 引导去用公开版，私人功能全丢。所以直接不发这次网络请求，也不弹窗。
         // 公开版的 UPDATE_MANIFEST_ENABLED = true，行为与引入变体前完全一致。
         if (!com.schedule.rachelding.BuildConfig.UPDATE_MANIFEST_ENABLED) {
@@ -1577,31 +1602,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 多源并查、取版本最高的那个：
             //   GitHub Release / Gitee Release 任一发布都能被发现，
             //   静态 update.json 只作兜底，不再是唯一决定因素。
-            val sources = listOf(
-                // Gitee 优先（国内可达性好），GitHub 次之，静态清单兜底
-                "https://gitee.com/api/v5/repos/A3238267611/SchedR/releases/latest",
-                "https://api.github.com/repos/Alansmaolt/SchedR/releases/latest",
-                "https://gitee.com/A3238267611/SchedR/raw/main/update.json",
-                primary,
-            ).filter { it.isNotBlank() }.distinct()
+            val sources = com.schedule.rachelding.data.update.UpdateChecker.defaultSources(primary)
 
-            var best: com.schedule.rachelding.data.update.UpdateInfo? = null
-            var lastErr: Throwable? = null
-            for (src in sources) {
-                val r = checker.check(src)
-                r.onSuccess { info ->
-                    val b = best
-                    if (b == null ||
-                        com.schedule.rachelding.data.update.UpdateChecker.compare(info.version, b.version) > 0
-                    ) {
-                        best = info
-                    }
-                }
-                r.onFailure { lastErr = it }
-            }
-            val now = System.currentTimeMillis()
-            runCatching { container.settings.setLastUpdateCheckAt(now) }
-            val info = best
+            val result = checker.best(sources)
+            val info = result.getOrNull()
+            val lastErr = result.exceptionOrNull()
+            runCatching { container.settings.recordUpdateCheck(System.currentTimeMillis(), info != null) }
             if (info != null) {
                 val skipped = _state.value.settings.skippedUpdateVersion == info.version
                 _state.update {
@@ -1632,6 +1638,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 关掉更新弹窗（「以后再说」），不记住任何东西，下次仍会提示 */
     /** 远程公告上一次拉取时间（30 分钟节流） */
     private var lastNoticeCheckAt = 0L
+    /** 节流间隔：拉到公告等满 30 分钟；没拉到只等 3 分钟，别因为一次网络抖动错过整天 */
+    private var noticeCheckInterval = 30 * 60 * 1000L
 
     /**
      * 拉一次远程公告。
@@ -1640,19 +1648,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 更新检查是 12 小时，因为版本不会天天变；公告恰恰是「临时有事要说」，
      * 12 小时节流等于收不到。30 分钟 + 每次回前台触发，覆盖「用户当天开App」的场景。
      *
-     * 整条链每个源 1.2 秒超时、共三个源，最坏 3.6 秒，全在 IO 线程，
+     * 三个源并行，单源 3 秒连接 / 2.5 秒读，整体最多等 4.5 秒，全在 IO 线程，
      * 失败静默 —— 网络多烂都不该影响启动。
      */
     fun autoCheckNotice() {
         val now = System.currentTimeMillis()
-        if (now - lastNoticeCheckAt < 30 * 60 * 1000L) return
+        if (now - lastNoticeCheckAt < noticeCheckInterval) return
         lastNoticeCheckAt = now
         viewModelScope.launch {
             val n = runCatching {
                 withContext(Dispatchers.IO) {
                     com.schedule.rachelding.data.notice.NoticeCenter.fetch(getApplication())
                 }
-            }.getOrNull() ?: return@launch
+            }.getOrNull()
+            noticeCheckInterval = if (n != null) 30 * 60 * 1000L else 3 * 60 * 1000L
+            if (n == null) return@launch
             _state.update { it.copy(notice = n) }
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -1717,7 +1727,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val s = container.settings.first()
             val now = System.currentTimeMillis()
-            if (now - s.lastUpdateCheckAt < 12 * 60 * 60 * 1000L) return@launch
+            if (!com.schedule.rachelding.data.update.updateDue(now, s.lastUpdateCheckAt, s.lastUpdateAttemptAt)) return@launch
             checkUpdate(manual = false)
         }
     }

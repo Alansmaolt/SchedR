@@ -103,6 +103,28 @@ class SessionRepository (private val store: CredentialStore) {
         _loginStates.value = _loginStates.value - platform
     }
 
+    /**
+     * 会话 Cookie 轮换：只更新 token 并落盘，不重置登录态（不需要重新探测）。
+     * 见 SfAdapter / SfMimpClient.onCookieRefreshed。
+     */
+    fun refreshCredential(cred: Credential) {
+        val cur = _credentials.value[cred.platform]
+        if (cur != null && cur.token == cred.token) return
+        _credentials.value = _credentials.value + (cred.platform to cred)
+        store.save(SavedCredential(cred.platform.name, cred.token, cred.extra, cred.capturedAt))
+    }
+
+    /** 业务请求实测到登录态失效（如顺丰取件列表 NeedRelogin）→ 立即把「我的」页状态改为需重登 */
+    fun markNeedRelogin(platform: Platform) {
+        if (_loginStates.value[platform]?.needRelogin == true) return
+        _loginStates.value = _loginStates.value + (platform to PlatformLoginState(
+            platform,
+            loggedIn = false,
+            needRelogin = true,
+            lastCheckAt = System.currentTimeMillis(),
+        ))
+    }
+
     fun upsert(cred: Credential) {
         _credentials.value = _credentials.value + (cred.platform to cred)
         store.save(

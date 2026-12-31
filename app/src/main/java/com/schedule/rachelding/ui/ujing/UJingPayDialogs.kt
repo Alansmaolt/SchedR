@@ -142,13 +142,13 @@ internal fun UJingRechargeDialog(s: UJingUiState, model: UJingViewModel) {
                                     Text(
                                         "￥${item.yuan}",
                                         fontSize = CdsType.title, fontWeight = FontWeight.Bold,
-                                        color = if (on) Color.White else InkDark,
+                                        color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor else InkDark,
                                     )
                                     if (item.giftFen > 0) {
                                         Text(
                                             "赠 %.2f".format(item.giftFen / 100.0),
                                             fontSize = CdsType.caption,
-                                            color = if (on) Color.White.copy(alpha = 0.85f) else UJingInk,
+                                            color = if (on) com.schedule.rachelding.ui.theme.AccentOnColor.copy(alpha = 0.85f) else UJingInk,
                                         )
                                     }
                                 }
@@ -332,7 +332,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
     GlassDialog(
         onDismissRequest = { model.dismissDryerModels() },
         title = "${unit?.name ?: "吹风机"} · 选择时长",
-        description = "选档后先通过蓝牙同步机位，确认空闲再建单并进入支付",
+        description = "选档后直接建单并进入支付，付款后再连机柜启动",
         actions = {
             GlassDialogButton("取消", onClick = { model.dismissDryerModels() }, modifier = Modifier.fillMaxWidth())
         },
@@ -353,7 +353,7 @@ internal fun DryerModelPicker(unit: DryerUnit?, s: UJingUiState, model: UJingVie
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(CdsSpace.sm)) {
                 s.dryerModels.forEach { m ->
-                    // 付款前要连机柜做一次 BLE 同步，需要 Context
+                    // 选档后直接建单，需要 Context 读取应用上下文
                     val clickCtx = androidx.compose.ui.platform.LocalContext.current
                     Row(
                         Modifier

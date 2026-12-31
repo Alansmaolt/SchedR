@@ -221,7 +221,7 @@ fun CourseAdjustDialog(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(CdsRadius.panel))
-                                .background(Color.Black.copy(alpha = 0.07f))
+                                .background(com.schedule.rachelding.ui.theme.cds.alpha2)
                                 .padding(horizontal = CdsSpace.sm, vertical = CdsSpace.sm),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -383,7 +383,7 @@ private fun ToggleChip(text: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .clip(RoundedCornerShape(CdsRadius.panel))
-            .background(if (selected) CdsBrand.fill.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f))
+            .background(if (selected) CdsBrand.fill.copy(alpha = 0.12f) else com.schedule.rachelding.ui.theme.cds.alpha2)
             .clickable(onClick = onClick)
             .padding(horizontal = CdsSpace.md, vertical = CdsSpace.sm),
     ) {
@@ -408,7 +408,7 @@ private fun MiniChip(
         modifier
             .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(CdsRadius.md))
-            .background(if (selected) CdsBrand.fill.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.06f))
+            .background(if (selected) CdsBrand.fill.copy(alpha = 0.18f) else com.schedule.rachelding.ui.theme.cds.alpha2)
             .clickable(onClick = onClick)
             .padding(vertical = CdsSpace.sm),
         contentAlignment = Alignment.Center,
@@ -432,7 +432,7 @@ private fun StepButton(text: String, enabled: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(CdsRadius.md))
             .background(
                 if (enabled) CdsBrand.fill.copy(alpha = 0.12f)
-                else Color.Black.copy(alpha = 0.04f)
+                else com.schedule.rachelding.ui.theme.cds.alpha1
             )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,

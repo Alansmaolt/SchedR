@@ -29,12 +29,13 @@ data class CourseBlock(
     val isOneOff: Boolean = false,
     /** 仅用于合并后的单次考试。节次只决定格子位置，计时按考试原始时刻。 */
     val exam: ManualExam? = null,
+    val originalKey: String = "",
 ) {
     fun coversWeek(week: Int): Boolean = week in weeks
 
     /** 本地管理（隐藏/恢复）用的稳定标识：同一门课的同一格子 */
     val stableKey: String
-        get() = exam?.let { "exam|${it.id}" } ?: listOf(name, dayOfWeek, startPeriod, endPeriod, teacher, className).joinToString("|")
+        get() = originalKey.takeIf { it.isNotBlank() } ?: exam?.let { "exam|${it.id}" } ?: listOf(name, dayOfWeek, startPeriod, endPeriod, teacher, className).joinToString("|")
 }
 
 @Serializable
@@ -110,13 +111,18 @@ data class CustomCourse(
     val endWeek: Int,
     val oddOnly: Boolean = false,
     val evenOnly: Boolean = false,
+    val originalKey: String = "",
+    val exactWeeks: List<Int>? = null,
+    val campus: String? = null,
+    val className: String = "",
 ) {
     fun toCourseBlock(): CourseBlock {
-        val weeks = (startWeek..endWeek).filter {
+        val weeks = exactWeeks ?: (startWeek..endWeek).filter {
             if (oddOnly) it % 2 == 1 else if (evenOnly) it % 2 == 0 else true
         }
         return CourseBlock(
-            name = name, place = place, teacher = teacher, campus = "",
+            name = name, place = place, teacher = teacher, campus = campus.orEmpty(),
+            className = className, originalKey = originalKey,
             dayOfWeek = dayOfWeek, startPeriod = startPeriod, endPeriod = endPeriod,
             weeks = weeks, weeksText = "",
         )
@@ -188,6 +194,7 @@ fun List<CourseBlock>.mergeContiguousCourses(): List<CourseBlock> {
             b.place,
             b.teacher,
             b.campus,
+            b.className,
             b.weeks.joinToString(","),
             b.isOneOff.toString(),
         )

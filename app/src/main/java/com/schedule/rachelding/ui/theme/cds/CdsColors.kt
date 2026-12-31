@@ -58,21 +58,21 @@ object Role {
 
 // ── 2. 反相别名：明色指向深灰，暗色指向浅灰 ──
 /** 正文色：明色近黑，暗色近白。这是整套系统的枢纽。 */
-val Neutral900: Color get() = if (IsDark) Gray.G50 else Gray.G900
+val Neutral900: Color get() = com.schedule.rachelding.ui.theme.InkDark
 val Neutral800: Color get() = if (IsDark) Gray.G100 else Gray.G800
-val Neutral600: Color get() = if (IsDark) Gray.G200 else Gray.G600
-val Neutral400: Color get() = if (IsDark) Gray.G400 else Gray.G400
+val Neutral600: Color get() = com.schedule.rachelding.ui.theme.InkMid
+val Neutral400: Color get() = Gray.G400
 
 // ── 3. Surface 四层阶梯（原版核心：微对比而非大反差）──
 object CdsSurface {
-    /** 页面画布：明 #f9f9f7 / 暗 #0b0b0b */
-    val s0: Color get() = if (IsDark) Gray.G900 else Gray.G20
-    /** 侧栏、次级卡片：明 #fcfcfb / 暗 #151515 */
-    val s1: Color get() = if (IsDark) Gray.G850 else Gray.G10
-    /** 输入条、对话框背板：明 #ffffff / 暗 #1a1a19 */
-    val s2: Color get() = if (IsDark) Gray.G830 else Gray.G0
-    /** 悬浮层、激活态：明 #ffffff / 暗 #20201f */
-    val s3: Color get() = if (IsDark) Gray.G800 else Gray.G0
+    /** 页面画布：主题背景回退色 */
+    val s0: Color get() = com.schedule.rachelding.ui.theme.CanvasBg
+    /** 侧栏、次级卡片 */
+    val s1: Color get() = com.schedule.rachelding.ui.theme.CardWhite
+    /** 输入条、对话框背板：统一走主题卡片色 */
+    val s2: Color get() = com.schedule.rachelding.ui.theme.CardWhite
+    /** 悬浮层、激活态 */
+    val s3: Color get() = com.schedule.rachelding.ui.theme.CardWhite
 
     val panel: Color get() = s2
     val popover: Color get() = s3
@@ -100,13 +100,13 @@ val alpha4: Color get() =
 
 // ── 6. Fill / Border ──
 object CdsFill {
-    /** 品牌填充：统一走 [CdsBrand.fill]，深色下自动抬亮 */
+    /** 品牌填充：统一走 [CdsBrand.fill]（主题强调色） */
     val brand: Color get() = CdsBrand.fill
-    val brandHover: Color get() = Blue.B450
-    val onBrand: Color get() = Color.White
+    val brandHover: Color get() = CdsBrand.fill
+    val onBrand: Color get() = com.schedule.rachelding.ui.theme.AccentOnColor
 
-    /** 强调填充：蓝色，用于链接与焦点 */
-    val accent: Color get() = Blue.B500
+    /** 强调填充：跟随主题强调色（与 brand 同一套） */
+    val accent: Color get() = com.schedule.rachelding.ui.theme.AccentAmber
 
     val primary: Color get() = Neutral900
     val danger: Color get() = Role.Red450
@@ -122,14 +122,13 @@ object CdsBorder {
     // 发丝边：从 6% 提到 16%。
     // 因为画布与卡片改成「微对比」（差 14 点），边界主要靠这条线承担，
     // 6% 太淡看不出，16% 对卡片是 1.63:1，清晰但不生硬。
-    val hairline: Color get() =
-        if (IsDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.16f)
+    val hairline: Color get() = com.schedule.rachelding.ui.theme.Hairline
 }
 
 // ── 7. on-* 不是白色常量（原版明确警告）──
 object CdsOn {
-    val brand: Color get() = Color.White
-    val accent: Color get() = Color.White
+    val brand: Color get() = com.schedule.rachelding.ui.theme.AccentOnColor
+    val accent: Color get() = com.schedule.rachelding.ui.theme.AccentOnColor
     /** 绿底压深字，否则对比度掉到 2:1 以下 */
     val success: Color get() = Gray.G900
     /** 黄底压深字 */
@@ -150,29 +149,23 @@ object CdsOn {
 //   实心填充（按钮底）仍用 #174B8E 配白字（8.5:1）。
 // ══════════════════════════════════════════════════════════════════
 object CdsBrand {
-    /** 品牌文字 / 图标 / 链接：深色下自动提亮，保证 4.5:1 以上 */
-    val ink: Color get() = if (IsDark) Color(0xFF8AB4F0) else Blue.B400  // ux:ignore
+    /** 品牌文字 / 图标 / 链接：主题强调色 */
+    val ink: Color get() = com.schedule.rachelding.ui.theme.AccentAmber
 
-    /**
-     * 品牌实心填充（主按钮底、选中胶囊底）。
-     *
-     * ★ 深色下不能直接用 #174B8E：它对 #0B0B0B 画布只有 2.25:1，
-     *   实心按钮的边界会糊进背景。深色抬到 #2A5FA8（3.06:1 边界、
-     *   配白字 6.4:1），浅色仍是品牌原色。
-     */
-    val fill: Color get() = if (IsDark) Color(0xFF2A5FA8) else Blue.B400  // ux:ignore
+    /** 品牌实心填充（主按钮底、选中胶囊底） */
+    val fill: Color get() = com.schedule.rachelding.ui.theme.AccentAmber
 
     /** 实心填充上的前景 */
-    val onFill: Color get() = Color.White
+    val onFill: Color get() = com.schedule.rachelding.ui.theme.AccentOnColor
 
     /** 品牌淡底（次级按钮、选中行底、徽章底） */
-    val soft: Color get() = if (IsDark) Blue.B600 else Color(0xFFE8EDF4)  // ux:ignore
+    val soft: Color get() = com.schedule.rachelding.ui.theme.AccentAmberSoft
 
     /** 淡底上的前景 */
-    val onSoft: Color get() = if (IsDark) Color(0xFFA8CFFF) else Blue.B400  // ux:ignore
+    val onSoft: Color get() = com.schedule.rachelding.ui.theme.AccentAmber
 
     /** 品牌描边（选中态边框、焦点环） */
-    val border: Color get() = if (IsDark) Color(0xFF2E5AAC) else Color(0xFFBBD0EA)  // ux:ignore
+    val border: Color get() = com.schedule.rachelding.ui.theme.AccentAmber.copy(alpha = 0.45f)
 }
 
 // ══════════════════════════════════════════════════════════════════

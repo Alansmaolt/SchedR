@@ -1,5 +1,7 @@
 package com.schedule.rachelding.ui.login
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
 import android.graphics.BitmapFactory
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
@@ -243,7 +245,10 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             Checkbox(
                 checked = remember,
                 onCheckedChange = { remember = it },
-                colors = CheckboxDefaults.colors(checkedColor = BrandGreen),
+                colors = CheckboxDefaults.colors(
+                    checkedColor = BrandGreen,
+                    checkmarkColor = AccentOnColor,
+                ),
             )
             Text("记住密码，下次导入免输入", fontSize = CdsType.body, color = InkMid)
         }
@@ -322,12 +327,12 @@ internal fun TeachingLoginForm(viewModel: MainViewModel, submitLabel: String = "
             },
             enabled = !state.loginBusy,
             shape = RoundedCornerShape(CdsRadius.composer),
-            colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandGreen, contentColor = AccentOnColor),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             if (state.loginBusy) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = AccentOnColor,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(20.dp),
                 )

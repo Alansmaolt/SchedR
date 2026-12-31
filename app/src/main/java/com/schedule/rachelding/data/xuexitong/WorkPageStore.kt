@@ -48,31 +48,6 @@ class WorkPageStore(context: Context) {
             WorkPage.parse(f.readText(), pageUrl)
         }.getOrNull()
     }
-
-    /**
-     * workId 对不上时的兜底：用目录里最新的那份 HTML。
-     *
-     * 什么时候会用到：详情页 URL 用的是 taskrefId，而解析出的
-     * workRelationId 可能和它不同（学习通有「作业 id」和「关系 id」两个概念）。
-     * 这时按 workId 精确命中的文件不存在，但目录里其实只有一份作答页，
-     * 拿最新那份就是对的。
-     *
-     * 只在「只有一个文件」或「文件时间差在合理范围内」时返回，
-     * 避免多份作业并存时张冠李戴 —— 那种情况宁可返回 null 让用户重抓。
-     */
-    fun loadAny(pageUrl: String): WorkPage? {
-        val files = runCatching { dir.listFiles { f -> f.extension == "html" } }
-            .getOrNull()?.toList().orEmpty()
-        if (files.isEmpty()) return null
-        val newest = files.maxByOrNull { it.lastModified() } ?: return null
-        // 多份并存时不敢猜，直接放弃
-        if (files.size > 1) {
-            val second = files.filter { it != newest }.maxOfOrNull { it.lastModified() } ?: 0L
-            if (newest.lastModified() - second < 60_000L) return null
-        }
-        return runCatching { WorkPage.parse(newest.readText(), pageUrl) }.getOrNull()
-    }
-
     /** 交卷成功或签名过期时清掉，下次重新从页面抄。 */
     fun clear(workId: String) {
         runCatching { java.io.File(dir, "$workId.html").delete() }

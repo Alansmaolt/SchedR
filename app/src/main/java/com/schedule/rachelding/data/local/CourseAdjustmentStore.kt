@@ -15,34 +15,24 @@ import java.io.File
  *  · 不走 DataStore —— 这类规则会随学期积累，条目数量和结构都可能变，
  *    独立文件更好迁移，出问题也能直接删掉重置。
  */
-class CourseAdjustmentStore(context: Context) {
+class CourseAdjustmentStore(context: Context, scope: String) {
 
-    private val file = File(context.applicationContext.filesDir, "course_adjustments.json")
+    private val file = File(context.applicationContext.filesDir, if (scope.isEmpty()) "course_adjustments.json" else "course_adjustments_$scope.json")
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
     private val serializer = ListSerializer(CourseAdjustment.serializer())
 
+    private fun readStrict(): List<CourseAdjustment> = if (file.exists())
+        json.decodeFromString(serializer, file.readText()) else emptyList()
+
     fun load(): List<CourseAdjustment> = synchronized(LOCK) {
-        if (!file.exists()) {
-            emptyList()
-        } else {
-            runCatching { json.decodeFromString(serializer, file.readText()) }
-                .getOrDefault(emptyList())
-        }
+        runCatching { readStrict() }.getOrDefault(emptyList())
     }
 
-    fun save(list: List<CourseAdjustment>) {
-        synchronized(LOCK) {
-            runCatching {
-                if (list.isEmpty()) {
-                    file.delete()
-                } else {
-                    file.writeText(json.encodeToString(serializer, list))
-                }
-            }
-        }
+    private fun save(list: List<CourseAdjustment>) {
+        file.replaceTextAtomically(json.encodeToString(serializer, list))
     }
 
     /**
@@ -54,7 +44,7 @@ class CourseAdjustmentStore(context: Context) {
      */
     fun upsert(item: CourseAdjustment) {
         synchronized(LOCK) {
-            val cur = load()
+            val cur = readStrict()
             val next = cur.filterNot {
                 it.courseKey == item.courseKey && it.week == item.week
             } + item
@@ -65,7 +55,7 @@ class CourseAdjustmentStore(context: Context) {
     fun remove(item: CourseAdjustment) {
         synchronized(LOCK) {
             save(
-                load().filterNot {
+                readStrict().filterNot {
                     it.courseKey == item.courseKey && it.week == item.week && it.kind == item.kind
                 },
             )

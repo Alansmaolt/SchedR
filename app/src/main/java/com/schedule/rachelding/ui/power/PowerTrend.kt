@@ -1,6 +1,15 @@
 package com.schedule.rachelding.ui.power
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import com.schedule.rachelding.ui.common.CdsRollingText
+import com.schedule.rachelding.ui.common.cdsTopSpecular
+import com.schedule.rachelding.ui.common.rememberAppHaptics
+import com.schedule.rachelding.ui.theme.CardGlassTint
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsReduceMotion
 import com.schedule.rachelding.ui.theme.cds.cdsTopHighlight
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -65,7 +74,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** 低电 / 低于阈值时统一用的红，跟详情卡里的「余额偏低」同色 */
-private val PowerDanger = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
+private val PowerDanger: Color get() = com.schedule.rachelding.ui.theme.cds.CdsRole.danger
 
 private const val WINDOW_DAYS = 30L
 private const val DAY_MS = 86_400_000L
@@ -133,7 +142,8 @@ fun PowerTrendCard(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (compact) CdsRadius.xxl else CdsRadius.composer))
-            .background(CardWhite).cdsTopHighlight()
+            .background(CardGlassTint)
+            .cdsTopSpecular()
             .padding(
                 horizontal = if (compact) CdsLayout.cardPadding else CdsLayout.cardPaddingLg,
                 vertical = if (compact) CdsSpace.md else CdsLayout.cardPaddingLg,
@@ -149,8 +159,8 @@ fun PowerTrendCard(
             Spacer(Modifier.height(if (compact) 7.dp else 10.dp))
 
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    balanceText,
+                CdsRollingText(
+                    text = balanceText,
                     style = TextStyle(
                         fontFeatureSettings = "tnum",
                         fontSize = if (compact) 25.sp else 34.sp,
@@ -261,18 +271,33 @@ private fun TrendChart(
 
     var selected by remember(points) { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-
-    // 气泡用原生 Paint 写字，省得为一个浮层再套一层布局测量
-    val paintDay = remember(density) {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = with(density) { 10.sp.toPx() }
-            color = Color.White.copy(alpha = 0.80f).toArgb()
+    val haptics = rememberAppHaptics()
+    val reveal = remember(points.size) { Animatable(if (CdsReduceMotion.enabled) 0f else 1f) }
+    LaunchedEffect(points.size) {
+        if (points.size >= 2 && CdsReduceMotion.enabled) {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(560, easing = CdsMotion.EaseOut))
+        } else {
+            reveal.snapTo(1f)
         }
     }
-    val paintVal = remember(density) {
+    LaunchedEffect(selected) {
+        if (selected != null) haptics.tick()
+    }
+
+    // 气泡用原生 Paint 写字，省得为一个浮层再套一层布局测量。
+    // 前景色跟强调底自动黑/白（AccentOnColor 同口径），深浅色 10 套主题下都读得清
+    val bubbleFg = com.schedule.rachelding.ui.theme.AccentOnColor
+    val paintDay = remember(density, bubbleFg) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = with(density) { 10.sp.toPx() }
+            color = bubbleFg.copy(alpha = 0.80f).toArgb()
+        }
+    }
+    val paintVal = remember(density, bubbleFg) {
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textSize = with(density) { 12.sp.toPx() }
-            color = Color.White.toArgb()
+            color = bubbleFg.toArgb()
             isFakeBoldText = true
         }
     }
@@ -380,15 +405,25 @@ private fun TrendChart(
                     )
                 }
 
-                // 折线：任一端低于阈值就整段转红
+                // 折线：任一端低于阈值就整段转红，首次入场沿横轴推进绘制
+                val maxRevealX = w * reveal.value.coerceIn(0f, 1f)
                 for (i in 1 until points.size) {
                     val a = points[i - 1]
                     val b = points[i]
+                    val x1 = xAt(a.at)
+                    val x2 = xAt(b.at)
+                    if (x1 > maxRevealX) break
+                    val y1 = yAt(a.kwh)
+                    val y2 = yAt(b.kwh)
+                    val endX = x2.coerceAtMost(maxRevealX)
+                    val endY = if (x2 > maxRevealX && x2 > x1) {
+                        y1 + (y2 - y1) * ((maxRevealX - x1) / (x2 - x1))
+                    } else y2
                     val lowSeg = lowThreshold > 0 && (a.kwh < lowThreshold || b.kwh < lowThreshold)
                     drawLine(
                         if (lowSeg) danger else ink,
-                        Offset(xAt(a.at), yAt(a.kwh)),
-                        Offset(xAt(b.at), yAt(b.kwh)),
+                        Offset(x1, y1),
+                        Offset(endX, endY),
                         strokeWidth = 1.6.dp.toPx(),
                         cap = StrokeCap.Round,
                     )
@@ -397,6 +432,7 @@ private fun TrendChart(
                 // 点：普通点实心小圆，充值点空圈套实心
                 points.forEachIndexed { i, p ->
                     val x = xAt(p.at)
+                    if (x > maxRevealX) return@forEachIndexed
                     val y = yAt(p.kwh)
                     val recharge = i > 0 && p.kwh - points[i - 1].kwh > rechargeJump
                     if (recharge) {
@@ -431,7 +467,7 @@ private fun TrendChart(
                                 floatArrayOf(3.dp.toPx(), 4.dp.toPx()),
                             ),
                         )
-                        drawCircle(Color.White, radius = 5.2.dp.toPx(), center = Offset(x, y))
+                        drawCircle(CardWhite, radius = 5.2.dp.toPx(), center = Offset(x, y))
                         drawCircle(bubble, radius = 3.2.dp.toPx(), center = Offset(x, y))
 
                         val isRecharge = idx > 0 &&

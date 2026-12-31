@@ -64,8 +64,14 @@ internal fun GlassDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         SyncSystemBarIcons()
+        // ★ 与 CdsDialog 同一口径：上下留白写死，不用 safeDrawingPadding()。
+        //   弹层窗口的系统栏 inset 会晚一两帧才到，留白一变窗口就重新居中，
+        //   表现为「弹窗展开后又往下挪一截」。写死之后位置只取决于窗口尺寸。
         BoxWithConstraints(
-            Modifier.fillMaxWidth().safeDrawingPadding().imePadding().padding(CdsSpace.lg),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CdsSpace.lg, vertical = 56.dp)
+                .imePadding(),
             contentAlignment = Alignment.Center,
         ) {
             GlassDialogPanel(

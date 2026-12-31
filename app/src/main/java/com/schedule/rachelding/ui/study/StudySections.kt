@@ -1,7 +1,21 @@
 package com.schedule.rachelding.ui.study
 
+import com.schedule.rachelding.ui.theme.AccentOnColor
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import com.schedule.rachelding.ui.common.CdsRollingText
+import com.schedule.rachelding.ui.common.cdsPress
+import com.schedule.rachelding.ui.common.cdsTopSpecular
+import com.schedule.rachelding.ui.theme.cds.CdsBrand
 import com.schedule.rachelding.ui.theme.cds.CdsIcons
+import com.schedule.rachelding.ui.theme.cds.CdsMotion
+import com.schedule.rachelding.ui.theme.cds.CdsText
 import com.schedule.rachelding.ui.theme.cds.CdsPalette
 import com.schedule.rachelding.ui.theme.cds.CdsRadius
 import com.schedule.rachelding.ui.theme.cds.CdsType
@@ -14,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +54,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.schedule.rachelding.ui.theme.cds.CdsLayout
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.schedule.rachelding.data.ScoreCache
@@ -56,7 +79,11 @@ import com.schedule.rachelding.ui.theme.Hairline
 import com.schedule.rachelding.ui.theme.InkDark
 import com.schedule.rachelding.ui.theme.InkGray
 import com.schedule.rachelding.ui.theme.InkMid
+import com.schedule.rachelding.ui.theme.paletteFor
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.material3.SwitchDefaults
 
 /**
  * 教务数据抓取的公共状态机。
@@ -84,6 +111,44 @@ internal class UrpLoader(
         private set
     var elapsedMs = 0L
         private set
+
+    /** 上次页面触发自动登录的时间：防止「登录成功后仍被判失效」时反复刷 OCR。 */
+    private var lastAutoLoginAt = 0L
+
+    /**
+     * 会话失效时**先**用后台那套自动登录（取图 → OCR → 提交）救一次，不弹验证码框。
+     *
+     * 私有版独占；公开版或私有版里 OCR 失败返回 false —— 调用方据此回落弹验证码框。
+     * 60 秒内只放行一次：刚自动登录成功、抓取却仍被判失效时，不该无脑重复刷。
+     */
+    suspend fun autoLogin(): Boolean {
+        val repo = urp ?: return false
+        if (!com.schedule.rachelding.privonly.PrivBridge.keepAliveUnlocked()) return false
+        val now = System.currentTimeMillis()
+        if (lastAutoLoginAt > 0L && now - lastAutoLoginAt < 60_000L) return false
+        lastAutoLoginAt = now
+        val r = runCatching { com.schedule.rachelding.privonly.PrivBridge.keepAliveLogin(repo) }.getOrNull()
+            ?: return false
+        val ctx = appContext
+        if (ctx != null) withContext(Dispatchers.IO) {
+            if (r.ok) {
+                ScorePollLog(ctx).info("登录成功 · 页面触发自动登录 · 耗时 ${r.ms}ms · 试码 ${r.attempts} 次")
+                if (r.trail.isNotBlank()) ScorePollLog(ctx).info("登录轨迹：${r.trail}")
+                ScorePollStatus.update(ctx) { st -> st.copy(
+                    lastLoginAt = System.currentTimeMillis(),
+                    lastLoginMode = "auto",
+                    lastLoginMs = r.ms,
+                    lastLoginAttempts = r.attempts,
+                    loginCount = st.loginCount + 1,
+                    sessionAlive = true,
+                    failStreak = 0,
+                ) }
+            } else {
+                ScorePollLog(ctx).warn("页面自动登录失败（${r.ms}ms，试码 ${r.attempts} 次）：${r.reason}")
+            }
+        }
+        return r.ok
+    }
 
     /**
      * 开始一次读取：会话不可用就先登录，可用就直接抓。
@@ -151,9 +216,15 @@ internal class UrpLoader(
             return
         }
         if (res.needsLogin) {
-            loading = false
-            beginLogin()
-            return
+            // 私有版：会话过期先让后台那套自动登录救一次（OCR），成功就直接重抓，不弹验证码框
+            if (autoLogin()) {
+                res = attempt()
+            }
+            if (res == null || res.needsLogin) {
+                loading = false
+                beginLogin()
+                return
+            }
         }
         fetchedAt = res.fetchedAt
         elapsedMs = (System.nanoTime() - started) / 1_000_000
@@ -214,7 +285,7 @@ internal class UrpLoader(
                     loginBusy = false
                     loading = true
                     // 登录日志只记录状态和耗时。
-                    runCatching {
+                    withContext(Dispatchers.IO) {
                         val ctx = appContext
                         if (ctx != null) {
                             val ms = System.currentTimeMillis() - t0
@@ -285,10 +356,10 @@ internal fun ScoreSection(
     /** 改轮询结束时间 */
     onPollEndChange: (String) -> Unit = {},
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = androidx.compose.runtime.key(cache) { rememberCoroutineScope() }
     val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val loader = remember(urp) { UrpLoader(urp, scope, appCtx) }
-    var items by remember { mutableStateOf<List<UrpRepository.ScoreItem>>(emptyList()) }
+    val loader = remember(urp, cache) { UrpLoader(urp, scope, appCtx) }
+    var items by remember(cache) { mutableStateOf<List<UrpRepository.ScoreItem>>(emptyList()) }
     var status by remember(cache) { mutableStateOf(ReportStatus()) }
     /** 当前选中的学期；空串表示「跟着最新学期走」 */
     var selectedTerm by remember { mutableStateOf("") }
@@ -300,7 +371,10 @@ internal fun ScoreSection(
     val ctx = LocalContext.current
     var showPollLog by remember { mutableStateOf(false) }
 
-    // 授权链路已下线：不再请求 de2.nodaroo.fun（那次请求要等 8s 连接超时），弹窗秒开
+    // 私有版：解锁后台保持登录（开关可拨、齿轮进设置页）；
+    // 公开版：不解锁，点开关/齿轮仍弹赞助说明（与之前一致）。
+    val keepAliveUnlocked = com.schedule.rachelding.privonly.PrivBridge.keepAliveUnlocked()
+
     var showAuthDialog by remember { mutableStateOf(false) }
 
     if (showAuthDialog) {
@@ -333,8 +407,8 @@ internal fun ScoreSection(
         loader.loading = false
         loader.loginBusy = false
         loader.captchaVisible = false
-        val (cached, at) = cache?.loadScores() ?: (emptyList<UrpRepository.ScoreItem>() to 0L)
-        if (at > 0L) {
+        val (cached, at) = withContext(Dispatchers.IO) { cache?.loadScores() } ?: (emptyList<UrpRepository.ScoreItem>() to 0L)
+        if (at > status.at && !loader.loading) {
             items = cached
             status = ReportStatus(at)
             loader.loadedOnce = true
@@ -348,7 +422,8 @@ internal fun ScoreSection(
         status = status.refreshed(loader.fetchedAt, loader.elapsedMs, items != list)
         items = list
         // 部分学期结果仍与历史合并。明确的空结果独立记录，避免重开时把旧成绩标作刚查到的。
-        cache?.saveScores(list, source = "manual", fetchedAt = status.at)
+        val fetchedAt = status.at
+        scope.launch(Dispatchers.IO) { cache?.saveScores(list, source = "manual", fetchedAt = fetchedAt) }
     }
 
     Column {
@@ -401,7 +476,7 @@ internal fun ScoreSection(
                         .clip(CircleShape)
                         .clickable {
                             haptic()
-                            showAuthDialog = true
+                            if (keepAliveUnlocked) showPollLog = true else showAuthDialog = true
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -425,10 +500,14 @@ internal fun ScoreSection(
                     checked = heartbeatServiceOn,
                     onCheckedChange = {
                         haptic()
-                        // 功能已下线：不落库，只弹说明窗
-                        showAuthDialog = true
+                        if (keepAliveUnlocked) onToggleHeartbeatService(it) else showAuthDialog = true
                     },
                     modifier = Modifier.size(width = 52.dp, height = 32.dp),
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = BrandGreen,
+                        checkedThumbColor = AccentOnColor,
+                        checkedBorderColor = BrandGreen,
+                    ),
                 )
             }
 
@@ -573,10 +652,10 @@ internal fun ExamSection(
     notes: StudyNoteStore?,
     haptic: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
+    val scope = androidx.compose.runtime.key(cache) { rememberCoroutineScope() }
     val appCtx2 = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val loader = remember(urp) { UrpLoader(urp, scope, appCtx2) }
-    var items by remember { mutableStateOf<List<UrpRepository.ExamItem>>(emptyList()) }
+    val loader = remember(urp, cache) { UrpLoader(urp, scope, appCtx2) }
+    var items by remember(cache) { mutableStateOf<List<UrpRepository.ExamItem>>(emptyList()) }
     var status by remember(cache) { mutableStateOf(ReportStatus()) }
 
     LaunchedEffect(cache) {
@@ -584,8 +663,8 @@ internal fun ExamSection(
         loader.loading = false
         loader.loginBusy = false
         loader.captchaVisible = false
-        val (cached, at) = cache?.loadExams() ?: (emptyList<UrpRepository.ExamItem>() to 0L)
-        if (at > 0L) {
+        val (cached, at) = withContext(Dispatchers.IO) { cache?.loadExams() } ?: (emptyList<UrpRepository.ExamItem>() to 0L)
+        if (at > status.at && !loader.loading) {
             items = sortExams(cached)
             status = ReportStatus(at)
             loader.loadedOnce = true
@@ -598,7 +677,8 @@ internal fun ExamSection(
         val list = sortExams(raw as List<UrpRepository.ExamItem>)
         status = status.refreshed(loader.fetchedAt, loader.elapsedMs, items != list)
         items = list
-        cache?.saveExams(list, source = "manual", fetchedAt = status.at)
+        val fetchedAt = status.at
+        scope.launch(Dispatchers.IO) { cache?.saveExams(list, source = "manual", fetchedAt = fetchedAt) }
     }
 
     Column {
@@ -640,9 +720,7 @@ internal fun ExamSection(
 
                 items.isNotEmpty() -> {
                     items.forEachIndexed { index, item ->
-                        if (index > 0) {
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                        }
+                        if (index > 0) Spacer(Modifier.height(8.dp))
                         ExamRow(item)
                     }
                 }
@@ -756,7 +834,7 @@ private fun TermChip(label: String, selected: Boolean, onClick: () -> Unit) {
             label,
             fontSize = CdsType.bodySm,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) Color.White else InkMid,
+            color = if (selected) AccentOnColor else InkMid,
         )
     }
 }
@@ -812,12 +890,14 @@ private fun ScoreOverview(stats: ScoreStats) {
 @Composable
 private fun OverviewCell(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            value,
-            fontSize = CdsType.display,
-            fontWeight = FontWeight.Bold,
-            color = InkDark,
-            textAlign = TextAlign.Center,
+        CdsRollingText(
+            text = value,
+            style = androidx.compose.ui.text.TextStyle(
+                fontSize = CdsType.display,
+                fontWeight = FontWeight.Bold,
+                color = InkDark,
+                fontFeatureSettings = "tnum",
+            ),
         )
         Spacer(Modifier.height(CdsSpace.hairline))
         Text(label, fontSize = CdsType.caption, color = InkGray)
@@ -825,55 +905,108 @@ private fun OverviewCell(value: String, label: String) {
 }
 
 
-/** 成绩一行：课名 + 成绩，下方小字性质/学分/绩点，左上角一条档位色 */
+/** 成绩一行：课名 + 成绩，点击原地展开完整明细（性质/学分/绩点/教师/分数条） */
 @Composable
 private fun ScoreRow(item: UrpRepository.ScoreItem) {
     val level = scoreLevelOf(item.score)
-    Row(
+    var expanded by remember(item.course, item.term) { mutableStateOf(false) }
+    val numScore = item.score.trim().toDoubleOrNull()
+    val accent = levelColor(level)
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = CdsSpace.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(CdsRadius.lg))
+            .cdsPress(pressedScale = 0.99f, onClick = { expanded = !expanded })
+            .animateContentSize(CdsMotion.formSlide())
+            .padding(vertical = CdsSpace.md, horizontal = CdsSpace.xs),
     ) {
-        Box(
-            Modifier
-                .size(width = 3.dp, height = 34.dp)
-                .clip(RoundedCornerShape(CdsRadius.xs))
-                .background(levelColor(level))
-        )
-        Spacer(Modifier.width(CdsSpace.md))
-
-        Column(Modifier.weight(1f)) {
-            Text(
-                item.course,
-                fontSize = CdsType.body,
-                fontWeight = FontWeight.Medium,
-                color = InkDark,
-                maxLines = 2,
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(width = 3.dp, height = 34.dp)
+                    .clip(RoundedCornerShape(CdsRadius.xs))
+                    .background(accent),
             )
-            val meta = buildList {
-                if (item.nature.isNotBlank()) add(item.nature)
-                if (item.credit.isNotBlank()) add("${item.credit} 学分")
-                if (item.gpa.isNotBlank()) add("绩点 ${item.gpa}")
-                if (item.teacher.isNotBlank()) add(item.teacher)
-            }.joinToString(" · ")
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(CdsSpace.hairline))
-                Text(meta, fontSize = CdsType.caption, color = InkGray, maxLines = 1)
+            Spacer(Modifier.width(CdsSpace.md))
+
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.course,
+                    fontSize = CdsType.body,
+                    fontWeight = FontWeight.Medium,
+                    color = InkDark,
+                    maxLines = if (expanded) 3 else 2,
+                )
+                val meta = buildList {
+                    if (item.nature.isNotBlank()) add(item.nature)
+                    if (item.credit.isNotBlank()) add("${item.credit} 学分")
+                    if (item.gpa.isNotBlank()) add("绩点 ${item.gpa}")
+                    if (item.teacher.isNotBlank()) add(item.teacher)
+                }.joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(CdsSpace.hairline))
+                    Text(meta, fontSize = CdsType.caption, color = InkGray, maxLines = if (expanded) 2 else 1)
+                }
+            }
+
+            Spacer(Modifier.width(CdsSpace.md))
+            Column(horizontalAlignment = Alignment.End) {
+                CdsRollingText(
+                    text = item.score.ifBlank { "—" },
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontSize = CdsType.titleLg,
+                        fontWeight = FontWeight.Bold,
+                        color = if (level == ScoreLevel.Fail) CdsPalette.studyCatalogCardFgRed else InkDark,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+                if (level != ScoreLevel.Unknown) {
+                    Spacer(Modifier.height(CdsSpace.hairline))
+                    Text(level.label, fontSize = CdsType.caption, color = accent)
+                }
             }
         }
-
-        Spacer(Modifier.width(CdsSpace.md))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                item.score.ifBlank { "—" },
-                fontSize = CdsType.titleLg,
-                fontWeight = FontWeight.Bold,
-                color = if (level == ScoreLevel.Fail) CdsPalette.studyCatalogCardFgRed else InkDark,
-            )
-            if (level != ScoreLevel.Unknown) {
-                Spacer(Modifier.height(CdsSpace.hairline))
-                Text(level.label, fontSize = CdsType.caption, color = levelColor(level))
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(CdsMotion.formSlide()) + fadeIn(CdsMotion.base()),
+            exit = shrinkVertically(CdsMotion.snap()) + fadeOut(CdsMotion.fast()),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 15.dp, top = CdsSpace.sm),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (numScore != null) {
+                    val frac = (numScore / 100.0).toFloat().coerceIn(0f, 1f)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.16f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(frac)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                    }
+                }
+                val details = buildList {
+                    if (item.term.isNotBlank()) add("学期 ${item.term}")
+                    if (item.nature.isNotBlank()) add("属性 ${item.nature}")
+                    if (item.credit.isNotBlank()) add("学分 ${item.credit}")
+                    if (item.gpa.isNotBlank()) add("绩点 ${item.gpa}")
+                }.joinToString("  ·  ")
+                if (details.isNotBlank()) {
+                    Text(details, fontSize = CdsType.caption, color = InkMid)
+                }
             }
         }
     }
@@ -891,41 +1024,102 @@ private fun levelColor(level: ScoreLevel): Color = when (level) {
 private fun format1(v: Double): String = String.format(java.util.Locale.US, "%.1f", v)
 private fun format2(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
 
-/** 考试一行：课名 + 考场座位，下方小字时间 */
+private val examDateShort = DateTimeFormatter.ofPattern("M月d日 E", Locale.CHINA)
+private val examDateFull = DateTimeFormatter.ofPattern("yyyy年M月d日 E", Locale.CHINA)
+private val examTimeRange = Regex("(\\d{1,2}:\\d{2})\\s*[-–~至]\\s*(\\d{1,2}:\\d{2})")
+
+/**
+ * 考试卡片：与「我的考试」同一套蓝底圆角卡片（[CdsBrand.soft]），只读不带编辑按钮，
+ * 右侧空位放距考天数。
+ */
 @Composable
 private fun ExamRow(item: UrpRepository.ExamItem) {
-    Column(
+    val today = LocalDate.now()
+    val date = if (item.startAt > 0L)
+        Instant.ofEpochMilli(item.startAt).atZone(ZoneId.systemDefault()).toLocalDate() else null
+    val head = buildList {
+        if (date != null) add(date.format(if (date.year == today.year) examDateShort else examDateFull))
+        val range = examTimeRange.find(item.timeText)?.let { "${it.groupValues[1]}–${it.groupValues[2]}" }
+        add(range ?: item.timeText)
+    }.filter { it.isNotBlank() }.joinToString("  ·  ")
+    val placeText = buildList {
+        if (item.place.isNotBlank()) add(item.place)
+        if (item.seat.isNotBlank()) add("${item.seat} 号")
+    }.joinToString(" ")
+    val days = date?.let { ChronoUnit.DAYS.between(today, it) }
+
+    // 课程色（与课表 / 今日页同一套）：深色下是暗彩色底 + 亮彩色字，不再灰底一片
+    val pal = paletteFor(item.course)
+    Box(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = CdsSpace.md),
+            .clip(RoundedCornerShape(CdsRadius.lg))
+            .background(pal.container)
+            .cdsTopSpecular(alphaOverride = if (IsDark) 0.14f else 0.40f),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.course,
-                fontSize = CdsType.body,
-                fontWeight = FontWeight.Medium,
-                color = InkDark,
-                maxLines = 2,
-                modifier = Modifier.weight(1f),
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(pal.title),
             )
-            val placeText = buildList {
-                if (item.place.isNotBlank()) add(item.place)
-                if (item.seat.isNotBlank()) add("${item.seat} 号")
-            }.joinToString(" ")
-            if (placeText.isNotBlank()) {
-                Spacer(Modifier.width(CdsSpace.sm))
-                Text(placeText, fontSize = CdsType.bodySm, color = InkMid, maxLines = 1)
-            }
         }
-        val sub = buildList {
-            if (item.timeText.isNotBlank()) add(item.timeText)
-            if (item.name.isNotBlank()) add(item.name)
-            if (com.schedule.rachelding.data.model.ExamSchedule.parse(item.course, item.timeText, item.place, item.seat) == null)
-                add("未识别完整时间，暂未排入课表")
-        }.joinToString(" · ")
-        if (sub.isNotBlank()) {
-            Spacer(Modifier.height(CdsSpace.xs))
-            Text(sub, fontSize = CdsType.caption, color = InkGray, maxLines = 2)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                if (head.isNotBlank()) {
+                    Text(head, color = pal.title, fontSize = CdsType.caption, fontWeight = FontWeight.Medium)
+                }
+                Text(
+                    item.course,
+                    color = CdsText.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (placeText.isNotBlank()) {
+                    Text(placeText, color = CdsText.secondary, fontSize = CdsType.bodySm, maxLines = 2)
+                }
+                if (item.name.isNotBlank()) {
+                    Text(item.name, color = CdsText.secondary, fontSize = CdsType.caption, maxLines = 1)
+                }
+                if (com.schedule.rachelding.data.model.ExamSchedule.parse(item.course, item.timeText, item.place, item.seat) == null) {
+                    Text(
+                        "未识别完整时间，暂未排入课表",
+                        color = CdsText.secondary,
+                        fontSize = CdsType.caption,
+                        maxLines = 2,
+                    )
+                }
+            }
+            if (days != null) {
+                Spacer(Modifier.width(CdsSpace.sm))
+                if (days > 0L) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("距考试", color = pal.title.copy(alpha = 0.85f), fontSize = CdsType.caption)
+                        CdsRollingText(
+                            text = "$days 天",
+                            style = androidx.compose.ui.text.TextStyle(
+                                color = pal.title,
+                                fontSize = CdsType.body,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                    }
+                } else {
+                    Text(
+                        if (days == 0L) "今天" else "已结束",
+                        color = pal.title,
+                        fontSize = CdsType.bodySm,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
         }
     }
 }
@@ -972,7 +1166,60 @@ internal fun HintBlock(
                 .clickable { onAction() }
                 .padding(horizontal = CdsSpace.lg, vertical = CdsSpace.sm),
         ) {
-            Text(action, fontSize = CdsType.bodySm, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(action, fontSize = CdsType.bodySm, color = AccentOnColor, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+
+/**
+ * 工具条左侧的同步状态文案（学习页里「空教室 / 图书馆」两页共用）。
+ *
+ * - 加载中：「同步中…」
+ * - 成功：当天「更新于 HH:mm」，跨天「更新于 MM-dd HH:mm」
+ * - 失败：「同步失败 · 下拉重试」
+ */
+internal fun syncStatusText(updatedAtMs: Long, loading: Boolean, failed: Boolean): String = when {
+    loading -> "同步中…"
+    failed -> "同步失败 · 下拉重试"
+    updatedAtMs > 0L -> {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val at = Instant.ofEpochMilli(updatedAtMs).atZone(zone)
+        val pattern = if (at.toLocalDate() == LocalDate.now(zone)) "HH:mm" else "MM-dd HH:mm"
+        "更新于 " + at.format(DateTimeFormatter.ofPattern(pattern))
+    }
+    else -> "同步中…"
+}
+
+/**
+ * 胶囊菜单正下方的工具条：左边一句话说明「这页什么时候更新的」，右边放本页唯一的操作。
+ *
+ * 两页（座位预约 / 空闲教室）结构一致，用户学一次就够。工具条放在滚动列表之外，
+ * 列表滚动时它和胶囊菜单一起吸顶。
+ */
+@Composable
+internal fun SyncToolbar(
+    status: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = CdsLayout.gutter, vertical = CdsSpace.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            status,
+            fontSize = CdsType.caption,
+            color = InkGray,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(CdsSpace.sm))
+            trailing()
         }
     }
 }

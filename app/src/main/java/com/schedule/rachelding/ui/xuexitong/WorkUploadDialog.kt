@@ -116,7 +116,6 @@ fun WorkUploadDialog(
     var page by remember(workId) {
         mutableStateOf(
             WorkPageStore(ctx).load(workId, detailUrl)
-                ?: WorkPageStore(ctx).loadAny(detailUrl)
         )
     }
     // 自动抓取签名的进行中标记
@@ -146,7 +145,6 @@ fun WorkUploadDialog(
         // WebView 关了 → 从存储里重读（WebView 在 onPageFinished 已经写好了）
         val loaded = WorkSignStore(ctx).load(workId)
         val loadedPage = WorkPageStore(ctx).load(workId, detailUrl)
-            ?: WorkPageStore(ctx).loadAny(detailUrl)
         if (loaded != null && loaded.isComplete) {
             sign = loaded
             page = loadedPage

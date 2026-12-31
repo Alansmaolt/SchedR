@@ -16,13 +16,11 @@ import androidx.compose.runtime.setValue
  * 令牌层都通过 [StylePreference.pick] 四路取值，切换风格不需要改任何页面代码。
  */
 enum class StyleMode(val stored: String, val label: String) {
-    Classic("classic", "经典"),
-    Minimal("minimal", "克制极简"),
-    Texture("texture", "质感强化"),
+    /** 只保留一套：活泼校园风，就是默认，也不再提供切换。 */
     Lively("lively", "活泼校园风");
 
     companion object {
-        fun of(stored: String?): StyleMode = entries.firstOrNull { it.stored == stored } ?: Lively
+        fun of(stored: String?): StyleMode = Lively
     }
 }
 
@@ -30,14 +28,9 @@ object StylePreference {
     var mode by mutableStateOf(StyleMode.Lively)
 
     val lively: Boolean get() = mode == StyleMode.Lively
-    val minimal: Boolean get() = mode == StyleMode.Minimal
-    val texture: Boolean get() = mode == StyleMode.Texture
+    val minimal: Boolean get() = false
+    val texture: Boolean get() = false
 
-    /** 令牌层统一走这里：按当前风格在四个候选里取一个 */
-    fun <T> pick(classic: T, minimal: T, texture: T, lively: T): T = when (mode) {
-        StyleMode.Classic -> classic
-        StyleMode.Minimal -> minimal
-        StyleMode.Texture -> texture
-        StyleMode.Lively -> lively
-    }
+    /** 令牌层统一走这里：只剩活泼校园风这一套，永远取 lively 那一档 */
+    fun <T> pick(classic: T, minimal: T, texture: T, lively: T): T = lively
 }
