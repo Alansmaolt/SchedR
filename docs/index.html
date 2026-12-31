@@ -10,8 +10,8 @@
   <meta property="og:description" content="课表 · 成绩 · 学习通 · 图书馆座位 · U净 · 外卖柜 · 电费 · 认证码，无广告、数据留本机。">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/docs/screenshots/week.webp">
-  <link rel="icon" href="./icon.png" id="favicon-link">
-  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" href="//cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/app/src/main/res/drawable-nodpi/icon_preview_bookmark.png" id="favicon-link">
+  <link rel="apple-touch-icon" href="//cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/app/src/main/res/drawable-nodpi/icon_preview_bookmark.png">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -211,7 +211,7 @@
     <header class="sticky top-3 z-40 pt-3">
       <nav class="glass-nav rounded-2xl px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-sm">
         <a href="#top" class="flex items-center gap-2.5 shrink-0 no-underline">
-          <img id="nav-icon" src="./icon.png" alt="SchedR 图标" class="w-8 h-8 rounded-xl shadow-sm">
+          <img id="nav-icon" src="//cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/app/src/main/res/drawable-nodpi/icon_preview_bookmark.png" alt="SchedR 图标" class="w-8 h-8 rounded-xl shadow-sm">
           <div class="flex items-center gap-2">
             <span class="font-bold text-base tracking-tight" style="color:var(--ink)">SchedR</span>
             <span data-app-version class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold" style="background:var(--accent-soft);color:var(--accent-text)">v2.1.94</span>
@@ -229,7 +229,7 @@
         <!-- Right Actions -->
         <div class="flex items-center gap-2">
           <a href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener noreferrer"
-             class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold btn-secondary no-underline"
+             class="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-xs font-semibold btn-secondary whitespace-nowrap no-underline"
              title="前往 GitHub 仓库">
             <i data-lucide="star" class="w-3.5 h-3.5" style="color:var(--amber)"></i>
             <span>Star</span>
@@ -316,7 +316,7 @@
             </a>
           </div>
 
-          <!-- Meta strip -->
+          <div class="mt-4"><a href="https://github.com/Alansmaolt/SchedR" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-sm font-semibold border border-amber-400/60 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 hover:from-amber-500/25 hover:to-orange-500/20 shadow-sm transition-all"><i data-lucide="star" class="w-4 h-4 shrink-0" style="color:var(--amber);fill:var(--amber)"></i><span>开源不易，去 GitHub 点个 Star 支持一下</span><span data-star-count class="px-2 py-0.5 rounded-full text-xs font-bold tabular-nums border border-amber-400/40" style="color:var(--amber);background:rgba(245,158,11,0.16)">27</span></a></div> <!-- Meta strip -->
           <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-muted pt-1 tabular-nums">
             <span class="inline-flex items-center gap-1.5">
               <i data-lucide="tag" class="w-3.5 h-3.5"></i>
@@ -739,7 +739,7 @@
       const ASSET_BASE = isDeployed ? '.' : 'https://cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/docs';
       const FALLBACK_BASE = 'https://rachelding.dpdns.org';
 
-      function assetUrl(rel) {
+      const ICON_BASE = 'https://' + 'cdn.jsdelivr.net/gh/Alansmaolt/SchedR@main/app/src/main/res/drawable-nodpi'; function iconUrl(theme) { return ICON_BASE + '/' + (theme === 'dark' ? 'icon_preview_obsidian.png' : 'icon_preview_bookmark.png'); } function assetUrl(rel) {
         return ASSET_BASE + '/' + rel;
       }
 
@@ -885,7 +885,7 @@
         state.theme = theme;
         document.documentElement.setAttribute('data-theme', theme);
         const metaTheme = document.getElementById('meta-theme-color');
-        if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#090B10' : '#F5F6FA');
+        if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#090B10' : '#F5F6FA'); const navIcon = document.getElementById('nav-icon'); if (navIcon) { delete navIcon.dataset.fbApplied; navIcon.src = iconUrl(theme); } const favLink = document.getElementById('favicon-link'); if (favLink) favLink.setAttribute('href', iconUrl(theme));
 
         const moon = document.getElementById('theme-icon-moon');
         const sun = document.getElementById('theme-icon-sun');
@@ -1141,7 +1141,7 @@
 
           if (repo && typeof repo.stargazers_count === 'number') {
             const starEl = document.getElementById('nav-star-count');
-            if (starEl) starEl.textContent = String(repo.stargazers_count);
+            if (starEl) starEl.textContent = String(repo.stargazers_count); document.querySelectorAll('[data-star-count]').forEach(el => { el.textContent = String(repo.stargazers_count); });
           }
 
           const statusText = document.getElementById('sync-status-text');
@@ -1253,7 +1253,7 @@
       });
 
       // Set fallbacks for static images
-      attachFallback(document.getElementById('nav-icon'), 'icon.png');
+      
       attachFallback(document.getElementById('hero-img-front'), 'screenshots/week.webp');
       attachFallback(document.getElementById('hero-img-back'), 'screenshots/agenda.webp');
       document.querySelectorAll('[data-asset]').forEach(img => {
