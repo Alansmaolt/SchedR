@@ -76,7 +76,7 @@ jobs:
           printf '%s\n' "$KEYSTORE_PROPS" > keystore.properties
           unset KEYSTORE_B64 KEYSTORE_PROPS
           chmod +x gradlew
-          ./gradlew -I tools/school.gradle :app:testPublicReleaseUnitTest :app:assemblePublicRelease --no-daemon --build-cache --max-workers=4 -x lintVitalRelease
+          ./gradlew -I tools/school.gradle :app:testPublicReleaseUnitTest :app:assemblePublicRelease --no-daemon --build-cache --max-workers=4 -x lintVitalPublicRelease
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cert.txt"
           if [[ "$GITHUB_REPOSITORY" == Alansmaolt/SchedR ]]; then
